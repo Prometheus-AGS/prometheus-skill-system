@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path, PurePosixPath
+import plistlib
 import re
 import shutil
 import stat
@@ -151,6 +152,23 @@ def darwin_exec(stage, platform):
     shutil.copyfile(unsigned, output)
 
 
+def metal_toolchain_identifier(search_path):
+    # Xcode's component report does not always carry toolchainIdentifier. The
+    # installed toolchain names itself in its own ToolchainInfo.plist.
+    if not search_path:
+        return None
+    found = set()
+    for info in Path(search_path).glob("*.xctoolchain/ToolchainInfo.plist"):
+        try:
+            with open(info, "rb") as stream:
+                identifier = plistlib.load(stream).get("Identifier")
+        except (OSError, plistlib.InvalidFileException):
+            continue
+        if isinstance(identifier, str):
+            found.add(identifier)
+    return found.pop() if len(found) == 1 else None
+
+
 def prepare_metal(env, scratch):
     # Xcode can resolve a placeholder named "metal" even when the optional
     # Apple compiler isn't installed. Use the caller's exact Xcode and HOME,
@@ -175,9 +193,15 @@ def prepare_metal(env, scratch):
         if component.returncode == 0:
             info = json.loads(component.stdout)
             if info.get("status") == "installed":
-                identifier = info["toolchainIdentifier"]
-                require(identifier.startswith("com.apple.dt.toolchain.Metal."), "Unexpected Apple Metal component identity")
-                env["TOOLCHAINS"] = identifier
+                identifier = info.get("toolchainIdentifier") or metal_toolchain_identifier(info.get("toolchainSearchPath"))
+                if identifier:
+                    require(identifier.startswith("com.apple.dt.toolchain.Metal."), "Unexpected Apple Metal component identity")
+                    env["TOOLCHAINS"] = identifier
+                else:
+                    # Some Xcode builds report the component as installed without naming
+                    # its toolchain. Try the bundled driver; the install paths below
+                    # still run if that driver cannot compile.
+                    print(f"Apple's Metal component reports no toolchain identity (fields: {sorted(info)})", flush=True)
         for args in (["-c", str(source), "-o", str(air)], [str(air), "-o", str(library)]):
             result = subprocess.run([*driver, *args], cwd=work, env=env)
             if result.returncode:
