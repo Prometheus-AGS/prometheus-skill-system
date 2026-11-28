@@ -11,10 +11,12 @@
 //
 // Usage:
 //   node kbd-boundary-authorize.mjs --phase <id> --authorizer <who> [--boundary B4|B5]
-//        [--reason <text>] [--project <dir>]
+//        [--item <scenarioId>] [--reason <text>] [--project <dir>]
 // Ordering invariant: contract adopted (phase bound) < implementation complete
-// < B4 authorized <= first attempt. A B4 event is refused once boundary-results.json
-// exists; a B5 event needs a prior B4 event and an existing boundary-results.json.
+// < B4 authorized <= first attempt. A B4 event is refused once an attempt is
+// recorded (boundary-results.json or an item-ledger attempt); a B5 event needs
+// a prior B4 event and a recorded attempt. --item scopes a B5 event to the one
+// scenario whose rerun it authorizes (issue #267; kbd-item-run.mjs).
 // Exit: 0 recorded or ALREADY-AUTHORIZED; 1 usage/io; 2 phase not bound;
 //       3 ordering violated.
 import fs from 'node:fs';
@@ -30,9 +32,11 @@ const phase = opt('--phase');
 const authorizer = opt('--authorizer');
 const boundary = opt('--boundary') ?? 'B4';
 const reason = opt('--reason') ?? '';
+const item = opt('--item') ?? '';
 if (!phase) fail(1, '--phase <registered id> is required');
 if (!authorizer) fail(1, '--authorizer <who> is required');
 if (!['B4', 'B5'].includes(boundary)) fail(1, '--boundary must be B4 or B5');
+if (item && boundary !== 'B5') fail(1, '--item scopes a B5 repair authorization only');
 
 let root = path.resolve(opt('--project') ?? process.cwd());
 while (root !== path.dirname(root) && !fs.existsSync(path.join(root, '.kbd-orchestrator'))) root = path.dirname(root);
@@ -54,7 +58,15 @@ if (!digest) fail(2, `phase ${phase} has no bound contract (adopt it with kbd-co
 const file = path.join(phaseDir, 'boundary-authorization.json');
 const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { schemaVersion: 1, kind: 'kbd.boundary-authorization', phaseId: phase, events: [] };
 if (record.kind !== 'kbd.boundary-authorization' || record.phaseId !== phase || !Array.isArray(record.events)) fail(1, `${file} is not a boundary authorization record for ${phase}`);
-const resultsExist = fs.existsSync(path.join(phaseDir, 'boundary-results.json'));
+const ledgerDir = path.join(phaseDir, 'evidence', 'items');
+const ledgerAttempt = fs.existsSync(ledgerDir) && fs.readdirSync(ledgerDir, { withFileTypes: true })
+  .some(scenario => scenario.isDirectory() && !scenario.name.startsWith('_')
+    && fs.readdirSync(path.join(ledgerDir, scenario.name), { withFileTypes: true }).some(attempt => attempt.isDirectory()));
+const resultsExist = fs.existsSync(path.join(phaseDir, 'boundary-results.json')) || ledgerAttempt;
+if (item) {
+  const bound = JSON.parse(disposition.stdout)?.binding?.scenarioDigests ?? {};
+  if (!(item in bound)) fail(1, `--item ${item} is not a scenario of the bound contract`);
+}
 const priorB4 = record.events.find(e => e.boundary === 'B4');
 
 if (boundary === 'B4') {
@@ -62,14 +74,14 @@ if (boundary === 'B4') {
     process.stdout.write(`ALREADY-AUTHORIZED phase=${phase} boundary=B4 at=${priorB4.authorizedAt} contract=${priorB4.contractDigest}\n`);
     process.exit(0);
   }
-  if (resultsExist) fail(3, `boundary-results.json already exists for ${phase}; B4 must be authorized before the first attempt`);
+  if (resultsExist) fail(3, `an attempt is already recorded for ${phase}; B4 must be authorized before the first attempt`);
 } else {
   if (!priorB4) fail(3, 'B5 needs a prior B4 authorization');
-  if (!resultsExist) fail(3, 'B5 repairs a recorded boundary attempt; boundary-results.json is missing');
+  if (!resultsExist) fail(3, 'B5 repairs a recorded boundary attempt; neither boundary-results.json nor an item attempt exists');
 }
 
 // Millisecond precision: the closure scan compares runner-output mtimes against this instant.
-const event = { boundary, authorizedAt: new Date().toISOString(), authorizer, contractDigest: digest, ...(reason ? { reason } : {}) };
+const event = { boundary, authorizedAt: new Date().toISOString(), authorizer, contractDigest: digest, ...(item ? { item } : {}), ...(reason ? { reason } : {}) };
 const next = { ...record, events: [...record.events, event] };
 const tmp = `${file}.tmp-${process.pid}`;
 fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);

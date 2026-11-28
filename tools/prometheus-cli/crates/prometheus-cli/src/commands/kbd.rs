@@ -140,6 +140,10 @@ pub enum Action {
         scope: String,
         command: Vec<String>,
     },
+    GateSettle {
+        id: String,
+        reason: String,
+    },
     Command {
         command_id: String,
         command: CommandKind,
@@ -772,6 +776,7 @@ pub async fn run(path: &str, action: Action) -> Result<()> {
             scope,
             command,
         } => gate_run(&root, &runtime, &client, kind, &scope, &command).await,
+        Action::GateSettle { id, reason } => gate_settle(&runtime, &client, &id, &reason).await,
         Action::InspectChangeIdentity { phase } => {
             let state = runtime.replay_authority()?;
             let selected = state
@@ -1544,6 +1549,116 @@ fn phase_ready_for_gate(state: &RuntimeState, scope: &str) -> bool {
         })
 }
 
+/// Scope prefix of one boundary-packet command run for a single scenario:
+/// `scenario:<scenario id>:<command id>`.
+const SCENARIO_SCOPE_PREFIX: &str = "scenario:";
+
+/// Readiness for a *rerun* of one scenario's command (boundary B5).
+///
+/// Returns `None` when the scope is not a scenario scope or has no receipt of
+/// a command that actually ran yet (a first run keeps the whole-phase rule). Otherwise the rerun
+/// needs only the changes owning the scenario's `ownerTask` to be complete,
+/// resolved from the bound contract snapshot verified against its digest.
+fn scenario_rerun_ready(
+    root: &Path,
+    state: &RuntimeState,
+    scope: &str,
+) -> Option<std::result::Result<(), String>> {
+    let scenario_id = scope
+        .strip_prefix(SCENARIO_SCOPE_PREFIX)?
+        .split(':')
+        .next()
+        .filter(|id| !id.is_empty())?;
+    let phase_id = state.active_path.phase_id.as_ref()?;
+    let has_prior_receipt = state.latest_gate_receipts.values().any(|receipt| {
+        receipt.kind == GateKind::Integration
+            && receipt.scope == scope
+            && receipt.phase_id.as_ref() == Some(phase_id)
+            // A blocked finish never ran the command, so it is not a first run.
+            && receipt.outcome != GateOutcome::Blocked
+    });
+    if !has_prior_receipt {
+        return None;
+    }
+    Some(scenario_owner_changes_complete(
+        root,
+        state,
+        phase_id,
+        scenario_id,
+    ))
+}
+
+fn scenario_owner_changes_complete(
+    root: &Path,
+    state: &RuntimeState,
+    phase_id: &str,
+    scenario_id: &str,
+) -> std::result::Result<(), String> {
+    let phase = state
+        .phases
+        .get(phase_id)
+        .ok_or_else(|| format!("active phase {phase_id} is not registered"))?;
+    let binding = state
+        .phase_closure
+        .phases
+        .get(phase_id)
+        .and_then(|entry| entry.binding.as_ref())
+        .ok_or_else(|| format!("phase {phase_id} is not contract-bound"))?;
+    let snapshot_path = root
+        .join(&binding.contract_path)
+        .parent()
+        .map(|dir| {
+            dir.join("adopted")
+                .join(format!("{}.json", binding.contract_digest))
+        })
+        .ok_or_else(|| "bound contract path has no parent directory".to_owned())?;
+    let bytes = fs::read(&snapshot_path)
+        .map_err(|error| format!("bound snapshot {} unreadable: {error}", snapshot_path.display()))?;
+    if format!("{:x}", Sha256::digest(&bytes)) != binding.contract_digest {
+        return Err(format!(
+            "bound snapshot {} does not hash to the bound digest",
+            snapshot_path.display()
+        ));
+    }
+    let snapshot: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("bound snapshot is not valid JSON: {error}"))?;
+    let owner_task = snapshot["scenarioMatrix"]
+        .as_array()
+        .and_then(|scenarios| {
+            scenarios
+                .iter()
+                .find(|scenario| scenario["id"].as_str() == Some(scenario_id))
+        })
+        .and_then(|scenario| scenario["ownerTask"].as_str())
+        .ok_or_else(|| format!("scenario {scenario_id} is not in the bound contract"))?;
+    for owner in owner_task.split('+').map(str::trim) {
+        let owning: Vec<_> = phase
+            .changes
+            .values()
+            .filter(|change| {
+                change.tasks.values().any(|task| {
+                    task.id == owner || format!("{}/{}", change.id, task.id) == owner
+                })
+            })
+            .collect();
+        if owning.is_empty() {
+            return Err(format!(
+                "scenario {scenario_id}: owner task {owner} is not registered in phase {phase_id}"
+            ));
+        }
+        if let Some(open) = owning
+            .iter()
+            .find(|change| change.implementation_status != WorkStatus::Complete)
+        {
+            return Err(format!(
+                "scenario {scenario_id}: owning change {} is not complete",
+                open.id
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn missing_certification_receipts(state: &RuntimeState) -> Vec<String> {
     // Certification runs immediately before the active phase's completion edge.
     // Its own phase obligation is therefore expected to remain open until the
@@ -1697,10 +1812,18 @@ async fn gate_run(
         )
         .await?;
 
-    let blocked_reason = if matches!(kind, GateKind::Integration | GateKind::Certification)
-        && !phase_ready_for_gate(&state, scope)
-    {
-        Some("implementation is incomplete for the active phase".to_owned())
+    let rerun_readiness = (kind == GateKind::Integration)
+        .then(|| scenario_rerun_ready(root, &state, scope))
+        .flatten();
+    let readiness_block = match rerun_readiness {
+        Some(Ok(())) => None,
+        Some(Err(reason)) => Some(reason),
+        None => (matches!(kind, GateKind::Integration | GateKind::Certification)
+            && !phase_ready_for_gate(&state, scope))
+        .then(|| "implementation is incomplete for the active phase".to_owned()),
+    };
+    let blocked_reason = if let Some(reason) = readiness_block {
+        Some(reason)
     } else {
         let active_rust = is_rust.then(rust_processes).unwrap_or_default();
         if !active_rust.is_empty() {
@@ -1788,6 +1911,53 @@ async fn gate_run(
     if outcome != GateOutcome::Passed {
         return Err(anyhow!("gate failed"));
     }
+    Ok(())
+}
+
+/// Record a `Blocked` finish for a gate whose runner never reported back, so
+/// its scope is no longer held by an unsettled start.
+async fn gate_settle(
+    runtime: &Runtime,
+    client: &ControlClient,
+    gate_id: &str,
+    reason: &str,
+) -> Result<()> {
+    if reason.trim().is_empty() {
+        return Err(anyhow!("kbd gate settle requires a non-empty --reason"));
+    }
+    let state = state_or_replay(client, runtime).await?;
+    let gate = state
+        .active_gates
+        .get(gate_id)
+        .cloned()
+        .ok_or_else(|| anyhow!("gate {gate_id} has no unsettled start"))?;
+    if gate.kind != GateKind::Integration || !gate.scope.starts_with(SCENARIO_SCOPE_PREFIX) {
+        return Err(anyhow!(
+            "kbd gate settle only abandons a scenario item's integration gate; {gate_id} has scope {}",
+            gate.scope
+        ));
+    }
+    let summary = format!("abandoned: {}", reason.trim());
+    let finished = finish_gate(
+        client,
+        &state,
+        &gate,
+        GateOutcome::Blocked,
+        None,
+        0,
+        summary.clone(),
+    )
+    .await?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&json!({
+            "gateId": gate_id,
+            "scope": gate.scope,
+            "outcome": "blocked",
+            "summary": summary,
+            "revision": finished.revision
+        }))?
+    );
     Ok(())
 }
 

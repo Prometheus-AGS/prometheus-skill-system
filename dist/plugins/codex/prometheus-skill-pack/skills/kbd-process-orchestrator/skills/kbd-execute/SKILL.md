@@ -119,6 +119,16 @@ at step 5 is handled the same way: record certification BLOCKED through typed KB
 commands; fixing it is a B5 repair, never a free rerun.
 ```
 
+**Open items (version 2 contracts).** When scenarios remain open, work them one
+at a time instead of rerunning the packet: `kbd-item-run.mjs run --phase <id>
+--item <scenario>`, read the attempt's output, `record` the observed verdict,
+then call `kbd-phase-close-eval.sh` again. Exit 8 means items are still open and
+no whole-phase decision was recorded; it lists each with its reason and next
+action. Only the selected item's commands and controls run. The first run of an
+item is B4; a rerun is B5 and needs the owner's `--boundary B5 --item <scenario>`
+authorization. Details: `references/boundaries.md`, "Working one open item at a
+time".
+
 See `references/integrations/artifact-refiner.md` for the QA invocation
 contract and constraint wiring, and
 `references/integrations/adversarial-review.md` for the adversarial-review
