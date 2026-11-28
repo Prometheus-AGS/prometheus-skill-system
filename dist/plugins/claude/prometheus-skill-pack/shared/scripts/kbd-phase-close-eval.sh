@@ -33,9 +33,19 @@
 #                                 to a file instead of the canonical writer
 #                                 (scratch isolation; disclosed seam)
 #
+# Item worklist (issue #267). Once the phase has an item ledger
+# (<phase-dir>/evidence/items/<scenario>/<attempt>/, written by
+# kbd-item-run.mjs), this entry derives the open items from the bound snapshot,
+# the ledger and canonical gate receipts. While any item is open it lists them
+# and records NO whole-phase disposition (exit 8). When none is open it
+# composes <phase-dir>/evidence/closure-input.json from the cleared items and
+# runs the evaluation below against it, once. A phase without a ledger, and any
+# call with an explicit --evidence-file, takes the classic path unchanged.
+#
 # Exit codes: 0 closed/already-closed; 1 usage/io; 2 BLOCKED refusal;
 #             3 FAIL refusal; 5 canonical writer failed (nothing claimed);
-#             6 phase already closed under a different evidence identity.
+#             6 phase already closed under a different evidence identity;
+#             8 item ledger has open items (nothing recorded).
 set -euo pipefail
 
 SUPERSEDED=""; SIGNATURE=""; PHASE=""; EVIDENCE=""; STATUS_FILE=""; DISPOSITION_FILE=""; SINK=""
@@ -71,6 +81,7 @@ SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/lib/.." && pwd -P)"
 PHASE_DIR="$(printf '%s' "$STATUS_JSON" | node "$SCRIPT_DIR/lib/kbd-phase-directory.mjs" "$ROOT" "$PHASE")" || {
   printf 'BLOCKED missing=phase-dir(%s)\n' "$PHASE"; exit 2; }
 [ -d "$PHASE_DIR" ] || { printf 'BLOCKED missing=phase-dir(%s)\n' "$PHASE_DIR"; exit 2; }
+EXPLICIT_EVIDENCE="$EVIDENCE"
 [ -n "$EVIDENCE" ] || EVIDENCE="$PHASE_DIR/boundary-results.json"
 DISP_JSON="$(read_fixture_or "$DISPOSITION_FILE" prometheus kbd --path "$ROOT" phase disposition --id "$PHASE" --json)" || DISP_JSON=""
 printf '%s' "$DISP_JSON" | jq -e '.schema == "kbd.phase-disposition/v1"' >/dev/null 2>&1 || {
@@ -143,6 +154,15 @@ closure_packet() { # <disposition> <reason>
   rm -f "$ERRF.packet"
 }
 
+# Classic path only: after a refusal, regenerate the derived open-item views so
+# the operator sees which scenarios remain. Silent, best effort, never changes
+# the verdict, the exit code or the output.
+worklist_views() {
+  [ "${WORKLIST_MODE:-0}" -eq 0 ] && [ -z "$EXPLICIT_EVIDENCE$SINK$STATUS_FILE$DISPOSITION_FILE" ] || return 0
+  command -v node >/dev/null 2>&1 || return 0
+  node "$SCRIPT_DIR/kbd-item-run.mjs" worklist --phase "$PHASE" --project "$ROOT" --views-only >/dev/null 2>&1 || true
+}
+
 refuse() { # <verdict:FAIL|BLOCKED> <exit> <reason>
   local verdict="$1" code="$2" reason="$3" rc=0
   local lower; lower="$(printf '%s' "$verdict" | tr 'A-Z' 'a-z')"
@@ -152,6 +172,7 @@ refuse() { # <verdict:FAIL|BLOCKED> <exit> <reason>
     exit 5
   fi
   closure_packet "REFUSED_$verdict" "$reason"
+  worklist_views
   printf '%s phase=%s reason=%s\n' "$verdict" "$PHASE" "$reason"
   exit "$code"
 }
@@ -162,6 +183,28 @@ if [ "$TOKEN" = "UNBOUND" ]; then
   exit 2
 fi
 B_DIGEST="$(printf '%s' "$DISP_JSON" | jq -r '.binding.contractDigest')"
+
+# --- item worklist: ledger present => act per item, decide the phase once ---
+WORKLIST_MODE=0
+LEDGER_DIR="$PHASE_DIR/evidence/items"
+CLOSURE_INPUT="$PHASE_DIR/evidence/closure-input.json"
+if [ -z "$EXPLICIT_EVIDENCE$SINK$STATUS_FILE$DISPOSITION_FILE" ] && [ -d "$LEDGER_DIR" ] \
+    && [ -n "$(find "$LEDGER_DIR" -mindepth 2 -maxdepth 2 -type d ! -path "$LEDGER_DIR/_*" -print 2>/dev/null | head -n 1)" ]; then
+  WORKLIST_MODE=1
+  if [ "$TOKEN" = "CLOSED" ]; then
+    # Closed from composed evidence: compare against those exact bytes.
+    [ -f "$CLOSURE_INPUT" ] && EVIDENCE="$CLOSURE_INPUT"
+  else
+    command -v node >/dev/null 2>&1 || { printf 'BLOCKED phase=%s reason=worklist-unavailable(node is required for the item ledger)\n' "$PHASE"; exit 2; }
+    WL_RC=0
+    WL_OUT="$(node "$SCRIPT_DIR/kbd-item-run.mjs" worklist --phase "$PHASE" --project "$ROOT" --compose "$CLOSURE_INPUT" 2>"$ERRF")" || WL_RC=$?
+    case "$WL_RC" in
+      0) EVIDENCE="$CLOSURE_INPUT" ;;
+      8) printf '%s\n' "$WL_OUT"; exit 8 ;;
+      *) printf 'BLOCKED phase=%s reason=worklist-unavailable(%s)\n' "$PHASE" "$(tr '\n' ' ' < "$ERRF" 2>/dev/null | cut -c1-200)"; exit 2 ;;
+    esac
+  fi
+fi
 
 # --- evidence presence + JSON validity ---
 EV_DIGEST=""

@@ -128,6 +128,8 @@ Use the canonical phase name from the argument or `current-waypoint.json`. Emit 
    or `.kbd-orchestrator/changes/archive/` if native KBD
 7. **Follow the reflect protocol** in `../prompts/reflect.md`
 8. **Write reflection** to the phase directory and run the packaged finalizer in Hook integration.
+   If the finalizer exits 8, scenarios are still open and the phase was not decided:
+   work one with `kbd-item-run.mjs` (`references/boundaries.md`), then run it again.
 9. **Review promotion candidates** — run `pk candidates list --kind promotion`
    (pk >= 1.11.0; skip silently when `pk` or the `candidates` subcommand is
    absent) and present each pending candidate to the human with its scope,

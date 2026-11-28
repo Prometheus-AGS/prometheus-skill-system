@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "sourceVersion": "1.19.0",
+  "sourceVersion": "1.20.0",
   "contractSchemaVersion": "hook-contract-v1",
   "dispatcherAbi": "hook-runtime-v1",
   "dispatcherInterpreter": "bash",
@@ -203,7 +203,7 @@
     },
     {
       "path": "shared/scripts/kbd-boundary-authorize.mjs",
-      "sha256": "3a3b8cf07c31d5f63c2b36d7a434b7859176d35ca9a8f0ece11b0f725e309b6b",
+      "sha256": "6c0c8b0d252f1c1aa909847cd4f51869e3e2edbbddedeef683bbd64c8ab07e77",
       "executable": false
     },
     {
@@ -227,6 +227,11 @@
       "executable": true
     },
     {
+      "path": "shared/scripts/kbd-item-run.mjs",
+      "sha256": "d010b9dfdd2f57c06dc26a6ab0ebd286893bd03ae894fc58be67a0ee2f0536c4",
+      "executable": true
+    },
+    {
       "path": "shared/scripts/kbd-next-phase.sh",
       "sha256": "87cc872705480154c0e97313a801cc9eba053145264cf74d82e636d1bc773c24",
       "executable": true
@@ -238,7 +243,7 @@
     },
     {
       "path": "shared/scripts/kbd-phase-close-eval.sh",
-      "sha256": "7e3e4e49a05a1ad968f3d7cdc5e5567f7241bb819f753942737508ab39b2771d",
+      "sha256": "d3c24ce0d3d116d522b07073e179f0d08bd2e21c8fb9c2cf72e238da779fd1b6",
       "executable": true
     },
     {
@@ -299,6 +304,11 @@
     {
       "path": "shared/scripts/lib/kbd-phase-directory.mjs",
       "sha256": "32784f1beb87e4e297a21cb620ece713b5ce3c4b5a467314e5e877174c9036f7",
+      "executable": false
+    },
+    {
+      "path": "shared/scripts/lib/kbd-worklist.mjs",
+      "sha256": "250623382173ee728fa602f56462ac60b87daacd29c741a8c8f75e62a84e2158",
       "executable": false
     },
     {
@@ -582,5 +592,5 @@
       "executable": true
     }
   ],
-  "bundleId": "74ece4abb96c102b1c64040c7be37a37a9e543f7fe6ec4608d3f391570af1739"
+  "bundleId": "5dd1f979e4b468393ed4175074ad90caa093883248f25d76bdcbb3893df6c273"
 }

@@ -55,6 +55,41 @@ One normative sequence. `kbd-execute`, `value-scenario-verify`, `delivery-cadenc
 If step 3 yields any FAIL, steps 5–7 do not run: the owner either authorizes B5 or
 closes the phase unmet. A later green receipt never overwrites an earlier failure.
 
+## Working one open item at a time
+
+Owner decision, 2026-11-28 (issue #267), on how the Implementation-First policy's
+"run the boundary packet once" reads for a single scenario: **per item**. The
+first run of an item's commands is part of the one B4 run and needs the B4
+authorization with production complete. Any rerun of that item is B5: it needs
+the owner's B5 authorization (`--boundary B5 --item <scenario>`) and counts
+against `budgets.repairAttempts`. An item that was never exercised therefore has
+a route that is not a repair.
+
+`node shared/scripts/kbd-item-run.mjs` works one scenario of a version 2 contract:
+
+| Step | Command | Effect |
+|---|---|---|
+| Run | `run --phase <id> --item <scenario>` | Runs only that scenario's commands, its negative control and the packet's `build`/`run` prerequisites (skipped only when that item already passed them on the same clean tracked tree), each through `prometheus kbd gate run` (signed start before, signed finish after). Writes an attempt record before the first start. |
+| Record | `record --phase <id> --item <scenario> --entry <file>` | Stores the observed verdict once. The entry cites the attempt's own output files. PASS is refused unless every scenario command exited 0, each command and the negative control has a gate receipt, and each one's output is cited. An exit status never produces a verdict. |
+| Settle | `settle --phase <id> --item <scenario> --reason <text>` | After a lost run (start with no finish) and a B5 authorization: records a blocked finish so an authorized rerun can start. Reconcile the lost run's effects first. |
+
+One B5 authorization backs one rerun: an event already recorded on an attempt is
+spent, for every item. `settle` and the rerun that follows it for the same item
+are one repair and share an event. A PASS clears an item only while the files it
+cites still match the digests the runner recorded when it captured them.
+
+Attempts live in `<phase-dir>/evidence/items/<scenario>/<attempt>/` and are never
+rewritten. Once that ledger exists, `kbd-phase-close-eval.sh` lists the open
+items with a reason and next action for each and exits **8** without recording a
+whole-phase disposition. When no item is open it composes
+`evidence/closure-input.json` from the cleared items and decides the phase once.
+An item reopens only when a source it recorded changes or a signed amendment
+touches its scenario. A result already proven in a whole-packet
+`boundary-results.json` stays valid under the rules it was recorded under and is
+not rerun. `worklist.json` and `worklist.md` are regenerated views, never
+authority. Whether a negative control's output shows the expected rejection
+remains the recording agent's observation.
+
 ## Closure states
 
 The four states are separate and never inferred from each other:

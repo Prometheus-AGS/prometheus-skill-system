@@ -625,6 +625,13 @@ enum KbdGateAction {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
+    /// Record a blocked finish for a gate whose runner never reported back
+    Settle {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        reason: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1359,6 +1366,9 @@ async fn run() -> Result<()> {
                         scope,
                         command,
                     },
+                    KbdGateAction::Settle { id, reason } => {
+                        commands::kbd::Action::GateSettle { id, reason }
+                    }
                 },
                 KbdAction::Phase { action } => match action {
                     KbdPhaseAction::Create {

@@ -127,6 +127,12 @@ before targeted reverification of only the affected scenarios and their negative
 controls, consuming `budgets.repairAttempts`; preserve prior consumption and affected-evidence
 invalidation. Do not install tools or start automatic repair loops on failure.
 
+For a KBD version 2 contract, run one open scenario with
+`shared/scripts/kbd-item-run.mjs run`, read its attempt output, and store your
+observed verdict with `record`. Its first run is B4; a rerun is B5. A rerun
+needs that scenario's own production complete, not every change of the phase.
+The other scenarios' commands are not run and their valid evidence is kept.
+
 ## Use the actual canonical writer
 
 For KBD retain the current `boundary-results.json` contract consumed by

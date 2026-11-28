@@ -48,7 +48,9 @@ the adopted boundary packet once, record `boundary-results.json` (with
 close with `kbd-phase-close-eval.sh`, and only after CLOSED run `kbd-apply
 verify` then `kbd-apply archive` for each change. OpenSpec and native backends
 both stay behind this driver; never invoke the bare `openspec-apply-change`
-skill. A harness whose profile cannot execute the packet hands the phase off
+skill. If `kbd-phase-close-eval.sh` exits 8, scenarios are still open and nothing
+was decided for the phase: work one with `kbd-item-run.mjs` (see
+`references/boundaries.md`) and call the evaluator again. A harness whose profile cannot execute the packet hands the phase off
 before B4 instead of running part of it.
 
 ## Blockers and handoff
