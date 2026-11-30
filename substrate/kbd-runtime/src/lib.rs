@@ -29,6 +29,7 @@ pub mod project_document;
 pub mod registry;
 pub mod rollout;
 pub mod scope_authority;
+mod task_handoff;
 pub mod validation_freeze;
 
 pub use phase_closure::{
@@ -945,6 +946,9 @@ pub enum EventKind {
         to: WorkStatus,
         summary: Option<String>,
     },
+    TaskHandoffReconciled {
+        proof: Box<ScopeAuthorityRecord>,
+    },
     ActivePathChanged {
         active_path: ActivePath,
         exact_next_work: Option<String>,
@@ -1715,6 +1719,12 @@ pub enum CommandKind {
         to: WorkStatus,
         summary: Option<String>,
     },
+    TaskReconcileCompleted {
+        phase_id: String,
+        change_id: String,
+        task_id: String,
+        approval: ScopeAuthorityInput,
+    },
     ActivePathSet {
         active_path: ActivePath,
         exact_next_work: Option<String>,
@@ -1838,6 +1848,7 @@ impl ProjectionScope {
             | CommandKind::ChangeTransition { phase_id, .. }
             | CommandKind::TaskRegister { phase_id, .. }
             | CommandKind::TaskTransition { phase_id, .. }
+            | CommandKind::TaskReconcileCompleted { phase_id, .. }
             | CommandKind::PhaseContractBind { phase_id, .. }
             | CommandKind::PhaseSupersedeExit { phase_id, .. }
             | CommandKind::PhaseClose { phase_id, .. } => Some(phase_id.as_str()),
@@ -2342,6 +2353,14 @@ impl KbdStateV2 {
                 self.recalculate_change(phase_id, change_id)?;
                 self.recalculate_implementation();
                 self.synchronize_active_work_cursor(phase_id);
+            }
+            EventKind::TaskHandoffReconciled { proof } => {
+                let approval = task_handoff::replay(self, event, proof)?;
+                let phase_id = &approval.phase_id;
+                let change_id = &approval.change_id;
+                self.task_mut(phase_id, change_id, &approval.task_id)?.status = WorkStatus::Complete;
+                self.recalculate_change(phase_id, change_id)?;
+                self.recalculate_implementation();
             }
             EventKind::ActivePathChanged {
                 active_path,
@@ -4923,7 +4942,18 @@ impl Runtime {
         if state.revision == 0 {
             return Err(RuntimeError::NotInitialized);
         }
+        if matches!(&kind, EventKind::TaskHandoffReconciled { .. }) {
+            return Err(RuntimeError::ScopeAuthority(
+                "task handoff reconciliation requires the typed approval command".into(),
+            ));
+        }
         if state.command_revisions.contains_key(&command_id) {
+            if events.iter().any(|event| {
+                event.command_id.as_deref() == Some(command_id.as_str())
+                    && matches!(&event.kind, EventKind::TaskHandoffReconciled { .. })
+            }) {
+                return Err(RuntimeError::DuplicateCommand(command_id));
+            }
             if matches!(&kind, EventKind::ChangeRegistered { .. } | EventKind::ChangeIdentityRepaired { .. })
                 && !events.iter().any(|event| event.command_id.as_deref() == Some(command_id.as_str()) && event.kind == kind) {
                 return Err(RuntimeError::InvalidState(format!("commandId {command_id} already names different change identity content")));
@@ -4973,6 +5003,27 @@ impl Runtime {
             return Ok(());
         };
         evidence_admission::admit_close(state, phase_id, closure, Some(&self.project_root))
+    }
+
+    fn prepare_local_command_event(
+        &self,
+        state: &RuntimeState,
+        envelope: &CommandEnvelope,
+    ) -> Result<EventKind> {
+        if let CommandKind::TaskReconcileCompleted { phase_id, change_id, task_id, approval } =
+            &envelope.command
+        {
+            return task_handoff::prepare(
+                state,
+                &envelope.actor,
+                &envelope.command_id,
+                (phase_id, change_id, task_id),
+                approval,
+                &self.project_root,
+            );
+        }
+        self.admit_close_evidence(state, &envelope.command)?;
+        prepare_command_event(state, &envelope.actor, &envelope.command)
     }
 
     pub fn execute_command(&self, envelope: CommandEnvelope) -> Result<CommandResult> {
@@ -5064,6 +5115,31 @@ impl Runtime {
                     envelope.command_id
                 )));
             }
+            let existing_reconciliation = events.iter().find_map(|event| {
+                if event.command_id.as_deref() != Some(envelope.command_id.as_str()) {
+                    return None;
+                }
+                match &event.kind {
+                    EventKind::TaskHandoffReconciled { proof } => Some(proof.as_ref()),
+                    _ => None,
+                }
+            });
+            match (&envelope.command, existing_reconciliation) {
+                (CommandKind::TaskReconcileCompleted { phase_id, change_id, task_id, approval }, Some(proof))
+                    if envelope.run_id == state.run_id
+                        && envelope.actor.kind == ActorKind::Operator
+                        && task_handoff::matches_retry(proof, (phase_id, change_id, task_id), approval) =>
+                {
+                    self.device_signer_for_actor(&state, &envelope.actor)?;
+                }
+                (CommandKind::TaskReconcileCompleted { .. }, _) | (_, Some(_)) => {
+                    return Err(RuntimeError::InvalidState(format!(
+                        "commandId {} was already used for different task reconciliation content",
+                        envelope.command_id
+                    )));
+                }
+                _ => {}
+            }
             if phase_closure::is_closure_command(&envelope.command)
                 && phase_closure::idempotent_replay(&state, &envelope.command)?.is_none()
             {
@@ -5104,8 +5180,7 @@ impl Runtime {
         validate_command_frontier(&state, &envelope)?;
         validate_claim_write(&state, &envelope.actor, &envelope.command)?;
         self.validate_replica_write(&state, &envelope.actor, &envelope.command)?;
-        self.admit_close_evidence(&state, &envelope.command)?;
-        let kind = prepare_command_event(&state, &envelope.actor, &envelope.command)?;
+        let kind = self.prepare_local_command_event(&state, &envelope)?;
         let project_id = state.project_id.clone();
         let run_id = command_event_run_id(&state, &envelope.command).to_owned();
         let command_id = envelope.command_id;
@@ -5167,8 +5242,7 @@ impl Runtime {
         validate_command_frontier(state, &envelope)?;
         validate_claim_write(state, &envelope.actor, &envelope.command)?;
         self.validate_replica_write(state, &envelope.actor, &envelope.command)?;
-        self.admit_close_evidence(state, &envelope.command)?;
-        let kind = prepare_command_event(state, &envelope.actor, &envelope.command)?;
+        let kind = self.prepare_local_command_event(state, &envelope)?;
         let run_id = command_event_run_id(state, &envelope.command).to_owned();
         let (event, _, _) = self.prepare_originated_event(
             state,
@@ -8776,6 +8850,12 @@ fn command_scope(command: &CommandKind) -> Option<String> {
             change_id,
             task_id,
             ..
+        }
+        | CommandKind::TaskReconcileCompleted {
+            phase_id,
+            change_id,
+            task_id,
+            ..
         } => format!("phase:{phase_id}/change:{change_id}/task:{task_id}"),
         CommandKind::CompletionSet { dimension, .. } => format!("completion:{dimension:?}"),
         CommandKind::DecisionRecord { decision } => format!("decision:{}", decision.id),
@@ -9018,6 +9098,11 @@ fn prepare_command_event(
                 to: to.clone(),
                 summary: summary.clone(),
             }
+        }
+        CommandKind::TaskReconcileCompleted { .. } => {
+            return Err(RuntimeError::ScopeAuthority(
+                "task handoff reconciliation requires the authoritative project evidence host".into(),
+            ));
         }
         CommandKind::ActivePathSet {
             active_path,

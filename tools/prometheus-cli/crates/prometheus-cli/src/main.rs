@@ -1042,6 +1042,21 @@ enum KbdTaskAction {
         #[arg(long)]
         summary: Option<String>,
     },
+    /// Record an already-delivered handoff against a passing sealed phase.
+    ReconcileCompleted {
+        #[command(flatten)]
+        mutation: KbdMutationArgs,
+        #[arg(long)]
+        phase: String,
+        #[arg(long)]
+        change: String,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        approval: std::path::PathBuf,
+        #[arg(long)]
+        signature: std::path::PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1680,6 +1695,30 @@ async fn run() -> Result<()> {
                             summary,
                         },
                     ),
+                    KbdTaskAction::ReconcileCompleted {
+                        mutation,
+                        phase,
+                        change,
+                        id,
+                        approval,
+                        signature,
+                    } => {
+                        let raw = std::fs::read_to_string(&approval)
+                            .with_context(|| format!("reading handoff approval {}", approval.display()))?;
+                        let manifest_raw = raw.strip_suffix('\n')
+                            .context("handoff approval must end with one newline")?.to_owned();
+                        let signature = std::fs::read_to_string(&signature)
+                            .with_context(|| format!("reading handoff signature {}", signature.display()))?;
+                        typed_command(
+                            mutation,
+                            kbd_runtime::CommandKind::TaskReconcileCompleted {
+                                phase_id: phase,
+                                change_id: change,
+                                task_id: id,
+                                approval: kbd_runtime::ScopeAuthorityInput { manifest_raw, signature },
+                            },
+                        )
+                    }
                 },
                 KbdAction::Completion { action } => match action {
                     KbdCompletionAction::Set {

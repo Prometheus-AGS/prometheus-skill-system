@@ -170,6 +170,7 @@ fn requires_operator(command: &CommandKind) -> bool {
     matches!(
         command,
         CommandKind::ChangeRepairIdentity { .. }
+            | CommandKind::TaskReconcileCompleted { .. }
             | CommandKind::DeviceEnroll { .. }
             | CommandKind::DeviceRevoke { .. }
             | CommandKind::DeviceRotate { .. }
@@ -832,7 +833,15 @@ pub async fn run(path: &str, action: Action) -> Result<()> {
                     active_path.commit = git_head(&root);
                 }
             }
-            let state = state_or_initialize(&client, &runtime).await?;
+            let is_reconciliation = matches!(&command, CommandKind::TaskReconcileCompleted { .. });
+            if is_reconciliation && client.mode != ControlMode::Local {
+                anyhow::bail!("task handoff reconciliation requires the local authoritative evidence host");
+            }
+            let state = if is_reconciliation {
+                client.status().await.map_err(ControlFailure::into_error)?.value
+            } else {
+                state_or_initialize(&client, &runtime).await?
+            };
             let result = submit_typed(&client, &state, command_id, command).await?;
             println!("{}", serde_json::to_string_pretty(&result)?);
             Ok(())

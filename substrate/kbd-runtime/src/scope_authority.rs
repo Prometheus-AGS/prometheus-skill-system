@@ -379,15 +379,22 @@ fn run_ssh_keygen_verify(
     )))
 }
 
+pub(crate) use self::verify_payload as verify_detached;
+
 /// Replay-time check: the stored record still names the manifest it hashes,
 /// and the manifest still parses canonically. No process is spawned.
 pub fn verify_record(record: &ScopeAuthorityRecord) -> Result<ScopeAuthorityManifest> {
-    verify_payload_record(record)?;
     let manifest = parse_manifest(&record.manifest_raw)?;
-    if manifest.approver != record.approver {
+    validate_detached_record(record, &manifest.approver)?;
+    Ok(manifest)
+}
+
+pub(crate) fn validate_detached_record(record: &ScopeAuthorityRecord, approver: &str) -> Result<()> {
+    verify_payload_record(record)?;
+    if approver != record.approver {
         return Err(authority_error("stored scope authority approver mismatch"));
     }
-    Ok(manifest)
+    Ok(())
 }
 
 /// Verify the recorded bytes and namespace before replaying their typed payload.

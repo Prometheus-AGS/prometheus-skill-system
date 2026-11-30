@@ -131,3 +131,47 @@ incident repair is performed here. An opaque legacy completion baseline is
 preserved as recorded; if its aggregate count is ambiguous, the repair record
 must state that limitation. Evidence for these paths comes from representative
 fixtures at the phase's final verification boundary and proves only that scope.
+
+## Record a delivered handoff on a passing sealed phase
+
+The local authoritative host can reconcile one existing pending post-closure
+handoff task through `task reconcile-completed`. Obtain exact operator approval
+of the task and its reviewed evidence. Ordinary task transitions and the
+sealed phase disposition continue to use their existing rules.
+
+The approval file is one JCS JSON object followed by a newline. Its
+`schemaVersion` is `"1"`, `kind` is `"kbd.task-handoff-approval"`, and
+`purpose` is `"reconcile-delivered-post-closure-handoff"`. Include these fields:
+
+- `approver` names the operator principal in the local KBD scope allowed-signers
+  file. The caller also needs an enrolled operator device key.
+- `projectId`, `runId`, `phaseId`, `changeId`, `taskId`, `commandId`, and
+  `expectedRevision` identify the authoritative ledger, before-image and exact
+  command. The expected revision is a JSON number.
+- `taskDigest` is SHA-256 of the pending canonical task object's JCS bytes.
+  `decisionId` and `decisionDigest` name and hash the previously recorded
+  reviewed evidence decision, using the same JCS rule.
+- `closureKey`, `contractDigest`, and `evidenceDigest` are taken from the
+  authoritative passing closure.
+- `handoff`, `reflectHandoff`, and `reflection` each contain a phase-relative
+  `path` and SHA-256 of the file bytes in `sha256`. Use the parent handoff
+  under `handoffs/`, `handoffs/reflect.handoff.json`, and `reflection.md`.
+  The completed Reflect handoff must cite the other two outputs.
+
+After inspecting the manifest, the operator signs it in the
+`prometheus-kbd-scope-amendment` SSH namespace. Use the exact signed file and
+its detached signature on the host that holds the evidence.
+
+```sh
+ssh-keygen -Y sign -f "$operator_key" -n prometheus-kbd-scope-amendment "$approval"
+prometheus kbd --path "$project" task reconcile-completed \
+  --command-id "$command_id" --phase "$phase" --change "$change" --id "$task" \
+  --approval "$approval" --signature "$approval.sig"
+```
+
+The command checks the before-image and refuses an outstanding task boundary.
+It appends one signed event and derives the owning change and implementation
+count from existing records. Read back the signed audit, canonical status and
+closure. An authenticated identical retry returns the original revision.
+Readers of the affected authority need a runtime which understands
+`task_handoff_reconciled` before live application.
