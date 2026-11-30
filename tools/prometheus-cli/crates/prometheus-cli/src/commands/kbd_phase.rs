@@ -24,6 +24,8 @@ use std::path::{Path, PathBuf};
 
 #[path = "kbd_close_consumer.rs"]
 mod close_consumer;
+#[path = "kbd_scenario.rs"]
+mod scenario;
 
 const EXIT_NOT_FOUND: i32 = 4;
 const EXIT_ALREADY_CLOSED: i32 = 6;
@@ -44,6 +46,23 @@ pub enum PhaseClosureAction {
         amendment: Option<PathBuf>,
         signature: Option<PathBuf>,
     },
+    Readiness {
+        phase_id: String,
+        json: bool,
+    },
+    Attest {
+        phase_id: String,
+        scenario: String,
+        receipt: String,
+        observation_file: PathBuf,
+    },
+    Admit {
+        phase_id: String,
+        scenario: String,
+        receipt: String,
+        expected_revision: u64,
+        reviewer_judgment: Option<PathBuf>,
+    },
     Close {
         command_id: Option<String>,
         phase_id: String,
@@ -51,6 +70,8 @@ pub enum PhaseClosureAction {
         manifest: Option<PathBuf>,
         signature: Option<PathBuf>,
         disposition: PhaseDisposition,
+        expected_revision: Option<u64>,
+        budgets: Vec<String>,
         reason_code: Option<String>,
     },
     ValidateExit {
@@ -104,8 +125,17 @@ pub async fn run(
             Err(error) => refuse(&anyhow::Error::new(error)),
         };
     }
-    let state = state_or_initialize(client, runtime).await?;
-    let (derived_id, phase_id, command) = build(&state, action)?;
+    let state = match &action {
+        PhaseClosureAction::Readiness { .. } | PhaseClosureAction::Admit { .. }
+        | PhaseClosureAction::Attest { .. }
+        | PhaseClosureAction::Close { expected_revision: Some(_), .. } =>
+            state_or_replay(client, runtime).await?,
+        _ => state_or_initialize(client, runtime).await?,
+    };
+    if scenario::handles(&state, &action) {
+        return scenario::execute(runtime, client, &state, action).await;
+    }
+    let (derived_id, phase_id, command) = build(runtime.project_root(), &state, action)?;
     match phase_closure::idempotent_replay(&state, &command) {
         Ok(Some(revision)) => {
             return print_outcome(runtime.project_root(), &state, &phase_id, &derived_id, &command, revision, true).await
@@ -132,6 +162,7 @@ pub async fn run(
 }
 
 fn build(
+    root: &Path,
     state: &RuntimeState,
     action: PhaseClosureAction,
 ) -> Result<(String, String, CommandKind)> {
@@ -157,16 +188,23 @@ fn build(
                 }
             };
             let derived = format!("phase-bind:{phase_id}:{}", short(&contract_digest));
-            let command = CommandKind::PhaseContractBind {
-                phase_id: phase_id.clone(),
-                binding: ContractBindingInput {
-                    contract_path,
-                    contract_digest,
-                    scenario_digests: parse_scenario_digests(&scenario_digests)?,
-                    plan_revision,
-                    adoption_decision_id: adoption_decision,
+            let snapshot = kbd_runtime::scenario_admission::opt_in_snapshot(
+                root, state, &phase_id, &contract_digest,
+            )?;
+            let binding = ContractBindingInput {
+                contract_path,
+                contract_digest,
+                scenario_digests: parse_scenario_digests(&scenario_digests)?,
+                plan_revision,
+                adoption_decision_id: adoption_decision,
+            };
+            let command = match snapshot {
+                Some(snapshot) => CommandKind::PhaseScenarioContractBind {
+                    phase_id: phase_id.clone(), binding, authority, snapshot,
                 },
-                authority,
+                None => CommandKind::PhaseContractBind {
+                    phase_id: phase_id.clone(), binding, authority,
+                },
             };
             Ok((checked_id(command_id, derived)?, phase_id, command))
         }
@@ -177,6 +215,8 @@ fn build(
             manifest,
             signature,
             disposition,
+            expected_revision: _,
+            budgets: _,
             reason_code,
         } => {
             if disposition == PhaseDisposition::Superseded {
@@ -237,7 +277,11 @@ fn build(
                 command,
             ))
         }
-        PhaseClosureAction::ValidateExit { .. } | PhaseClosureAction::Disposition { .. } => unreachable!("disposition is read-only"),
+        PhaseClosureAction::Readiness { .. }
+        | PhaseClosureAction::Admit { .. }
+        | PhaseClosureAction::Attest { .. }
+        | PhaseClosureAction::ValidateExit { .. }
+        | PhaseClosureAction::Disposition { .. } => unreachable!("handled before building a legacy command"),
     }
 }
 

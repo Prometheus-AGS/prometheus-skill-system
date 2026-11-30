@@ -131,6 +131,25 @@ if (v2) {
       add('packet-command', `${c.id}: kind must be build, run, scenario or negativeControl`);
   }
   const ids = new Set(scenarios.map(s => s.id));
+  if (Object.hasOwn(contract, 'scenarioAdmission')) {
+    const policy = contract.scenarioAdmission;
+    const rules = policy?.scenarios;
+    if (policy?.version !== 1 || !rules || typeof rules !== 'object' || Array.isArray(rules)) {
+      add('scenario-admission', 'expected a version 1 admission policy with a scenario map');
+    } else {
+      for (const id of Object.keys(rules)) {
+        if (!ids.has(id)) add('scenario-admission', `${id}: outside adopted scenario inventory`);
+      }
+      for (const scenario of scenarios) {
+        const rule = rules[scenario.id];
+        const checker = byId.get(rule?.checker?.commandRef);
+        if (!checker || checker.kind !== 'scenario' || !checker.scenarioIds?.includes(scenario.id))
+          add('scenario-admission', `${scenario.id}: checker must reference its adopted scenario command`);
+        if (!rule?.controlCommandRef || rule.controlCommandRef !== scenario.negativeControl?.commandRef)
+          add('scenario-admission', `${scenario.id}: control must match its adopted negative control`);
+      }
+    }
+  }
   // Every functionalScope item maps to a scenario or is declared non-observable.
   const covered = new Set(scenarios.flatMap(s => (Array.isArray(s.scopeRefs) ? s.scopeRefs : [])));
   for (const item of contract.functionalScope ?? []) {

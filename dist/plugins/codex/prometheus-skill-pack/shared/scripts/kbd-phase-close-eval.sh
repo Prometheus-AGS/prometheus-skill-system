@@ -33,7 +33,9 @@
 #                                 to a file instead of the canonical writer
 #                                 (scratch isolation; disclosed seam)
 #
-# Item worklist (issue #267). Once the phase has an item ledger
+# For journal-backed scenarios, the native readiness projection and close writer
+# supply the decision. The optional evidence file supplies budget accounting only.
+# Legacy item worklist (issue #267). Once the phase has an item ledger
 # (<phase-dir>/evidence/items/<scenario>/<attempt>/, written by
 # kbd-item-run.mjs), this entry derives the open items from the bound snapshot,
 # the ledger and canonical gate receipts. While any item is open it lists them
@@ -48,12 +50,13 @@
 #             8 item ledger has open items (nothing recorded).
 set -euo pipefail
 
-SUPERSEDED=""; SIGNATURE=""; PHASE=""; EVIDENCE=""; STATUS_FILE=""; DISPOSITION_FILE=""; SINK=""
+EXPECTED_REVISION=""; SUPERSEDED=""; SIGNATURE=""; PHASE=""; EVIDENCE=""; STATUS_FILE=""; DISPOSITION_FILE=""; SINK=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --superseded) SUPERSEDED="${2:?}"; shift 2 ;;
     --signature) SIGNATURE="${2:?}"; shift 2 ;;
     --phase) PHASE="${2:?}"; shift 2 ;;
+    --expected-revision) EXPECTED_REVISION="${2:?}"; shift 2 ;;
     --evidence-file) EVIDENCE="${2:?}"; shift 2 ;;
     --status-file) STATUS_FILE="${2:?}"; shift 2 ;;
     --disposition-file) DISPOSITION_FILE="${2:?}"; shift 2 ;;
@@ -183,6 +186,38 @@ if [ "$TOKEN" = "UNBOUND" ]; then
   exit 2
 fi
 B_DIGEST="$(printf '%s' "$DISP_JSON" | jq -r '.binding.contractDigest')"
+
+# Select by canonical binding or its verified immutable snapshot. A mutable
+# evidence ledger cannot select the admission protocol.
+SNAPSHOT="$PHASE_DIR/adopted/$B_DIGEST.json"
+JOURNAL=0
+if jq -e '.binding.scenarioAdmission != null' <<<"$DISP_JSON" >/dev/null; then
+  JOURNAL=1
+elif [ -f "$SNAPSHOT" ] && [ "$(shasum -a 256 "$SNAPSHOT" | awk '{print $1}')" = "$B_DIGEST" ]; then
+  if jq -e 'has("scenarioAdmission")' "$SNAPSHOT" >/dev/null; then JOURNAL=1; fi
+elif [ -z "$SINK$STATUS_FILE$DISPOSITION_FILE" ]; then
+  # Older bindings omit the mode. When the local snapshot is unavailable,
+  # only the native reader can distinguish that case from a legacy phase.
+  MODE="$(prometheus kbd --path "$ROOT" phase readiness --id "$PHASE" --json | jq -er '.mode')" || {
+    printf 'BLOCKED phase=%s reason=admission-mode-unavailable\n' "$PHASE"; exit 2; }
+  case "$MODE" in
+    scenario-admission) JOURNAL=1 ;;
+    legacy) ;;
+    *) printf 'BLOCKED phase=%s reason=unknown-admission-mode\n' "$PHASE"; exit 2 ;;
+  esac
+fi
+if [ "$JOURNAL" -eq 1 ]; then
+  [ -z "$SINK$STATUS_FILE$DISPOSITION_FILE" ] || {
+    printf 'BLOCKED phase=%s reason=canonical-writer-required\n' "$PHASE"; exit 2; }
+  args=(close-admitted --phase "$PHASE" --project "$ROOT")
+  if [ -n "$EXPECTED_REVISION" ]; then args+=(--expected-revision "$EXPECTED_REVISION"); fi
+  if [ -n "$EXPLICIT_EVIDENCE" ]; then args+=(--budget-file "$EXPLICIT_EVIDENCE"); fi
+  node "$SCRIPT_DIR/kbd-item-run.mjs" "${args[@]}"
+  phase_after
+  exit 0
+fi
+
+[ -z "$EXPECTED_REVISION" ] || { printf '%s\n' '--expected-revision requires scenario admission' >&2; exit 1; }
 
 # --- item worklist: ledger present => act per item, decide the phase once ---
 WORKLIST_MODE=0

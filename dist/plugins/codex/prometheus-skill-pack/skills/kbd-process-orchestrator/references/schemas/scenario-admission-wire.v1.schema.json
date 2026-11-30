@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prometheus-ags.dev/schemas/kbd/scenario-admission-wire.v1.schema.json",
+  "title": "KBD scenario admission CLI response, version 1",
+  "description": "Shared by Full and Mini for views and mutation responses. Mutation success carries commandId, committedRevision and duplicate. A closed phase carries its canonical terminal record.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/readiness"
+    },
+    {
+      "$ref": "#/$defs/legacy"
+    },
+    {
+      "$ref": "#/$defs/refusal"
+    }
+  ],
+  "$defs": {
+    "blocker": {
+      "type": "object",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "reasonCode": {
+          "type": "string"
+        },
+        "requiredEvidence": {
+          "type": "string"
+        },
+        "nextAction": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "checkerReceipt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Original checker gate identity retained for admission."
+        },
+        "repairCommandRef": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Only command authorized for this control replacement."
+        },
+        "repairFailureReceipt": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact failed gate named in the signed repair amendment."
+        }
+      },
+      "required": [
+        "scenarioId",
+        "reasonCode",
+        "requiredEvidence",
+        "nextAction",
+        "owner"
+      ]
+    },
+    "readiness": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "scenario-admission"
+        },
+        "phaseId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contractDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "unresolvedIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocker"
+          }
+        },
+        "acceptedReceipts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "selectedId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nextAction": {
+          "type": "string"
+        },
+        "gateReasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "terminal": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "committedRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate": {
+          "type": "boolean"
+        },
+        "commandId": {
+          "type": "string"
+        },
+        "disposition": {
+          "type": "string"
+        },
+        "closureKey": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "phaseId",
+        "revision",
+        "contractDigest",
+        "unresolvedIds",
+        "blockers",
+        "acceptedReceipts",
+        "selectedId",
+        "nextAction",
+        "gateReasons",
+        "terminal"
+      ]
+    },
+    "legacy": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "legacy"
+        },
+        "phaseId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "mode",
+        "phaseId",
+        "revision"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "refused": {
+          "const": true
+        },
+        "phaseId": {
+          "type": "string"
+        },
+        "exitCode": {
+          "const": 7
+        },
+        "reasonCode": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "readiness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/readiness"
+            },
+            {
+              "$ref": "#/$defs/legacy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "refused",
+        "phaseId",
+        "exitCode",
+        "reasonCode",
+        "error",
+        "readiness"
+      ]
+    }
+  }
+}

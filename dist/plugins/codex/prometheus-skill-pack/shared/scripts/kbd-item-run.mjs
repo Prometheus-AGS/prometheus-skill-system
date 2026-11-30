@@ -3,12 +3,14 @@
 // phase (issue #267). A thin dispatcher over `prometheus kbd gate run`: it
 // selects the item's bound commands, runs each under a signed gate start and
 // finish, and keeps an append-only attempt record. It never decides a verdict
-// from an exit status and never calls `phase close`.
+// from an exit status. Opt-in phases submit exact receipt references and
+// invoke the authorized close workflow after native admission clears the last item.
 //
 // Usage:
 //   kbd-item-run.mjs worklist --phase <id> [--compose <file>] [--views-only]
 //   kbd-item-run.mjs run      --phase <id> --item <scenarioId> [--grant <sha256>]
 //   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --entry <file> [--attempt <attemptId>]
+//   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --receipt <checkerGateId> [--reviewer-judgment <file>] [--budget-file <file>]
 //   kbd-item-run.mjs settle   --phase <id> --item <scenarioId> --reason <text> [--gate <gateId>]
 //   Every form accepts --project <dir>.
 //
@@ -104,8 +106,14 @@ function loadContext(phase, requireFocus = false) {
   const directory = spawnSync(process.execPath, [helper, root, phase], { input: JSON.stringify(canonical), encoding: 'utf8' });
   if (directory.status !== 0) fail(EXIT.state, directory.stderr?.trim() || 'cannot resolve the registered phase directory');
   const phaseDir = directory.stdout.trimEnd();
+  const base = { root, phase, status: canonical, disposition, binding, phaseDir };
+  const journalOperation = ['worklist', 'record', 'close-admitted'].includes(command);
+  if (binding.scenarioAdmission != null && journalOperation) return { ...base, journal: true };
   const snapshotFile = path.join(phaseDir, 'adopted', `${binding.contractDigest}.json`);
   if (hashFile(snapshotFile) !== binding.contractDigest) fail(EXIT.state, `bound snapshot ${snapshotFile} does not hash to the bound digest`);
+  const snapshot = readJson(snapshotFile);
+  const journal = Object.hasOwn(snapshot, 'scenarioAdmission') || binding.scenarioAdmission != null;
+  if (journal && journalOperation) return { ...base, journal };
   const classicFile = path.join(phaseDir, 'boundary-results.json');
   let classic = null;
   if (fs.existsSync(classicFile)) {
@@ -121,7 +129,7 @@ function loadContext(phase, requireFocus = false) {
   const status = focusedGrants !== undefined
     ? { ...canonical, focusedGrants, latestGateReceipts: canonical.latestGateReceipts ?? {}, activeGates: canonical.activeGates ?? {} }
     : needsInspection || !canonical.latestGateReceipts ? nativeInspection(root, canonical, needsInspection) : canonical;
-  return { root, phase, status, disposition, binding, phaseDir, snapshot: readJson(snapshotFile), classic, classicFile, ledger };
+  return { ...base, status, snapshot, journal, classic, classicFile, ledger };
 }
 
 const worklistOf = context => deriveWorklist({
@@ -129,7 +137,110 @@ const worklistOf = context => deriveWorklist({
   phaseDir: context.phaseDir, projectRoot: context.root, ledger: context.ledger, classic: context.classic,
 });
 
+function readiness(context) {
+  const view = kbdJson(context.root, ['phase', 'readiness', '--id', context.phase, '--json'], 'phase readiness');
+  if (view?.mode !== 'scenario-admission' || view.phaseId !== context.phase
+    || view.contractDigest !== context.binding.contractDigest || !Number.isSafeInteger(view.revision)
+    || !Array.isArray(view.unresolvedIds) || !Array.isArray(view.gateReasons)) {
+    fail(EXIT.state, 'canonical readiness does not match the adopted contract; reread the binding');
+  }
+  return view;
+}
+
+function printView(view) {
+  process.stdout.write(JSON.stringify(view) + '\n');
+}
+
+// Forward the native decision, including structured refusals. After transport
+// uncertainty, read state once before returning; never resubmit from this path.
+function mutate(context, args) {
+  const result = kbd(context.root, args);
+  process.stdout.write(result.stdout ?? '');
+  process.stderr.write(result.stderr ?? '');
+  if (result.status === 0) return;
+  if (result.error) process.stderr.write(result.error.message + '\n');
+  if (result.status !== 7) process.stderr.write(JSON.stringify(readiness(context)) + '\n');
+  process.exit(result.status ?? EXIT.state);
+}
+
+function expectedRevision(view) {
+  if (!flag('--expected-revision')) return String(view.revision);
+  const revision = opt('--expected-revision');
+  if (!/^(0|[1-9][0-9]*)$/.test(revision ?? '')) fail(EXIT.usage, '--expected-revision needs a nonnegative integer');
+  return revision;
+}
+
+function closeAdmitted() {
+  const phase = opt('--phase');
+  if (!phase) fail(EXIT.usage, 'close-admitted needs --phase');
+  const context = loadContext(phase);
+  if (!context.journal) refuse('the phase did not adopt scenario admission');
+  const view = readiness(context);
+  const revision = expectedRevision(view);
+  if (revision === String(view.revision) && !['close', 'terminal'].includes(view.nextAction)) {
+    printView(view);
+    process.exit(view.unresolvedIds.length ? EXIT.open : EXIT.refused);
+  }
+  const args = ['phase', 'close', '--id', phase, '--disposition', 'pass', '--expected-revision', revision];
+  const file = opt('--budget-file') ?? path.join(context.phaseDir, 'boundary-results.json');
+  if (view.terminal && !flag('--budget-file')) {
+    // Exact replay uses the accounting already bound to this disposition.
+    for (const [dimension, value] of Object.entries(view.terminal.budgetConsumption ?? {})) {
+      args.push('--budget', `${dimension}=${value}`);
+    }
+  } else if (flag('--budget-file') || fs.existsSync(file)) {
+    let report;
+    try {
+      report = readJson(path.resolve(file));
+    } catch (error) {
+      fail(EXIT.usage, `cannot read budget report: ${error.message}`);
+    }
+    if (report?.phase !== phase || report.runId !== context.status.runId || report.contractDigest !== view.contractDigest
+      || (report.projectId && report.projectId !== context.status.projectId)
+      || typeof report.budgetConsumption?.source !== 'string' || !report.budgetConsumption.source.trim()) {
+      refuse('budget report must identify this phase, run, contract and accounting source');
+    }
+    for (const [dimension, meter] of Object.entries(report.budgetConsumption.values ?? {})) {
+      if (['estimate', 'measured'].includes(meter?.class) && Number.isSafeInteger(meter.value) && meter.value >= 0) {
+        args.push('--budget', `${dimension}=${meter.value}`);
+      }
+    }
+  }
+  mutate(context, args);
+}
+
+function admitReceipt(context, scenarioId, receipt = opt('--receipt')) {
+  if (!receipt || receipt.startsWith('--')) fail(EXIT.usage, 'journal admission needs the exact checker gate ID in --receipt');
+  const view = readiness(context);
+  const args = ['evidence', 'admit', '--phase', context.phase, '--scenario', scenarioId,
+    '--receipt', receipt, '--expected-revision', command === 'record' ? expectedRevision(view) : String(view.revision)];
+  if (flag('--summary')) {
+    const summary = opt('--summary');
+    if (summary === undefined) fail(EXIT.usage, '--summary needs text');
+    args.push('--summary', summary);
+  }
+  if (flag('--reviewer-judgment')) {
+    const file = opt('--reviewer-judgment');
+    if (!file || file.startsWith('--')) fail(EXIT.usage, '--reviewer-judgment needs a signed file');
+    args.push('--reviewer-judgment', path.resolve(file));
+  }
+  mutate(context, args);
+  const after = readiness(context);
+  if (after.nextAction !== 'close') return;
+  const closeArgs = ['--phase', context.phase, '--expected-revision', String(after.revision)];
+  if (flag('--budget-file')) closeArgs.push('--evidence-file', path.resolve(opt('--budget-file')));
+  const script = fileURLToPath(new URL('./kbd-phase-close-eval.sh', import.meta.url));
+  const result = spawnSync('bash', [script, ...closeArgs], { cwd: context.root, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES });
+  // Keep stdout identical to direct native admission for machine consumers.
+  process.stderr.write((result.stdout ?? '') + (result.stderr ?? ''));
+  if (result.status !== 0) {
+    process.stderr.write(JSON.stringify(readiness(context)) + '\n');
+    process.exit(result.status ?? EXIT.state);
+  }
+}
+
 function showWorklist(context) {
+  if (context.journal) return printView(readiness(context));
   const fresh = loadContext(context.phase);
   const worklist = worklistOf(fresh);
   writeViews(context.phaseDir, worklist);
@@ -152,10 +263,10 @@ function repairCeiling(snapshot) {
   return (budgets.repairAttempts ?? 0) + extensions.reduce((sum, extension) => sum + (extension.repairAttempts ?? 0), 0);
 }
 
-function requireRepairApproval(context, scenarioId, event) {
+function requireRepairApproval(context, scenarioId, event, view) {
   if (!context.status.validationFreeze) return;
   if (event.item !== scenarioId) refuse(`${scenarioId}: frozen B5 needs an exact same-item authorization`);
-  const proof = frozenRepairApproval({ ...context, scenarioId, authorizer: event.authorizer });
+  const proof = frozenRepairApproval({ ...context, scenarioId, authorizer: event.authorizer, readiness: view });
   if (!proof.approval) refuse(`${scenarioId}: ${proof.reason}`);
   if (stableJson(proof.approval) !== stableJson(event.validationRepair)) {
     refuse(`${scenarioId}: the B5 event does not match the current signed repair and failed gate`);
@@ -166,11 +277,11 @@ const repairForItem = (context, scenarioId, event) => event.boundary === 'B5' &&
   ? event.item === scenarioId && event.validationRepair : !event.item || event.item === scenarioId);
 
 /** The authorization event that permits this attempt, or a refusal. */
-function authorize(context, scenarioId) {
+function authorize(context, scenarioId, view) {
   const events = authorizationEvents(context).filter(event => event.contractDigest === context.binding.contractDigest);
   const attempts = (context.ledger.attempts[scenarioId] ?? []).filter(entry => !entry.name.startsWith('focused-'));
   const classicEntry = (context.classic?.scenarios ?? []).some(entry => entry.id === scenarioId || String(entry.id).startsWith(`${scenarioId}-`));
-  if (!attempts.length && !classicEntry) {
+  if (!attempts.length && !classicEntry && view?.nextAction !== 'repair') {
     const event = events.find(candidate => candidate.boundary === 'B4');
     if (!event) refuse(`${scenarioId}: no B4 authorization for bound contract ${context.binding.contractDigest}; record it with kbd-boundary-authorize.mjs`);
     const changes = Object.values(context.status.phases?.[context.phase]?.changes ?? {});
@@ -181,13 +292,13 @@ function authorize(context, scenarioId) {
   }
   const lastAt = attempts.length
     ? attempts.at(-1).attempt?.createdAt ?? new Date(0).toISOString()
-    : fs.statSync(context.classicFile).mtime.toISOString();
+    : classicEntry ? fs.statSync(context.classicFile).mtime.toISOString() : new Date(0).toISOString();
   // One B5 event backs one rerun: an event already recorded on any attempt is spent.
   const spent = spentAuthorizations(context.ledger);
   const event = events.filter(candidate => repairForItem(context, scenarioId, candidate))
     .find(candidate => candidate.authorizedAt > lastAt && !spent.has(sha256(JSON.stringify(candidate))));
   if (!event) refuse(`${scenarioId}: a rerun is a B5 repair and needs an owner B5 authorization newer than ${lastAt} that no other rerun has used (kbd-boundary-authorize.mjs --boundary B5 --item ${scenarioId})`);
-  requireRepairApproval(context, scenarioId, event);
+  requireRepairApproval(context, scenarioId, event, view);
   const used = repairAttemptCount(context.ledger);
   const ceiling = repairCeiling(context.snapshot);
   if (used >= ceiling) refuse(`${scenarioId}: repair budget exhausted (${used} of ${ceiling} repairAttempts used)`);
@@ -333,12 +444,31 @@ function runItem() {
   requireItems(context);
   if (context.status.activePath?.phaseId !== phase) refuse(`phase ${phase} is not the active phase; gates record against the active phase`);
   const selected = requireScenario(context, scenarioId);
-  const item = worklistOf(context).open.find(entry => entry.id === scenarioId);
-  if (!item) refuse(`${scenarioId} is not an open item of phase ${phase}`);
-  if (item.reason.startsWith('unsettled')) refuse(`${scenarioId}: ${item.reason}; ${item.nextAction}`);
+  const view = context.journal ? readiness(context) : null;
+  let controlRepair;
+  if (view) {
+    if (view.selectedId !== scenarioId || !['dispatch', 'repair'].includes(view.nextAction)) {
+      printView(view);
+      process.exit(EXIT.refused);
+    }
+    if (view.nextAction === 'repair') {
+      if (grant) refuse('repair requires the signed same-item B5 amendment');
+      const blocker = view.blockers.find(entry => entry.scenarioId === scenarioId);
+      if (['control-outcome-failed', 'control-failed'].includes(blocker?.reasonCode)) {
+        if (!selected.control || selected.control.id !== blocker.repairCommandRef || !isDigest(blocker.checkerReceipt)) {
+          refuse('control repair needs the original checker receipt and the exact authorized control');
+        }
+        controlRepair = blocker;
+      }
+    }
+  } else {
+    const item = worklistOf(context).open.find(entry => entry.id === scenarioId);
+    if (!item) refuse(`${scenarioId} is not an open item of phase ${phase}`);
+    if (item.reason.startsWith('unsettled')) refuse(`${scenarioId}: ${item.reason}; ${item.nextAction}`);
+  }
   if (grant) return runFocused(context, scenarioId, grant);
   if (!selected.scenario.length || !selected.control) refuse(`${scenarioId}: the bound packet has no scenario command or no negative control for it`);
-  const authority = authorize(context, scenarioId);
+  const authority = authorize(context, scenarioId, view);
   const candidate = candidateIdentity(context.root);
 
   const sequence = (context.ledger.attempts[scenarioId] ?? []).length + 1;
@@ -352,12 +482,15 @@ function runItem() {
     if (error.code === 'EEXIST') refuse(`${scenarioId}: another run of this item is already recording attempt ${name}`);
     throw error;
   }
-  const planned = [...selected.prerequisites, ...selected.scenario, selected.control];
+  const prerequisites = controlRepair ? [] : selected.prerequisites;
+  const commands = controlRepair ? [selected.control] : [...selected.scenario, selected.control];
+  const planned = [...prerequisites, ...commands];
   const attempt = {
     schema: ATTEMPT_SCHEMA, attemptId, sequence, state: 'dispatching', createdAt: new Date().toISOString(),
     phase, projectId: context.status.projectId, runId: context.status.runId, scenarioId,
     contractDigest: context.binding.contractDigest, scenarioDigest: context.binding.scenarioDigests[scenarioId],
     boundary: authority.boundary, authorization: { event: authority.event, sha256: sha256(JSON.stringify(authority.event)) },
+    ...(controlRepair && { checkerReceipt: controlRepair.checkerReceipt }),
     candidate, planned: planned.map(entry => ({ commandId: entry.id, kind: entry.kind, scope: entry.scope, argv: entry.argv })),
     commands: [],
   };
@@ -366,7 +499,7 @@ function runItem() {
   persist(); // the stub exists before any gate start, so a lost run is still an attempt
 
   let prerequisitesHeld = true;
-  for (const prerequisite of selected.prerequisites) {
+  for (const prerequisite of prerequisites) {
     if (prerequisiteCurrent(context, scenarioId, prerequisite, candidate)) continue;
     const facts = dispatch(context, attemptDir, prerequisite);
     attempt.commands.push(facts);
@@ -379,7 +512,7 @@ function runItem() {
       stableJson({ commandId: prerequisite.id, gateId: facts.gateId, treeDigest: candidate.treeDigest, attemptId }));
   }
   if (prerequisitesHeld) {
-    for (const entry of [...selected.scenario, selected.control]) {
+    for (const entry of commands) {
       attempt.commands.push(dispatch(context, attemptDir, entry));
       persist();
     }
@@ -388,6 +521,9 @@ function runItem() {
   attempt.finishedAt = new Date().toISOString();
   persist();
   process.stdout.write(`ATTEMPT phase=${phase} item=${scenarioId} attempt=${attemptId} boundary=${authority.boundary} dir=${path.relative(context.root, attemptDir)}\n`);
+  if (controlRepair && attempt.commands[0]?.gateId) {
+    return admitReceipt(context, scenarioId, controlRepair.checkerReceipt);
+  }
   showWorklist(context);
 }
 
@@ -406,8 +542,10 @@ function recordObservation() {
   const phase = opt('--phase');
   const scenarioId = opt('--item');
   const entryFile = opt('--entry');
-  if (!phase || !scenarioId || !entryFile) fail(EXIT.usage, 'record needs --phase <id> --item <scenarioId> --entry <file>');
+  if (!phase || !scenarioId) fail(EXIT.usage, 'record needs --phase <id> --item <scenarioId>');
   const context = loadContext(phase);
+  if (context.journal) return admitReceipt(context, scenarioId);
+  if (!entryFile) fail(EXIT.usage, 'legacy recording needs --entry <file>');
   requireItems(context);
   requireScenario(context, scenarioId);
   const { attempt, dir, observation } = findAttempt(context, scenarioId, opt('--attempt'));
@@ -540,6 +678,11 @@ function worklist() {
   const phase = opt('--phase');
   if (!phase) fail(EXIT.usage, 'worklist needs --phase <id>');
   const context = loadContext(phase);
+  if (context.journal) {
+    const view = readiness(context);
+    printView(view);
+    process.exit((view.unresolvedIds.length || view.gateReasons.length) && !flag('--views-only') ? EXIT.open : EXIT.ok);
+  }
   if (!supportsItems(context.snapshot)) {
     if (flag('--views-only')) process.exit(EXIT.ok);
     fail(EXIT.state, `phase ${phase}: the item path needs a version 2 contract with typed boundaryPacket commands`);
@@ -566,6 +709,6 @@ function worklist() {
   process.stdout.write(`${renderLines(derived)[0]}${target ? ` composed=${path.relative(context.root, path.resolve(target))}` : ''}\n`);
 }
 
-const commands = { worklist, run: runItem, record: recordObservation, settle };
+const commands = { worklist, run: runItem, record: recordObservation, settle, 'close-admitted': closeAdmitted };
 if (!commands[command]) fail(EXIT.usage, `usage: kbd-item-run.mjs worklist|run|record|settle --phase <id> … (see the file header); default closure input is ${CLOSURE_INPUT}`);
 commands[command]();

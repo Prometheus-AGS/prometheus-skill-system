@@ -170,6 +170,7 @@ fn requires_operator(command: &CommandKind) -> bool {
     matches!(
         command,
         CommandKind::ChangeRepairIdentity { .. }
+            | CommandKind::PhaseScenarioContractBind { .. }
             | CommandKind::TaskReconcileCompleted { .. }
             | CommandKind::DeviceEnroll { .. }
             | CommandKind::DeviceRevoke { .. }
@@ -352,7 +353,7 @@ pub async fn run(path: &str, action: Action) -> Result<()> {
         | Action::Submodules { scan: false, .. }
         | Action::Migrate { apply: false, .. }
         | Action::RolloutStatus
-        | Action::PhaseClosure(PhaseClosureAction::Disposition { .. } | PhaseClosureAction::ValidateExit { .. })
+        | Action::PhaseClosure(PhaseClosureAction::Disposition { .. } | PhaseClosureAction::ValidateExit { .. } | PhaseClosureAction::Readiness { .. } | PhaseClosureAction::Attest { .. })
         | Action::GuardAdvise { .. }
         | Action::GuardEvaluate {
             precommit: true,
@@ -864,18 +865,26 @@ async fn submit_typed(
     command_id: String,
     command: CommandKind,
 ) -> Result<Value> {
+    let actor_kind = if requires_operator(&command) { ActorKind::Operator } else { ActorKind::Harness };
+    submit_at_revision(client, state, command_id, command, actor_kind, state.revision).await
+}
+
+async fn submit_at_revision(
+    client: &ControlClient,
+    state: &RuntimeState,
+    command_id: String,
+    command: CommandKind,
+    actor_kind: ActorKind,
+    expected_revision: u64,
+) -> Result<Value> {
     let envelope = CommandEnvelope {
         schema_version: "2".into(),
         project_id: state.project_id.clone(),
         run_id: state.run_id.clone(),
         command_id,
         frontier: Some(state.frontier.clone()),
-        expected_revision: state.revision,
-        actor: current_actor(if requires_operator(&command) {
-            ActorKind::Operator
-        } else {
-            ActorKind::Harness
-        }),
+        expected_revision,
+        actor: current_actor(actor_kind),
         command,
     };
     client.submit(state, envelope).await
@@ -1749,6 +1758,7 @@ struct GateCompletion {
     duration_ms: u64,
     summary: String,
     observed_child: Option<FocusedChildDisposition>,
+    capture: Option<kbd_runtime::scenario_observation::CheckerCapture>,
 }
 
 async fn finish_gate(
@@ -1769,12 +1779,17 @@ async fn finish_gate(
         finished_at: chrono::Utc::now(),
         summary: completion.summary,
     };
-    let (actor, command) = match completion.observed_child {
-        Some(observed_child) => (
+    let (actor, command) = match (completion.observed_child, completion.capture) {
+        (Some(observed_child), Some(capture)) => (
+            ActorKind::Harness,
+            CommandKind::FinishObservedValidation { receipt, observed_child, capture },
+        ),
+        (Some(observed_child), None) => (
             if completion.outcome == GateOutcome::Blocked { ActorKind::Operator } else { ActorKind::Harness },
             CommandKind::FinishFocusedValidation { receipt, observed_child },
         ),
-        None => (ActorKind::Harness, CommandKind::GateFinish { receipt }),
+        (None, None) => (ActorKind::Harness, CommandKind::GateFinish { receipt }),
+        (None, Some(_)) => return Err(anyhow!("checker observation has no terminal disposition")),
     };
     client.submit_fresh(state, current_actor(actor), command).await
 }
@@ -1794,6 +1809,11 @@ async fn gate_run(
     let focused = validation::focused_gate(&state, scope, kind, command)?;
     let frozen_repair = if focused.is_none() && kind == GateKind::Integration {
         validation::prepare_frozen_repair(root, &state, scope, command)?
+    } else {
+        None
+    };
+    let capture_plan = if kind == GateKind::Integration {
+        validation::prepare_observation(root, runtime, &state, scope, command, focused.as_ref())?
     } else {
         None
     };
@@ -1899,7 +1919,7 @@ async fn gate_run(
             &started,
             &gate,
             GateCompletion { outcome: GateOutcome::Blocked, exit_code: None, duration_ms: 0,
-                summary: reason.clone(), observed_child: None },
+                summary: reason.clone(), observed_child: None, capture: None },
         )
         .await?;
         println!(
@@ -1915,9 +1935,19 @@ async fn gate_run(
     }
 
     let timer = Instant::now();
-    let status = match &focused {
-        Some(gate) => gate.verify_before_start().and_then(|()| gate.command().status().context("launch focused command")),
-        None => {
+    let mut capture = None;
+    let mut capture_failure = None;
+    let status = match (&capture_plan, &focused) {
+        (Some(plan), focus) => focus.as_ref().map_or(Ok(()), |gate| gate.verify_before_start())
+            .and_then(|()| plan.run(command)).map(|(status, observed)| {
+                match observed {
+                    Ok(bytes) => capture = Some(bytes),
+                    Err(error) => capture_failure = Some(error),
+                }
+                status
+            }),
+        (None, Some(gate)) => gate.verify_before_start().and_then(|()| gate.command().status().context("launch focused command")),
+        (None, None) => {
             let mut process = Command::new(&command[0]);
             process.args(&command[1..]);
             if let Some(cwd) = &repair_cwd {
@@ -1927,7 +1957,8 @@ async fn gate_run(
         }
     };
     let settlement_error = focused.as_ref().and_then(|gate| gate.verify_settlement().err());
-    let observed_child = focused.as_ref().map(|_| validation::child_observation(&gate.id, status.as_ref().ok()));
+    let observed_child = (focused.is_some() || capture.is_some())
+        .then(|| validation::child_observation(&gate.id, status.as_ref().ok()));
     let duration_ms = timer.elapsed().as_millis().min(u64::MAX as u128) as u64;
     let (mut outcome, exit_code, mut summary) = match status {
         Ok(status) if status.success() => (
@@ -1946,6 +1977,10 @@ async fn gate_run(
             format!("command failed to start: {error}"),
         ),
     };
+    if let Some(error) = capture_failure {
+        outcome = GateOutcome::Failed;
+        summary = format!("checker-provenance-unproven: {error:#}");
+    }
     if let Some(error) = settlement_error {
         outcome = GateOutcome::Failed;
         summary = format!("focused prepared inputs changed at settlement: {error:#}");
@@ -1955,7 +1990,7 @@ async fn gate_run(
         client,
         &current,
         &gate,
-        GateCompletion { outcome, exit_code, duration_ms, summary: summary.clone(), observed_child },
+        GateCompletion { outcome, exit_code, duration_ms, summary: summary.clone(), observed_child, capture },
     )
     .await?;
     println!(
@@ -2016,7 +2051,7 @@ async fn gate_settle(
         &state,
         &gate,
         GateCompletion { outcome: GateOutcome::Blocked, exit_code: None, duration_ms: 0,
-            summary: summary.clone(), observed_child },
+            summary: summary.clone(), observed_child, capture: None },
     )
     .await?;
     println!(
@@ -2373,7 +2408,7 @@ impl ControlClient {
 
     async fn submit(&self, state: &RuntimeState, envelope: CommandEnvelope) -> Result<Value> {
         if state.command_revisions.contains_key(&envelope.command_id)
-            && is_session_command(&envelope.command)
+            && requires_exact_audit_receipt(&envelope.command)
         {
             let history = self.read_history().await?;
             Self::audit_receipt(&history.value, &envelope)?
@@ -2502,7 +2537,7 @@ impl ControlClient {
         if events.next().is_some()
             || event.actor.id != envelope.actor.id
             || event.actor.kind != envelope.actor.kind
-            || !matches_session_command(&envelope.command, &event.kind)
+            || !matches_audited_command(&envelope.command, &event.kind)
         {
             anyhow::bail!("signed audit conflicts with command {}", envelope.command_id);
         }
@@ -2714,16 +2749,20 @@ fn decode_json_response<T: serde::de::DeserializeOwned>(response: &ControlRespon
     serde_json::from_str(&response.body).context("invalid control-plane JSON response")
 }
 
-fn is_session_command(command: &CommandKind) -> bool {
+fn requires_exact_audit_receipt(command: &CommandKind) -> bool {
     matches!(
         command,
         CommandKind::BlockerRecord { .. }
             | CommandKind::BlockerClear { .. }
             | CommandKind::ClaimAcquire { .. }
+            | CommandKind::FinishObservedValidation { .. }
+            | CommandKind::ScenarioAdmit { .. }
+            | CommandKind::ScenarioClose { .. }
+            | CommandKind::PhaseScenarioContractBind { .. }
     )
 }
 
-fn matches_session_command(command: &CommandKind, event: &EventKind) -> bool {
+fn matches_audited_command(command: &CommandKind, event: &EventKind) -> bool {
     match (command, event) {
         (
             CommandKind::BlockerRecord { blocker },
@@ -2742,7 +2781,42 @@ fn matches_session_command(command: &CommandKind, event: &EventKind) -> bool {
                 ..
             },
         ) => scope == recorded_scope && holder_id == recorded_holder && mode == recorded_mode,
-        _ => !is_session_command(command),
+        (
+            CommandKind::FinishObservedValidation { receipt, observed_child, capture },
+            EventKind::ObservedValidationFinished {
+                receipt: recorded, observed_child: child, capture: captured,
+            },
+        ) => receipt == recorded && observed_child == child && capture == captured,
+        (
+            CommandKind::ScenarioAdmit { phase_id, scenario_id, receipt_id, judgment },
+            EventKind::ScenarioDecisionRecorded { decision },
+        ) => phase_id == &decision.phase_id
+            && scenario_id == &decision.scenario_id
+            && receipt_id == &decision.receipt_id
+            && judgment == &decision.judgment,
+        (
+            CommandKind::ScenarioClose { phase_id, budget_consumption },
+            EventKind::PhaseDispositionRecorded { phase_id: recorded_phase, closure },
+        ) => phase_id == recorded_phase
+            && closure.admission_version == Some(3)
+            && budget_consumption == &closure.input.budget_consumption,
+        (
+            CommandKind::PhaseScenarioContractBind { phase_id, binding: proposed, snapshot, authority },
+            EventKind::PhaseContractBound { phase_id: recorded_phase, binding },
+        ) => phase_id == recorded_phase
+            && binding.contract_digest == proposed.contract_digest
+            && binding.contract_path == proposed.contract_path
+            && binding.scenario_digests == proposed.scenario_digests
+            && binding.plan_revision == proposed.plan_revision
+            && binding.adoption_decision_id == proposed.adoption_decision_id
+            && binding.scenario_snapshot.as_ref() == Some(snapshot)
+            && match (authority.as_ref(), binding.authority.as_ref()) {
+                (Some(sent), Some(recorded)) => sent.manifest_raw == recorded.manifest_raw
+                    && sent.signature == recorded.signature,
+                (None, None) => true,
+                _ => false,
+            },
+        _ => !requires_exact_audit_receipt(command),
     }
 }
 

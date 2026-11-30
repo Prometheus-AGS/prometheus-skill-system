@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "sourceVersion": "1.20.0",
+  "sourceVersion": "1.21.0",
   "contractSchemaVersion": "hook-contract-v1",
   "dispatcherAbi": "hook-runtime-v1",
   "dispatcherInterpreter": "bash",
@@ -203,7 +203,7 @@
     },
     {
       "path": "shared/scripts/kbd-boundary-authorize.mjs",
-      "sha256": "27c2559bcc48b0cc5cfc44b6680e80ad5c108834fb3776c270504344795b2389",
+      "sha256": "7ad3ea84100ef6a6125e70c189e76443e351eecd478a2cc2adccc9ff859c2c66",
       "executable": false
     },
     {
@@ -218,7 +218,7 @@
     },
     {
       "path": "shared/scripts/kbd-contract-lint.mjs",
-      "sha256": "3f9fe529c6bb537d4fae7080101a9f6bb4c551f193e75c032424a90f47530cbf",
+      "sha256": "61a5b43aff676a76262ef90b12e4116a154e8dc5ff9b6dbe62c6af58b9aaa1bd",
       "executable": false
     },
     {
@@ -228,7 +228,7 @@
     },
     {
       "path": "shared/scripts/kbd-item-run.mjs",
-      "sha256": "09d8d02fa4551230b59294f712559e13fa81da157fa4168f071d62fa2ac13729",
+      "sha256": "56a3849cb938311da1c8d9bc5b659511414bc1c882fb48782af17b34c0af9edc",
       "executable": true
     },
     {
@@ -243,7 +243,7 @@
     },
     {
       "path": "shared/scripts/kbd-phase-close-eval.sh",
-      "sha256": "d3c24ce0d3d116d522b07073e179f0d08bd2e21c8fb9c2cf72e238da779fd1b6",
+      "sha256": "26dc05e56c6c24e6a19139e5ddc69cb768619fb8095f43f370e064797d8a2f82",
       "executable": true
     },
     {
@@ -308,7 +308,7 @@
     },
     {
       "path": "shared/scripts/lib/kbd-worklist.mjs",
-      "sha256": "2bbf2e5ecdab7bd3a398dd6736ca64ae5fa8fa3a551a774d3d75fbe30ed361ed",
+      "sha256": "9fe34106e60abfa89bcbf013f490be7666ffb0e914b9c913d8c4c8d4b39c461f",
       "executable": false
     },
     {
@@ -592,5 +592,5 @@
       "executable": true
     }
   ],
-  "bundleId": "f46c6da39ab1f9e291e1c978083204a3062d751530a06c7c33c706d0cbe3a9b3"
+  "bundleId": "a107f8eb6d7bca55f9451c88f0302ebdb7b133c5717d4f56c31b9c62c39b57d4"
 }

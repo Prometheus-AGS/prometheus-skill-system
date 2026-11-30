@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.21.0] - 2026-11-30
+
+- An operator can authorize a prepared scenario while sibling work is open. Once the validation inventory is frozen, a scoped repair can replace the failed control and retain the positive receipt for the same candidate. [#270](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/270) · [#271](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/271)
+- New phases can opt into native scenario evidence admission. `prometheus kbd phase readiness --id <phase> --json` shows which behaviors need evidence and why. The native writer checks the adopted observation and control against signed receipts, then records one terminal event when every required behavior and exit condition is satisfied. [#273](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/273)
+- Full 1.21.0 includes the `prometheus` CLI 1.17.0, the process plugin 1.14.0 and the testing plugin 1.10.0.
+
 ## [1.20.0] - 2026-11-28
 
 - A contract-bound KBD phase can be finished one validation item at a time. Once an item has been run through `kbd-item-run.mjs`, `kbd-phase-close-eval.sh` lists each open item with its reason and next action and exits 8 without recording a whole-phase decision; when no item is open it decides the phase once from the retained and new evidence. An item's first run belongs to the single B4 run, a rerun is a B5 repair that needs its own owner authorization (`kbd-boundary-authorize.mjs --boundary B5 --item <scenario>`), and one authorization backs one rerun. A PASS is recorded from the captured output, never from an exit status. Phases with no item attempts behave as before (issue #267).

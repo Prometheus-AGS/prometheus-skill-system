@@ -239,8 +239,8 @@ export function focusedRecoveryBlocker(status, attempt, dir, { record, planned }
   return null;
 }
 
-/** Frozen B5 needs an operator-signed repair for one observed ordinary gate failure. */
-export function frozenRepairApproval({ status, binding, phase, phaseDir, scenarioId, authorizer, ledger }) {
+/** Match the signed amendment to the native repair decision or a legacy failed gate. */
+export function frozenRepairApproval({ status, binding, phase, phaseDir, scenarioId, authorizer, ledger, readiness }) {
   const bad = reason => ({ reason });
   if (!isSafeId(scenarioId)) return bad('frozen B5 requires one exact --item');
   const authority = binding.authority;
@@ -250,7 +250,7 @@ export function frozenRepairApproval({ status, binding, phase, phaseDir, scenari
   } catch {
     return bad('frozen B5 requires a current operator-signed amend-contract binding');
   }
-  const reason = /^Validation repair ([A-Za-z0-9][A-Za-z0-9._-]*) after gate ([0-9a-f]{64})(?:\s|$)/.exec(manifest?.reason ?? '');
+  const reason = /^Validation repair ([A-Za-z0-9][A-Za-z0-9._-]*) after gate ([0-9a-f]{64})(?:[\s:]|$)/.exec(manifest?.reason ?? '');
   const failedGateId = reason?.[2];
   const changes = manifest?.scenarioChanges;
   if (manifest?.action !== 'amend-contract' || manifest.approver !== authorizer || authority.approver !== authorizer
@@ -263,6 +263,17 @@ export function frozenRepairApproval({ status, binding, phase, phaseDir, scenari
     || changes?.added?.length !== 0 || changes.removed?.length !== 0
     || (changes.modified ?? []).some(id => id !== scenarioId)) {
     return bad('the current signed amendment must name the authorizer and exact failed item and gate');
+  }
+  if (binding.scenarioAdmission != null) {
+    const blocker = readiness?.blockers?.find(entry => entry.scenarioId === scenarioId);
+    if (readiness?.mode !== 'scenario-admission' || readiness.phaseId !== phase
+      || readiness.contractDigest !== binding.contractDigest || readiness.revision !== status.revision
+      || blocker?.nextAction !== 'repair' || blocker.repairFailureReceipt !== failedGateId || readiness.gateReasons?.length) {
+      return bad('native readiness must confirm the scoped repair under this exact binding and revision');
+    }
+    // The native writer checked the amendment against its authenticated failure.
+    // A semantic failure can have a zero process exit, including on a focused first run.
+    return { approval: { authoritySha256: authority.manifestSha256, failedGateId } };
   }
   const attempt = (ledger.attempts[scenarioId] ?? []).filter(entry => !entry.name.startsWith('focused-')).at(-1)?.attempt;
   if (attempt?.state !== 'dispatched' || attempt.phase !== phase || attempt.scenarioId !== scenarioId

@@ -75,6 +75,10 @@ pub struct ContractBinding {
     pub plan_revision: u64,
     pub adoption_decision_id: String,
     pub binding_revision: u32,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub scenario_admission: Option<crate::scenario_admission::AdmissionContract>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub scenario_snapshot: Option<String>,
     /// Scenarios added or modified by the amendment that produced this
     /// binding; only these require fresh evidence.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -330,6 +334,8 @@ fn new_binding(
         plan_revision: input.plan_revision,
         adoption_decision_id: input.adoption_decision_id.clone(),
         binding_revision,
+        scenario_admission: None,
+        scenario_snapshot: None,
         amended_scenarios,
         authority,
     }
@@ -442,6 +448,11 @@ pub fn idempotent_replay(state: &KbdStateV2, command: &CommandKind) -> Result<Op
                 .filter(|refusal| refusal.closure.closure_key == key)
                 .map(|refusal| refusal.recorded_at_revision))
         }
+        CommandKind::PhaseScenarioContractBind{phase_id,binding,snapshot,authority}=>Ok(state.phase_closure.get(phase_id)
+            .filter(|e|e.binding.as_ref().is_some_and(|b|b.contract_digest==binding.contract_digest && b.scenario_snapshot.as_ref()==Some(snapshot)
+                && b.contract_path==binding.contract_path && b.scenario_digests==binding.scenario_digests && b.plan_revision==binding.plan_revision
+                && b.adoption_decision_id==binding.adoption_decision_id && b.authority.as_ref().map(|a|(&a.manifest_raw,&a.signature))==authority.as_ref().map(|a|(&a.manifest_raw,&a.signature))))
+            .map(|e|e.bound_at_revision)),
         CommandKind::PhaseContractBind {
             phase_id, binding, ..
         } => Ok(state
@@ -451,7 +462,7 @@ pub fn idempotent_replay(state: &KbdStateV2, command: &CommandKind) -> Result<Op
                 entry
                     .binding
                     .as_ref()
-                    .is_some_and(|b| b.contract_digest == binding.contract_digest)
+                    .is_some_and(|b| b.scenario_admission.is_none() && b.contract_digest == binding.contract_digest)
             })
             .map(|entry| entry.bound_at_revision)),
         CommandKind::PhaseSuccessorStart {
@@ -483,6 +494,7 @@ pub fn is_closure_command(command: &CommandKind) -> bool {
         command,
         CommandKind::PhaseClose { .. }
             | CommandKind::PhaseSupersedeExit { .. }
+            | CommandKind::PhaseScenarioContractBind { .. }
             | CommandKind::PhaseContractBind { .. }
             | CommandKind::PhaseSuccessorStart { .. }
     )
@@ -782,6 +794,7 @@ pub(crate) fn apply_disposition(
         return Err(refused(phase_id, "operator authority requires an operator exit"));
     }
     let enforces_evidence = input.disposition == PhaseDisposition::Pass
+        && closure.admission_version != Some(3)
         && evidence_admission::enforces_evidence(closure.admission_version);
     if enforces_evidence {
         evidence_admission::check_identity(&state.project_id, phase_id, input)?;
@@ -849,7 +862,7 @@ pub(crate) fn apply_disposition(
                     &input.scenarios,
                 )?;
             }
-            if claims_pass {
+            if claims_pass && closure.admission_version!=Some(3) {
                 require_pass_evidence(phase_id, &binding, &input.scenarios)?;
             }
             let was_active = state.active_path.phase_id.as_deref() == Some(phase_id);

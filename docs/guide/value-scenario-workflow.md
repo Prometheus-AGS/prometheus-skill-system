@@ -96,6 +96,14 @@ shared project. Use one authoritative writer and fence all other writable peers
 and fallback writers before the first grant or freeze. Product launcher,
 staged artifacts and release still need their own qualification.
 
+## Journal-backed scenario results
+
+New phases opt in at adoption through [the scenario admission contract](https://github.com/Prometheus-AGS/prometheus-skill-system/blob/main/skills/process/kbd-process-orchestrator/references/schemas/scenario-admission.v1.schema.json). For each required behavior, pin its starting condition, observable predicate, checker/version and enrolled harness, dependencies, environment, dependent control, priority and repair path. Subjective checks also name their reviewer. The native writer evaluates evidence captured outside the repair agent's write authority.
+
+Use `prometheus kbd --path <project> phase readiness --id <phase> --json` to inspect the canonical blockers, their reasons and the authorized action. Submit the exact checker gate ID through the installed item runner. A scoped repair can retain the checker receipt and replace just a failed dependent control. Readiness ordering and evidence credit are shared by direct CLI, Full and Mini. The authorized workflow requests closure after the last blocker clears.
+
+Qualification uses the versioned [Full/Mini case corpus and independent observation guide](https://github.com/Prometheus-AGS/prometheus-skill-system/tree/main/shared/references/conformance/kbd-scenario-admission/v1). Its machine-readable manifest names both protocol schemas and the Full public-entry runners. Consumers should pin the published Full revision and record the binary digest they used.
+
 ## Calibration
 
 Provide a few reviewed examples: an ordinary useful operation, an available but
