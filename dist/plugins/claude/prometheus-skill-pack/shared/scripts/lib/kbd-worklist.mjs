@@ -51,6 +51,26 @@ export const scenarioScope = (scenarioId, commandId) => `scenario:${scenarioId}:
 /** Scenario and command ids become directory names and scope segments: no separators, no dot names. */
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const isSafeId = id => typeof id === 'string' && SAFE_ID.test(id) && id !== '__proto__';
+export const isDigest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+
+const isRelativeFile = value => typeof value === 'string' && !path.isAbsolute(value)
+  && value.split(path.sep).every(part => part && part !== '.' && part !== '..');
+
+export function focusedSourceDigestMatches(projectRoot, source, digest) {
+  if (!isRelativeFile(source) || !isDigest(digest)) return false;
+  try {
+    const file = path.join(fs.realpathSync(projectRoot), source);
+    return fs.realpathSync(file) === file && fs.statSync(file).isFile() && hashFile(file) === digest;
+  } catch {
+    return false;
+  }
+}
+
+export function focusedGrantFor(status, digest) {
+  if (!isDigest(digest) || !Object.hasOwn(status.focusedGrants ?? {}, digest)) return null;
+  const record = status.focusedGrants[digest];
+  return record?.authority?.manifestSha256 === digest && record.manifest ? record : null;
+}
 
 /** True when the snapshot carries typed packet commands the item path can select. */
 export function supportsItems(snapshot) {
@@ -82,6 +102,196 @@ export function selectCommands(snapshot, scenarioId) {
   };
 }
 
+/** Read the command kinds from the actual contract that authorized the grant. */
+function focusedSnapshot(phaseDir, contractDigest) {
+  if (!isDigest(contractDigest)) throw new Error('invalid focused contract digest');
+  const snapshotFile = path.join(phaseDir, 'adopted', `${contractDigest}.json`);
+  if (hashFile(snapshotFile) !== contractDigest) throw new Error('original focused contract snapshot is missing or changed');
+  const snapshot = readJson(snapshotFile);
+  if (!supportsItems(snapshot)) throw new Error('original focused contract has no typed packet');
+  return snapshot;
+}
+
+export function focusedCommands(phaseDir, digest, { manifest }, snapshot = focusedSnapshot(phaseDir, manifest.contractDigest)) {
+  if (!isDigest(digest)) throw new Error('invalid focused grant digest');
+  const parent = new Map(snapshot.boundaryPacket.commands.map(command => [command.id, command.kind]));
+  if (!Array.isArray(manifest.steps) || !manifest.steps.length) throw new Error('focused grant has no command steps');
+  const seen = new Set();
+  return manifest.steps.map((step, position) => {
+    const id = step.commandRef;
+    const kind = parent.get(id);
+    if (!isSafeId(id) || seen.has(id) || !['build', 'run', 'scenario', 'negativeControl'].includes(kind)
+      || !Array.isArray(step.argv) || !step.argv.length || step.argv.some(arg => typeof arg !== 'string')
+      || typeof step.cwd !== 'string') throw new Error('invalid focused command step');
+    seen.add(id);
+    return { id, kind, argv: step.argv, cwd: step.cwd, scope: `focused:${digest}:${position}`, position };
+  });
+}
+
+/** A retained grant remains evidence for the exact original scenario and inputs. */
+export function focusedAttemptSelection({ status, phaseDir, attempt }) {
+  const record = focusedGrantFor(status, attempt.focusedGrantSha256);
+  const manifest = record?.manifest;
+  if (!manifest || manifest.projectId !== attempt.projectId || manifest.runId !== attempt.runId
+    || manifest.phaseId !== attempt.phase || manifest.scenarioId !== attempt.scenarioId
+    || manifest.contractDigest !== attempt.contractDigest || manifest.scenarioDigest !== attempt.scenarioDigest) {
+    throw new Error('canonical focused grant does not match the attempt');
+  }
+  const original = focusedSnapshot(phaseDir, manifest.contractDigest);
+  const planned = focusedCommands(phaseDir, attempt.focusedGrantSha256, record, original);
+  return { record, planned, original };
+}
+
+export function focusedBindingBlocker(binding, snapshot, { record, planned, original }) {
+  const { scenarioId, scenarioDigest, contractDigest } = record.manifest;
+  if (binding.scenarioDigests?.[scenarioId] !== scenarioDigest) return 'amended-scenario';
+  if (binding.contractDigest === contractDigest) return null;
+  if ((binding.amendedScenarios ?? []).includes(scenarioId)) return 'amended-scenario';
+  // The scenario digest excludes packet commands and sharing with other scenarios.
+  const effectiveCommands = source => {
+    const scenario = source.scenarioMatrix.find(item => item.id === scenarioId);
+    const controlRef = scenario?.negativeControl?.commandRef;
+    const linked = command => (command.scenarioIds ?? []).includes(scenarioId);
+    const commands = source.boundaryPacket.commands.filter(command => command.id === controlRef
+      || (command.kind === 'scenario' && linked(command))
+      || (['build', 'run'].includes(command.kind) && (!(command.scenarioIds ?? []).length || linked(command))));
+    const controlScenarios = source.scenarioMatrix.filter(item => item.negativeControl?.commandRef === controlRef)
+      .map(item => item.id).sort();
+    return { commands, controlScenarios };
+  };
+  const current = effectiveCommands(snapshot);
+  const before = effectiveCommands(original);
+  if (planned.some(step => !current.commands.some(command => command.id === step.id))
+    || stableJson(current) !== stableJson(before)) return 'amended-scenario-commands';
+  return null;
+}
+
+export function focusedReceiptFor(status, record, command, phase) {
+  const receipt = receiptFor(status, command.scope, phase);
+  if (!receipt || receipt.gateId !== record.starts?.[command.position]) return null;
+  const expected = gateId({ projectId: status.projectId, runId: status.runId, scope: command.scope,
+    sourceRevision: receipt.sourceRevision, argv: command.argv });
+  return receipt.gateId === expected ? receipt : null;
+}
+
+/** Recheck the exact prepared source and executables before accepting the observation. */
+export function focusedInputBlocker({ manifest }) {
+  const root = manifest.preparedRoot;
+  const files = new Map();
+  try {
+    if (!path.isAbsolute(root) || fs.realpathSync(root) !== root || !fs.statSync(root).isDirectory()) {
+      return 'stale-source(focused prepared root is unavailable)';
+    }
+    const inputs = Object.entries(manifest.inputDigests ?? {});
+    if (!inputs.length) return 'stale-source(focused input digests are unavailable)';
+    for (const [relative, digest] of inputs) {
+      if (!isRelativeFile(relative)) {
+        return 'stale-source(focused input path is outside its prepared root)';
+      }
+      files.set(path.join(root, relative), digest);
+    }
+    for (const step of manifest.steps) {
+      const file = step.executablePath;
+      if (!path.isAbsolute(file) || (files.has(file) && files.get(file) !== step.executableSha256)) {
+        return 'stale-source(focused executable identity is inconsistent)';
+      }
+      files.set(file, step.executableSha256);
+    }
+    for (const [file, digest] of files) {
+      if (!isDigest(digest) || fs.realpathSync(file) !== file || !fs.statSync(file).isFile() || hashFile(file) !== digest) {
+        return `stale-source(${file})`;
+      }
+    }
+  } catch (error) {
+    return `stale-source(${error.path ?? 'focused prepared inputs are unavailable'})`;
+  }
+  return null;
+}
+
+export function focusedPassBlocker(status, attempt, { record, planned }) {
+  if (!Array.isArray(attempt.commands)) return 'receipt-mismatch(attempt command facts unavailable)';
+  for (const command of planned) {
+    const receipt = focusedReceiptFor(status, record, command, attempt.phase);
+    const captured = attempt.commands.find(facts => facts.commandId === command.id && facts.scope === command.scope);
+    if (!receipt || captured?.gateId !== receipt.gateId) return `receipt-mismatch(${command.id})`;
+    if (receipt.outcome !== 'passed' || receipt.exitCode !== 0) return `gate-not-passed(${command.id})`;
+  }
+  return focusedInputBlocker(record);
+}
+
+export function focusedRecoveryBlocker(status, attempt, dir, { record, planned }) {
+  const active = activeGatesFor(status, planned.map(command => command.scope));
+  if (active.length) return `unsettled(${active[0].id})`;
+  if (!Object.keys(record.starts ?? {}).length) return 'focused-pre-start-absence(no canonical start recorded)';
+  for (const command of planned) {
+    const receipt = focusedReceiptFor(status, record, command, attempt.phase);
+    if (!receipt) return `focused-incomplete-dispatch(${command.id} has no exact terminal receipt)`;
+    if (receipt.outcome === 'blocked') return `gate-blocked(${receipt.summary})`;
+    const captured = Array.isArray(attempt.commands)
+      && attempt.commands.find(facts => facts.commandId === command.id && facts.scope === command.scope);
+    if (!captured || captured.gateId !== receipt.gateId || captured.outcome !== receipt.outcome || captured.exitCode !== receipt.exitCode
+      || captured.kind !== command.kind || captured.cwd !== command.cwd || stableJson(captured.argv) !== stableJson(command.argv)
+      || captured.stdout?.path !== `stdout-${command.id}.txt` || captured.stderr?.path !== `stderr-${command.id}.txt`
+      || ![captured.stdout, captured.stderr].every(file => isDigest(file.sha256) && hashFile(path.join(dir, file.path)) === file.sha256)) {
+      return `focused-missing-evidence(${command.id} captured facts or raw outputs are absent or changed)`;
+    }
+  }
+  return null;
+}
+
+/** Frozen B5 needs an operator-signed repair for one observed ordinary gate failure. */
+export function frozenRepairApproval({ status, binding, phase, phaseDir, scenarioId, authorizer, ledger }) {
+  const bad = reason => ({ reason });
+  if (!isSafeId(scenarioId)) return bad('frozen B5 requires one exact --item');
+  const authority = binding.authority;
+  let manifest;
+  try {
+    manifest = JSON.parse(authority?.manifestRaw);
+  } catch {
+    return bad('frozen B5 requires a current operator-signed amend-contract binding');
+  }
+  const reason = /^Validation repair ([A-Za-z0-9][A-Za-z0-9._-]*) after gate ([0-9a-f]{64})(?:\s|$)/.exec(manifest?.reason ?? '');
+  const failedGateId = reason?.[2];
+  const changes = manifest?.scenarioChanges;
+  if (manifest?.action !== 'amend-contract' || manifest.approver !== authorizer || authority.approver !== authorizer
+    || sha256(authority.manifestRaw) !== authority.manifestSha256
+    || manifest.projectId !== status.projectId || manifest.runId !== status.runId || manifest.phaseId !== phase
+    || status.activePath?.phaseId !== phase || binding.planRevision !== status.planRevision
+    || manifest.newContractDigest !== binding.contractDigest || manifest.contractPath !== binding.contractPath
+    || !isDigest(manifest.previousContractDigest) || manifest.previousContractDigest === binding.contractDigest
+    || !Object.hasOwn(binding.scenarioDigests ?? {}, scenarioId) || reason?.[1] !== scenarioId
+    || changes?.added?.length !== 0 || changes.removed?.length !== 0
+    || (changes.modified ?? []).some(id => id !== scenarioId)) {
+    return bad('the current signed amendment must name the authorizer and exact failed item and gate');
+  }
+  const attempt = (ledger.attempts[scenarioId] ?? []).filter(entry => !entry.name.startsWith('focused-')).at(-1)?.attempt;
+  if (attempt?.state !== 'dispatched' || attempt.phase !== phase || attempt.scenarioId !== scenarioId
+    || attempt.projectId !== status.projectId || attempt.runId !== status.runId
+    || attempt.contractDigest !== manifest.previousContractDigest || !isDigest(attempt.attemptId)) {
+    return bad('frozen B5 needs a completed dispatch record for this item under the prior binding');
+  }
+  const facts = Array.isArray(attempt.commands) && attempt.commands.find(command => command.gateId === failedGateId);
+  const receipt = facts && receiptFor(status, facts.scope, phase);
+  if (!facts || !isSafeId(facts.commandId) || facts.scope !== scenarioScope(scenarioId, facts.commandId)
+    || !receipt || receipt.gateId !== failedGateId || receipt.outcome !== 'failed' || facts.outcome !== 'failed'
+    || !Number.isInteger(receipt.exitCode) || receipt.exitCode === 0 || facts.exitCode !== receipt.exitCode
+    || !Array.isArray(facts.argv) || gateId({ projectId: status.projectId, runId: status.runId, scope: facts.scope,
+      sourceRevision: receipt.sourceRevision, argv: facts.argv }) !== failedGateId) {
+    return bad('the signed failure does not match a canonical failed gate for the same item and recorded attempt');
+  }
+  let selected;
+  try {
+    selected = selectCommands(focusedSnapshot(phaseDir, manifest.previousContractDigest), scenarioId);
+  } catch (error) {
+    return bad(`cannot read the prior adopted packet: ${error.message}`);
+  }
+  const command = [...selected.prerequisites, ...selected.scenario, selected.control].find(candidate => candidate?.id === facts.commandId);
+  if (!command || command.kind !== facts.kind || command.cwd !== facts.cwd || stableJson(command.argv) !== stableJson(facts.argv)) {
+    return bad('the failed gate does not match the prior adopted command for this item');
+  }
+  return { approval: { authoritySha256: authority.manifestSha256, failedGateId, failedAttemptId: attempt.attemptId } };
+}
+
 /** Read the item ledger. `present` is true once any attempt directory exists. */
 export function readLedger(phaseDir) {
   const root = path.join(phaseDir, LEDGER_DIR);
@@ -104,6 +314,16 @@ export function readLedger(phaseDir) {
         dir, name, attempt: read('attempt.json'), observation: read('observation.json'), settled: read('settled.json'),
       });
     }
+    const entries = attempts[scenarioId] ?? [];
+    if (entries.some(entry => entry.name.startsWith('focused-'))) {
+      const sequence = entry => entry.attempt?.sequence ?? (Number(entry.name.split('-')[0]) || null);
+      const created = entry => {
+        const info = fs.statSync(entry.dir);
+        return info.birthtimeMs || info.mtimeMs;
+      };
+      const order = entries.every(sequence) ? sequence : created;
+      entries.sort((left, right) => order(left) - order(right));
+    }
   }
   return { present: Object.keys(attempts).length > 0, attempts, root };
 }
@@ -117,11 +337,23 @@ export const receiptFor = (status, scope, phase) => Object.values(status.latestG
 const activeGatesFor = (status, scopes) => Object.values(status.activeGates ?? {})
   .filter(gate => scopes.includes(gate.scope));
 
-function nextAction(reason, phase, id, boundary) {
+function nextAction(reason, phase, id, boundary, focused) {
   const run = `kbd-item-run.mjs run --phase ${phase} --item ${id}`;
   const authorize = `record the owner's B5 authorization (kbd-boundary-authorize.mjs --boundary B5 --item ${id})`;
   if (reason === 'awaiting-observation') {
     return `read the attempt output, then: kbd-item-run.mjs record --phase ${phase} --item ${id} --entry <file>`;
+  }
+  if (focused) {
+    if (reason.startsWith('unsettled')) {
+      return 'inspect the focused gate and have the enrolled operator settle it with observed terminal child evidence';
+    }
+    if (reason === 'focused-dispatch-interrupted') {
+      return `reconcile the captured dispatch: kbd-item-run.mjs settle --phase ${phase} --item ${id} --reason <text>`;
+    }
+    if (reason.startsWith('focused-') || reason.startsWith('gate-blocked')) {
+      return 'preserve this attempt and its evidence; any rerun requires a fresh authorized grant';
+    }
+    return 'inspect the original signed grant and retained focused receipts before seeking any new authorization';
   }
   if (reason.startsWith('unsettled')) {
     return `reconcile the lost run's effects, ${authorize}, then: kbd-item-run.mjs settle --phase ${phase} --item ${id}`;
@@ -132,18 +364,29 @@ function nextAction(reason, phase, id, boundary) {
 }
 
 /** Why one ledger attempt does not clear its scenario; null when it clears. */
-function attemptBlocker({ entry, scenarioId, snapshot, status, binding, projectRoot, phase }) {
+function attemptBlocker({ entry, scenarioId, snapshot, status, binding, phaseDir, projectRoot, phase }) {
   const { attempt, observation, settled, dir } = entry;
+  if (entry.name.startsWith('focused-') && attempt?.focusedGrantSha256 !== entry.name.slice('focused-'.length)) {
+    return 'focused-missing-evidence(attempt stub is unreadable or lacks its grant identity)';
+  }
   if (!attempt) return 'unsettled(attempt record unreadable)';
+  let focused;
   let selected;
   try {
-    selected = selectCommands(snapshot, scenarioId);
+    if (attempt.focusedGrantSha256 !== undefined) {
+      if (attempt.scenarioId !== scenarioId) return 'identity-mismatch(scenarioId)';
+      focused = focusedAttemptSelection({ status, phaseDir, attempt });
+    } else selected = selectCommands(snapshot, scenarioId);
   } catch (error) {
     return `identity-mismatch(${error.message})`;
   }
-  const scopes = [...selected.prerequisites, ...selected.scenario, ...(selected.control ? [selected.control] : [])].map(c => c.scope);
+  const planned = focused?.planned ?? [...selected.prerequisites, ...selected.scenario, ...(selected.control ? [selected.control] : [])];
+  const scopes = planned.map(command => command.scope);
   const active = activeGatesFor(status, scopes);
   if (active.length) return `unsettled(${active[0].id})`;
+  if (focused && (attempt.state !== 'dispatched' || !Object.keys(focused.record.starts ?? {}).length)) {
+    return focusedRecoveryBlocker(status, attempt, dir, focused) ?? 'focused-dispatch-interrupted';
+  }
   if (attempt.state !== 'dispatched') {
     return settled ? `gate-blocked(abandoned: ${settled.reason})` : `unsettled(attempt ${attempt.attemptId})`;
   }
@@ -152,7 +395,10 @@ function attemptBlocker({ entry, scenarioId, snapshot, status, binding, projectR
   if (attempt.runId !== status.runId) return 'identity-mismatch(runId)';
   const boundDigest = binding.scenarioDigests?.[scenarioId];
   const carried = attempt.contractDigest !== binding.contractDigest;
-  if (attempt.scenarioDigest !== boundDigest || (carried && (binding.amendedScenarios ?? []).includes(scenarioId))) {
+  if (focused) {
+    const blocker = focusedBindingBlocker(binding, snapshot, focused);
+    if (blocker) return blocker;
+  } else if (attempt.scenarioDigest !== boundDigest || (carried && (binding.amendedScenarios ?? []).includes(scenarioId))) {
     return 'amended-scenario';
   }
   const ran = new Map((attempt.commands ?? []).map(command => [command.commandId, command]));
@@ -170,19 +416,29 @@ function attemptBlocker({ entry, scenarioId, snapshot, status, binding, projectR
   const stated = value => typeof value === 'string' && value.trim().length > 0;
   if (!stated(observation.entry.attempted) || !stated(observation.entry.observed)) return 'not-exercised';
   if (!status.latestGateReceipts) return 'receipts-unavailable(update prometheus)';
-  const required = [...selected.scenario, ...(selected.control ? [selected.control] : [])];
-  if (!selected.control) return 'receipt-mismatch(negative control missing from the bound packet)';
-  for (const command of required) {
-    const recorded = ran.get(command.id);
-    const receipt = receiptFor(status, command.scope, phase);
-    if (!recorded || !receipt || receipt.gateId !== recorded.gateId) return `receipt-mismatch(${command.id})`;
-    const expected = gateId({ projectId: status.projectId, runId: status.runId, scope: command.scope,
-      sourceRevision: receipt.sourceRevision, argv: command.argv });
-    if (expected !== receipt.gateId) return `receipt-mismatch(${command.id})`;
-    if (command.kind === 'scenario' && (receipt.outcome !== 'passed' || receipt.exitCode !== 0)) {
-      return `receipt-mismatch(${command.id}: scenario command did not exit 0)`;
+  const required = focused?.planned ?? [...selected.scenario, ...(selected.control ? [selected.control] : [])];
+  if (focused) {
+    const blocker = focusedPassBlocker(status, attempt, focused);
+    if (blocker) return blocker;
+    const applicable = snapshot.boundaryPacket.commands.filter(command => ['build', 'run'].includes(command.kind)
+      ? !(command.scenarioIds ?? []).length || command.scenarioIds.includes(scenarioId)
+      : command.kind === 'scenario' && (command.scenarioIds ?? []).includes(scenarioId));
+    const omitted = applicable.find(command => !focused.planned.some(step => step.id === command.id));
+    if (omitted) return `focused-partial-evidence(${omitted.id} was not exercised)`;
+  } else {
+    if (!selected.control) return 'receipt-mismatch(negative control missing from the bound packet)';
+    for (const command of required) {
+      const recorded = ran.get(command.id);
+      const receipt = receiptFor(status, command.scope, phase);
+      if (!recorded || !receipt || receipt.gateId !== recorded.gateId) return `receipt-mismatch(${command.id})`;
+      const expected = gateId({ projectId: status.projectId, runId: status.runId, scope: command.scope,
+        sourceRevision: receipt.sourceRevision, argv: command.argv });
+      if (expected !== receipt.gateId) return `receipt-mismatch(${command.id})`;
+      if (command.kind === 'scenario' && (receipt.outcome !== 'passed' || receipt.exitCode !== 0)) {
+        return `receipt-mismatch(${command.id}: scenario command did not exit 0)`;
+      }
+      if (receipt.outcome === 'blocked') return `gate-blocked(${command.id}: ${receipt.summary})`;
     }
-    if (receipt.outcome === 'blocked') return `gate-blocked(${command.id}: ${receipt.summary})`;
   }
   const cited = new Map((observation.evidenceFiles ?? []).map(file => [file.path, file.sha256]));
   for (const command of required) {
@@ -200,7 +456,8 @@ function attemptBlocker({ entry, scenarioId, snapshot, status, binding, projectR
   const sources = Object.entries(observation.sourceDigests ?? {});
   if (!sources.length) return 'stale-source(no source digests recorded)';
   for (const [source, digest] of sources) {
-    if (hashFile(path.join(projectRoot, source)) !== digest) return `stale-source(${source})`;
+    const matches = focused ? focusedSourceDigestMatches(projectRoot, source, digest) : hashFile(path.join(projectRoot, source)) === digest;
+    if (!matches) return `stale-source(${source})`;
   }
   return null;
 }
@@ -237,18 +494,27 @@ function classicBlocker(entries) {
  *   projectRoot: string, ledger?: object, classic?: object|null}} input
  */
 export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, projectRoot, ledger = readLedger(phaseDir), classic = null }) {
+  const unusedGrants = Object.entries(status.focusedGrants ?? {}).filter(([digest, record]) => {
+    const grant = record?.manifest;
+    return isDigest(digest) && record?.authority?.manifestSha256 === digest && !Object.keys(record.starts ?? {}).length
+      && grant && grant.projectId === status.projectId && grant.runId === status.runId && grant.planRevision === status.planRevision
+      && grant.phaseId === phase && grant.contractDigest === binding.contractDigest
+      && grant.scenarioDigest === binding.scenarioDigests?.[grant.scenarioId];
+  });
   const open = [];
   const cleared = [];
   const classicFile = classic ? classicFileBlocker({ classic, status, binding, projectRoot, phase }) : null;
   for (const scenarioId of Object.keys(binding.scenarioDigests ?? {}).sort()) {
     const attempts = ledger.attempts[scenarioId] ?? [];
     const entries = classicEntries(classic, scenarioId);
-    const boundary = attempts.length || entries.length ? 'B5' : 'B4';
+    const boundary = attempts.some(entry => !entry.name.startsWith('focused-')) || entries.length ? 'B5' : 'B4';
     let reason;
     let source = null;
+    let focused = false;
     if (attempts.length) {
       const entry = attempts.at(-1);
-      reason = attemptBlocker({ entry, scenarioId, snapshot, status, binding, projectRoot, phase });
+      reason = attemptBlocker({ entry, scenarioId, snapshot, status, binding, phaseDir, projectRoot, phase });
+      focused = entry.name.startsWith('focused-');
       source = { kind: 'ledger', attemptId: entry.attempt?.attemptId ?? entry.name, entry };
     } else if (entries.length) {
       reason = classicFile ?? classicBlocker(entries);
@@ -256,8 +522,13 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
     } else {
       reason = 'never-run';
     }
-    if (reason) open.push({ id: scenarioId, reason, boundary, nextAction: nextAction(reason, phase, scenarioId, boundary) });
-    else cleared.push({ id: scenarioId, ...source });
+    if (reason) {
+      const grants = reason === 'never-run' ? unusedGrants.filter(([, record]) => record.manifest.scenarioId === scenarioId) : [];
+      const action = grants.length === 1
+        ? `kbd-item-run.mjs run --phase ${phase} --item ${scenarioId} --grant ${grants[0][0]}`
+        : nextAction(reason, phase, scenarioId, boundary, focused);
+      open.push({ id: scenarioId, reason, boundary, nextAction: action });
+    } else cleared.push({ id: scenarioId, ...source });
   }
   return { phase, contractDigest: binding.contractDigest, open, cleared };
 }

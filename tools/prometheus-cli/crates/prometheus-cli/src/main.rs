@@ -499,6 +499,11 @@ enum KbdAction {
         #[command(subcommand)]
         action: KbdGateAction,
     },
+    /// Inspect or authorize a canonical validation scope
+    Validation {
+        #[command(subcommand)]
+        action: KbdValidationAction,
+    },
     /// Create, activate, or transition a canonical phase
     Phase {
         #[command(subcommand)]
@@ -631,6 +636,28 @@ enum KbdGateAction {
         id: String,
         #[arg(long)]
         reason: String,
+        #[arg(long)]
+        observed_disposition: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum KbdValidationAction {
+    /// Read validation mode, focused grants, and the exact current membership digest
+    Inspect,
+    /// Freeze the current run inventory under operator authority
+    Freeze {
+        #[arg(long)]
+        membership_sha256: String,
+        #[arg(long)]
+        reason: String,
+    },
+    /// Admit a detached operator-signed grant for one existing validation
+    AuthorizeFocus {
+        #[arg(long)]
+        authorization: PathBuf,
+        #[arg(long)]
+        signature: PathBuf,
     },
 }
 
@@ -1366,9 +1393,19 @@ async fn run() -> Result<()> {
                         scope,
                         command,
                     },
-                    KbdGateAction::Settle { id, reason } => {
-                        commands::kbd::Action::GateSettle { id, reason }
+                    KbdGateAction::Settle { id, reason, observed_disposition } => {
+                        commands::kbd::Action::GateSettle { id, reason, observed_disposition }
                     }
+                },
+                KbdAction::Validation { action } => {
+                    use commands::kbd::ValidationAction;
+                    commands::kbd::Action::Validation(match action {
+                        KbdValidationAction::Inspect => ValidationAction::Inspect,
+                        KbdValidationAction::Freeze { membership_sha256, reason } =>
+                            ValidationAction::Freeze { membership_sha256, reason },
+                        KbdValidationAction::AuthorizeFocus { authorization, signature } =>
+                            ValidationAction::AuthorizeFocus { authorization, signature },
+                    })
                 },
                 KbdAction::Phase { action } => match action {
                     KbdPhaseAction::Create {

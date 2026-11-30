@@ -4,13 +4,13 @@ use kbd_runtime::{
     registry::{scan_submodule_pins, ProjectRegistry, RegistryPruneReport},
     rollout::{RolloutObservation, RolloutTracker},
     Actor, ActorKind, Blocker, BoundaryEdge, BoundaryKind, BoundaryOutcome, BoundaryReceipt,
-    Checkpoint, ClaimMode, CommandEnvelope, CommandKind, CommandResult, Event, EventKind, GateKind,
+    Checkpoint, ClaimMode, CommandEnvelope, CommandKind, CommandResult, Event, EventKind, FocusedChildDisposition, GateKind,
     GateOutcome, GateReceipt, GateRun, LifecycleState, ProjectionScope, Runtime, RuntimeError,
     RuntimeState, WorkStatus, EVENT_SCHEMA_VERSION,
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -143,7 +143,9 @@ pub enum Action {
     GateSettle {
         id: String,
         reason: String,
+        observed_disposition: Option<PathBuf>,
     },
+    Validation(ValidationAction),
     Command {
         command_id: String,
         command: CommandKind,
@@ -155,6 +157,9 @@ pub enum Action {
 #[path = "kbd_phase.rs"]
 mod phase;
 pub use phase::PhaseClosureAction;
+#[path = "kbd_validation.rs"]
+mod validation;
+pub use validation::ValidationAction;
 
 #[path = "kbd_device.rs"]
 mod device;
@@ -338,6 +343,7 @@ pub async fn run(path: &str, action: Action) -> Result<()> {
         &action,
         Action::Status { .. }
         | Action::Audit { .. }
+        | Action::Validation(ValidationAction::Inspect)
         | Action::Conflicts { .. }
         | Action::Claims { .. }
         | Action::Watch { .. }
@@ -776,7 +782,9 @@ pub async fn run(path: &str, action: Action) -> Result<()> {
             scope,
             command,
         } => gate_run(&root, &runtime, &client, kind, &scope, &command).await,
-        Action::GateSettle { id, reason } => gate_settle(&runtime, &client, &id, &reason).await,
+        Action::GateSettle { id, reason, observed_disposition } =>
+            gate_settle(&runtime, &client, &id, &reason, observed_disposition.as_deref()).await,
+        Action::Validation(action) => validation::execute(&root, &runtime, &client, action).await,
         Action::InspectChangeIdentity { phase } => {
             let state = runtime.replay_authority()?;
             let selected = state
@@ -1707,6 +1715,7 @@ fn missing_certification_receipts(state: &RuntimeState) -> Vec<String> {
         let integrated = state.latest_gate_receipts.values().any(|receipt| {
             receipt.phase_id.as_ref() == Some(&phase.id)
                 && receipt.kind == GateKind::Integration
+                && !receipt.scope.starts_with("focused:")
                 && receipt.outcome == GateOutcome::Passed
         });
         if !integrated {
@@ -1725,14 +1734,19 @@ fn missing_certification_receipts(state: &RuntimeState) -> Vec<String> {
     missing
 }
 
-async fn finish_gate(
-    client: &ControlClient,
-    state: &RuntimeState,
-    gate: &GateRun,
+struct GateCompletion {
     outcome: GateOutcome,
     exit_code: Option<i32>,
     duration_ms: u64,
     summary: String,
+    observed_child: Option<FocusedChildDisposition>,
+}
+
+async fn finish_gate(
+    client: &ControlClient,
+    state: &RuntimeState,
+    gate: &GateRun,
+    completion: GateCompletion,
 ) -> Result<RuntimeState> {
     let receipt = GateReceipt {
         gate_id: gate.id.clone(),
@@ -1740,19 +1754,20 @@ async fn finish_gate(
         scope: gate.scope.clone(),
         phase_id: gate.phase_id.clone(),
         source_revision: gate.source_revision,
-        outcome,
-        exit_code,
-        duration_ms,
+        outcome: completion.outcome,
+        exit_code: completion.exit_code,
+        duration_ms: completion.duration_ms,
         finished_at: chrono::Utc::now(),
-        summary,
+        summary: completion.summary,
     };
-    client
-        .submit_fresh(
-            state,
-            current_actor(ActorKind::Harness),
-            CommandKind::GateFinish { receipt },
-        )
-        .await
+    let (actor, command) = match completion.observed_child {
+        Some(observed_child) => (
+            if completion.outcome == GateOutcome::Blocked { ActorKind::Operator } else { ActorKind::Harness },
+            CommandKind::FinishFocusedValidation { receipt, observed_child },
+        ),
+        None => (ActorKind::Harness, CommandKind::GateFinish { receipt }),
+    };
+    client.submit_fresh(state, current_actor(actor), command).await
 }
 
 async fn gate_run(
@@ -1767,6 +1782,12 @@ async fn gate_run(
         return Err(anyhow!("kbd gate run requires an argv command after --"));
     }
     let state = state_or_replay(client, runtime).await?;
+    let focused = validation::focused_gate(&state, scope, kind, command)?;
+    let frozen_repair = if focused.is_none() && kind == GateKind::Integration {
+        validation::prepare_frozen_repair(root, &state, scope, command)?
+    } else {
+        None
+    };
     let command_parts = command.iter().map(String::as_str).collect::<Vec<_>>();
     let command_sha256 = digest_strings(&command_parts);
     let gate_id = digest_strings(&[
@@ -1777,12 +1798,15 @@ async fn gate_run(
         &state.revision.to_string(),
         &command_sha256,
     ]);
-    let executable = Path::new(&command[0])
-        .file_name()
+    let executable_path = focused.as_ref().map_or_else(|| Path::new(&command[0]), |gate| gate.executable());
+    let executable = executable_path.file_name()
         .and_then(|name| name.to_str())
         .unwrap_or(&command[0])
         .to_owned();
     let is_rust = matches!(executable.as_str(), "cargo" | "rustc");
+    if focused.is_some() && is_rust && !rust_processes().is_empty() {
+        return Err(anyhow!("another Cargo/rustc process is active"));
+    }
     let gate = GateRun {
         id: gate_id.clone(),
         kind,
@@ -1791,10 +1815,10 @@ async fn gate_run(
         source_revision: state.revision,
         executable,
         command_sha256,
-        worktree: fs::canonicalize(root)
-            .unwrap_or_else(|_| root.to_path_buf())
-            .display()
-            .to_string(),
+        worktree: focused.as_ref().map_or_else(
+            || fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf()).display().to_string(),
+            |gate| gate.root().to_owned(),
+        ),
         target_dir: Some(
             std::env::var("CARGO_TARGET_DIR")
                 .unwrap_or_else(|_| root.join("target").display().to_string()),
@@ -1804,28 +1828,45 @@ async fn gate_run(
             || command_available("sccache"),
         started_at: chrono::Utc::now(),
     };
+    let repair_cwd = frozen_repair
+        .as_ref()
+        .map(|proof| PathBuf::from(&proof.working_directory));
+    let start_command = match frozen_repair {
+        Some(proof) => CommandKind::StartFrozenRepair {
+            gate: gate.clone(),
+            proof,
+        },
+        None => CommandKind::GateStart { gate: gate.clone() },
+    };
     let started = client
-        .submit_fresh(
-            &state,
-            current_actor(ActorKind::Harness),
-            CommandKind::GateStart { gate: gate.clone() },
-        )
+        .submit_fresh(&state, current_actor(ActorKind::Harness), start_command)
         .await?;
 
-    let rerun_readiness = (kind == GateKind::Integration)
-        .then(|| scenario_rerun_ready(root, &state, scope))
-        .flatten();
-    let readiness_block = match rerun_readiness {
-        Some(Ok(())) => None,
-        Some(Err(reason)) => Some(reason),
-        None => (matches!(kind, GateKind::Integration | GateKind::Certification)
-            && !phase_ready_for_gate(&state, scope))
-        .then(|| "implementation is incomplete for the active phase".to_owned()),
+    if focused.is_some() || repair_cwd.is_some() {
+        let live = state_or_replay(client, runtime).await?;
+        if live.active_gates.get(&gate.id) != Some(&gate) {
+            return Err(anyhow!("canonical start did not reserve this gate"));
+        }
+        if focused.is_some() {
+            validation::require_live_grant(&live, scope)?;
+        }
+    }
+    let readiness_block = if focused.is_some() {
+        // The canonical GateStart admitted the signed command and scope atomically.
+        None
+    } else {
+        match (kind == GateKind::Integration).then(|| scenario_rerun_ready(root, &state, scope)).flatten() {
+            Some(Ok(())) => None,
+            Some(Err(reason)) => Some(reason),
+            None => (matches!(kind, GateKind::Integration | GateKind::Certification)
+                && !phase_ready_for_gate(&state, scope))
+            .then(|| "implementation is incomplete for the active phase".to_owned()),
+        }
     };
     let blocked_reason = if let Some(reason) = readiness_block {
         Some(reason)
     } else {
-        let active_rust = is_rust.then(rust_processes).unwrap_or_default();
+        let active_rust = (focused.is_none() && is_rust).then(rust_processes).unwrap_or_default();
         if !active_rust.is_empty() {
             Some(format!(
                 "another Cargo/rustc process is active: {}",
@@ -1848,10 +1889,8 @@ async fn gate_run(
             client,
             &started,
             &gate,
-            GateOutcome::Blocked,
-            None,
-            0,
-            reason.clone(),
+            GateCompletion { outcome: GateOutcome::Blocked, exit_code: None, duration_ms: 0,
+                summary: reason.clone(), observed_child: None },
         )
         .await?;
         println!(
@@ -1867,9 +1906,21 @@ async fn gate_run(
     }
 
     let timer = Instant::now();
-    let status = Command::new(&command[0]).args(&command[1..]).status();
+    let status = match &focused {
+        Some(gate) => gate.verify_before_start().and_then(|()| gate.command().status().context("launch focused command")),
+        None => {
+            let mut process = Command::new(&command[0]);
+            process.args(&command[1..]);
+            if let Some(cwd) = &repair_cwd {
+                process.current_dir(cwd);
+            }
+            process.status().context("launch gate command")
+        }
+    };
+    let settlement_error = focused.as_ref().and_then(|gate| gate.verify_settlement().err());
+    let observed_child = focused.as_ref().map(|_| validation::child_observation(&gate.id, status.as_ref().ok()));
     let duration_ms = timer.elapsed().as_millis().min(u64::MAX as u128) as u64;
-    let (outcome, exit_code, summary) = match status {
+    let (mut outcome, exit_code, mut summary) = match status {
         Ok(status) if status.success() => (
             GateOutcome::Passed,
             status.code(),
@@ -1886,15 +1937,16 @@ async fn gate_run(
             format!("command failed to start: {error}"),
         ),
     };
+    if let Some(error) = settlement_error {
+        outcome = GateOutcome::Failed;
+        summary = format!("focused prepared inputs changed at settlement: {error:#}");
+    }
     let current = state_or_replay(client, runtime).await?;
     let finished = finish_gate(
         client,
         &current,
         &gate,
-        outcome,
-        exit_code,
-        duration_ms,
-        summary.clone(),
+        GateCompletion { outcome, exit_code, duration_ms, summary: summary.clone(), observed_child },
     )
     .await?;
     println!(
@@ -1921,6 +1973,7 @@ async fn gate_settle(
     client: &ControlClient,
     gate_id: &str,
     reason: &str,
+    observed_disposition: Option<&Path>,
 ) -> Result<()> {
     if reason.trim().is_empty() {
         return Err(anyhow!("kbd gate settle requires a non-empty --reason"));
@@ -1931,21 +1984,30 @@ async fn gate_settle(
         .get(gate_id)
         .cloned()
         .ok_or_else(|| anyhow!("gate {gate_id} has no unsettled start"))?;
-    if gate.kind != GateKind::Integration || !gate.scope.starts_with(SCENARIO_SCOPE_PREFIX) {
+    let focused = kbd_runtime::focused_validation::parse_scope(&gate.scope)?.is_some();
+    if gate.kind != GateKind::Integration || (!focused && !gate.scope.starts_with(SCENARIO_SCOPE_PREFIX)) {
         return Err(anyhow!(
             "kbd gate settle only abandons a scenario item's integration gate; {gate_id} has scope {}",
             gate.scope
         ));
     }
-    let summary = format!("abandoned: {}", reason.trim());
+    let reason = reason.trim();
+    let (observed_child, summary) = if focused {
+        let file = observed_disposition.context("focused settlement needs --observed-disposition")?;
+        let (observation, digest) = validation::observed_disposition(file, gate_id)?;
+        (Some(observation), format!("abandoned: {reason} [observed-child-sha256:{digest}]"))
+    } else {
+        if observed_disposition.is_some() {
+            return Err(anyhow!("--observed-disposition applies only to focused gates"));
+        }
+        (None, format!("abandoned: {reason}"))
+    };
     let finished = finish_gate(
         client,
         &state,
         &gate,
-        GateOutcome::Blocked,
-        None,
-        0,
-        summary.clone(),
+        GateCompletion { outcome: GateOutcome::Blocked, exit_code: None, duration_ms: 0,
+            summary: summary.clone(), observed_child },
     )
     .await?;
     println!(
