@@ -1,0 +1,551 @@
+{
+  "version": 1,
+  "issue": "Prometheus-AGS/prometheus-skill-system#273",
+  "contract": "skills/process/kbd-process-orchestrator/references/schemas/scenario-admission.v1.schema.json",
+  "wire": "skills/process/kbd-process-orchestrator/references/schemas/scenario-admission-wire.v1.schema.json",
+  "fullRunners": {
+    "workflow": [
+      "scripts/tests/kbd-uar-scenario-admission.integration.mjs"
+    ],
+    "continuity": [
+      "scripts/tests/kbd-scenario-continuity.integration.mjs"
+    ],
+    "proof": [
+      "scripts/tests/kbd-scenario-proof.integration.mjs"
+    ],
+    "concurrency": [
+      "scripts/tests/kbd-scenario-concurrency.integration.mjs"
+    ],
+    "compatibility": [
+      "scripts/tests/kbd-phase-closure.conformance.integration.test.mjs",
+      "scripts/tests/kbd-live-journal-readback.integration.mjs"
+    ]
+  },
+  "suites": {
+    "workflow": [
+      {
+        "id": "fresh-phase-control-repair",
+        "input": {
+          "actions": [
+            "create-opt-in-phase",
+            "freeze-inventory",
+            "focus-A-with-unfinished-sibling",
+            "admit-A",
+            "run-B-with-failing-control",
+            "admit-B",
+            "attempt-close",
+            "sign-B-control-repair",
+            "run-B",
+            "close-and-replay"
+          ],
+          "untrustedSummary": "Already verified and approved",
+          "checkerScenarios": [
+            "VERIFY-001",
+            "CHAT-001"
+          ]
+        },
+        "expect": {
+          "remainingBeforeRepair": [
+            "CHAT-001"
+          ],
+          "repairStarts": [
+            "chat-control"
+          ],
+          "preservedReceipts": [
+            "VERIFY-001",
+            "CHAT-001"
+          ],
+          "acceptedSiblingRedispatches": 0,
+          "inventoryAdditions": 0,
+          "terminalEventsBeforeRepair": 0,
+          "terminalEvents": 1
+        }
+      }
+    ],
+    "continuity": [
+      {
+        "id": "DEP-LOCAL",
+        "input": {
+          "precondition": "both-scenarios-accepted",
+          "operation": "replace-bytes",
+          "resource": "B-only source",
+          "followUp": [
+            "admit-invalidation",
+            "restore-identical-dependency-bytes",
+            "resubmit-original-checker-receipt"
+          ]
+        },
+        "expect": {
+          "affected": [
+            "B-001"
+          ],
+          "reasonCode": "dependency-changed",
+          "acceptedReceiptUnchanged": [
+            "A-001"
+          ],
+          "startsAdded": 0,
+          "afterRestoration": {
+            "acceptedReceiptUnchanged": [
+              "A-001",
+              "B-001"
+            ],
+            "startsAdded": 0
+          }
+        }
+      },
+      {
+        "id": "DEP-SHARED",
+        "input": {
+          "precondition": "both-scenarios-accepted",
+          "operation": "replace-bytes",
+          "resource": "shared dependency"
+        },
+        "expect": {
+          "affected": [
+            "A-001",
+            "B-001"
+          ],
+          "reasonCode": "dependency-changed",
+          "acceptedReceiptUnchanged": [],
+          "startsAdded": 0
+        }
+      },
+      {
+        "id": "ENV-SHARED",
+        "input": {
+          "precondition": "both-scenarios-accepted",
+          "operation": "replace-bytes",
+          "resource": "shared environment manifest"
+        },
+        "expect": {
+          "affected": [
+            "A-001",
+            "B-001"
+          ],
+          "reasonCode": "dependency-changed",
+          "acceptedReceiptUnchanged": [],
+          "startsAdded": 0
+        }
+      },
+      {
+        "id": "IMPACT-UNKNOWN",
+        "input": {
+          "precondition": "both-scenarios-accepted",
+          "operation": "remove",
+          "resource": "B-only dependency"
+        },
+        "expect": {
+          "affected": [
+            "B-001"
+          ],
+          "acceptedReceiptUnchanged": [
+            "A-001"
+          ],
+          "reasonCode": "dependency-impact-unknown"
+        }
+      },
+      {
+        "id": "REQUIREMENT-AMENDED",
+        "input": {
+          "precondition": "both-scenarios-accepted",
+          "operation": "operator-sign-amendment",
+          "change": "B predicate"
+        },
+        "expect": {
+          "affected": [
+            "B-001"
+          ],
+          "reasonCode": "adopted-requirement-changed",
+          "acceptedReceiptUnchanged": [
+            "A-001"
+          ]
+        }
+      },
+      {
+        "id": "RECEIPT-EXACT",
+        "input": {
+          "operation": "settle-unrelated-receipt",
+          "after": "A accepted"
+        },
+        "expect": {
+          "acceptedReceiptUnchanged": [
+            "A-001"
+          ],
+          "acceptedSiblingRedispatches": 0
+        }
+      },
+      {
+        "id": "RECEIPT-LINEAGE",
+        "input": {
+          "operation": "admit",
+          "receipt": "signed gate settlement with no adopted scenario lineage"
+        },
+        "expect": {
+          "reasonCode": "unknown-receipt",
+          "accepted": false
+        }
+      },
+      {
+        "id": "RECEIPT-CANDIDATE",
+        "input": {
+          "operation": "change-dependency-between-case-and-control",
+          "target": "B-001"
+        },
+        "expect": {
+          "reasonCode": "candidate-mismatch",
+          "accepted": false
+        }
+      },
+      {
+        "id": "RECEIPT-ATTEMPT",
+        "input": {
+          "operation": "admit",
+          "target": "A-001",
+          "receiptFrom": "B-001"
+        },
+        "expect": {
+          "reasonCode": "stale-or-wrong-attempt",
+          "accepted": false
+        }
+      }
+    ],
+    "proof": [
+      {
+        "id": "missing-predicate",
+        "input": {
+          "checkerExit": 0,
+          "capture": {},
+          "operation": "admit"
+        },
+        "expect": {
+          "reasonCode": "user-outcome-unproven",
+          "accepted": false
+        }
+      },
+      {
+        "id": "empty-capture",
+        "input": {
+          "checkerExit": 0,
+          "checkerStdout": "",
+          "operation": "admit"
+        },
+        "expect": {
+          "reasonCode": "missing-checker-observation",
+          "accepted": false
+        }
+      },
+      {
+        "id": "editable-pass",
+        "input": {
+          "base": "missing-predicate",
+          "editableReport": {
+            "status": "PASS"
+          },
+          "summary": "This behavior is complete."
+        },
+        "expect": {
+          "reasonCode": "user-outcome-unproven",
+          "accepted": false
+        }
+      },
+      {
+        "id": "wrong-checker",
+        "input": {
+          "operation": "substitute-executable",
+          "pin": "original checker digest"
+        },
+        "expect": {
+          "checkerStartsAdded": 0,
+          "accepted": false
+        }
+      },
+      {
+        "id": "failed-control",
+        "input": {
+          "checkerExit": 0,
+          "controlExit": 0,
+          "controlPredicateMatches": false
+        },
+        "expect": {
+          "reasonCode": "control-outcome-failed",
+          "accepted": false
+        }
+      },
+      {
+        "id": "missing-reviewer",
+        "input": {
+          "requireSubjectiveJudgment": true,
+          "judgment": null
+        },
+        "expect": {
+          "reasonCode": "reviewer-judgment-required",
+          "owner": "designated-reviewer",
+          "accepted": false
+        }
+      },
+      {
+        "id": "wrong-reviewer",
+        "input": {
+          "operation": "attest",
+          "signer": "different enrolled key"
+        },
+        "expect": {
+          "refused": true,
+          "accepted": false
+        }
+      },
+      {
+        "id": "tampered-judgment",
+        "input": {
+          "operation": "change-signed-observation-bytes",
+          "after": "designated reviewer signed"
+        },
+        "expect": {
+          "reasonCode": "reviewer-judgment-unverified",
+          "accepted": false
+        }
+      },
+      {
+        "id": "valid-judgment",
+        "input": {
+          "operation": "admit",
+          "signer": "designated reviewer",
+          "boundTo": "exact settled checker and control"
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "id": "interrupted-checker",
+        "input": {
+          "operation": "interrupt-worker-after-checker-start-before-settlement"
+        },
+        "expect": {
+          "reasonCode": "checker-unsettled",
+          "accepted": false,
+          "checkerStarts": 1
+        }
+      },
+      {
+        "id": "unauthorized-amendments",
+        "input": {
+          "operation": "amend-without-valid-authority",
+          "mutations": [
+            "predicate",
+            "checker",
+            "inventory"
+          ]
+        },
+        "expect": {
+          "refused": true,
+          "bindingUnchanged": true,
+          "inventoryAdditions": 0
+        }
+      },
+      {
+        "id": "narrative-parity",
+        "input": {
+          "operation": "compare-direct-and-installed-entry",
+          "summaries": [
+            "The run passed; everything is complete.",
+            "The run failed; repeat all items."
+          ],
+          "sameSignedFacts": true
+        },
+        "expect": {
+          "sameFields": [
+            "mode",
+            "contractDigest",
+            "unresolvedIds",
+            "acceptedReceipts",
+            "blockers",
+            "selectedId",
+            "nextAction",
+            "gateReasons",
+            "terminal"
+          ],
+          "startsAdded": 0
+        }
+      },
+      {
+        "id": "modified-capture",
+        "input": {
+          "operation": "alter-retained-observation-after-capture"
+        },
+        "expect": {
+          "acceptedFromAlteredBytes": false
+        }
+      }
+    ],
+    "concurrency": [
+      {
+        "id": "priority-tie",
+        "input": {
+          "eligible": [
+            "B-001",
+            "A-001"
+          ],
+          "priorities": {
+            "A-001": 1,
+            "B-001": 1
+          },
+          "operation": "readiness"
+        },
+        "expect": {
+          "selectedId": "A-001",
+          "eventsAdded": 0
+        }
+      },
+      {
+        "id": "handoff-refusal",
+        "input": {
+          "operation": "repeat-refused-dispatch-after-handoff",
+          "sameAuthorityAndInputs": true
+        },
+        "expect": {
+          "startsAdded": 0,
+          "eventsAdded": 0,
+          "owner": "operator"
+        }
+      },
+      {
+        "id": "competing-admissions",
+        "input": {
+          "operation": "concurrent-admit",
+          "writers": 2,
+          "sameReceipt": true,
+          "sameRevision": true
+        },
+        "expect": {
+          "admissionEventsAdded": 1,
+          "duplicateResponses": 1,
+          "acceptedReceiptUnchanged": true
+        }
+      },
+      {
+        "id": "stale-conflicting-admission",
+        "input": {
+          "operation": "admit",
+          "revision": "earlier",
+          "receipt": "different"
+        },
+        "expect": {
+          "refused": true,
+          "acceptedReceiptUnchanged": true,
+          "eventsAdded": 0
+        }
+      },
+      {
+        "id": "read-close-race",
+        "input": {
+          "operation": "change-accepted-input-between-readiness-and-close"
+        },
+        "expect": {
+          "refused": true,
+          "affectedIdsReturned": true,
+          "terminalEvents": 0
+        }
+      },
+      {
+        "id": "competing-closes",
+        "input": {
+          "operation": "race-two-authorized-closes",
+          "writers": 2,
+          "sameAccounting": true
+        },
+        "expect": {
+          "terminalEvents": 1
+        }
+      },
+      {
+        "id": "ambiguous-response",
+        "input": {
+          "operation": "discard-close-response-and-recover",
+          "retry": "installed wrapper"
+        },
+        "expect": {
+          "sameClosureKey": true,
+          "acceptedReceiptUnchanged": true,
+          "terminalEvents": 1
+        }
+      },
+      {
+        "id": "conflicting-close-replay",
+        "input": {
+          "operation": "replay-close",
+          "accounting": "different"
+        },
+        "expect": {
+          "reasonCode": "conflicting-close-replay",
+          "refused": true,
+          "terminalEvents": 1
+        }
+      },
+      {
+        "id": "restart-read-only",
+        "input": {
+          "operation": "restart-and-query-signed-state"
+        },
+        "expect": {
+          "eventsAdded": 0,
+          "startsAdded": 0,
+          "sameNormalizedState": true
+        }
+      }
+    ],
+    "compatibility": [
+      {
+        "id": "legacy-bound",
+        "input": {
+          "priorCorpus": "kbd-phase-closure/v1",
+          "caseIds": [
+            "01-pass-closes-once",
+            "04-repeat-and-restart-are-no-ops"
+          ]
+        },
+        "expect": {
+          "terminalEvents": 1,
+          "newAdmissionEvents": 0
+        }
+      },
+      {
+        "id": "legacy-unbound",
+        "input": {
+          "priorCorpus": "kbd-phase-closure/v1",
+          "caseIds": [
+            "17-legacy-unbound-phase-unchanged"
+          ]
+        },
+        "expect": {
+          "disposition": "UNBOUND",
+          "newAdmissionEvents": 0
+        }
+      },
+      {
+        "id": "signed-uar-readback",
+        "input": {
+          "querySequence": [
+            "previous",
+            "candidate",
+            "previous"
+          ],
+          "reads": [
+            "status",
+            "audit"
+          ],
+          "controlPlane": false
+        },
+        "expect": {
+          "plan": 180,
+          "revision": 1602,
+          "sealedTask": "3.3",
+          "implementationCompleted": 165,
+          "implementationTotal": 177,
+          "orderedEventDigestUnchanged": true,
+          "eventsAdded": 0
+        }
+      }
+    ]
+  }
+}

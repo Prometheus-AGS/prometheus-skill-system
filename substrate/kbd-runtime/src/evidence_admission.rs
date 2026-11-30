@@ -243,7 +243,7 @@ fn observe_source(project_root: &Path, relative: &str) -> SourceObservation {
 
 /// The adopted contract snapshot the binding names. It defines the budget
 /// ceilings; the mutable working contract is never read.
-fn bound_snapshot(
+pub(crate) fn bound_snapshot(
     project_root: &Path,
     state: &KbdStateV2,
     phase_id: &str,
@@ -299,7 +299,7 @@ fn ceiling(snapshot: &Value, key: &str) -> f64 {
 /// Self-reported cumulative consumption against the bound ceilings: above a
 /// ceiling refuses, an enforced dimension without a metered value refuses,
 /// exactly at a ceiling is admitted.
-fn check_budget(phase_id: &str, input: &PhaseCloseInput, snapshot: &Value) -> Result<()> {
+pub(crate) fn check_budget(phase_id: &str, input: &PhaseCloseInput, snapshot: &Value) -> Result<()> {
     match facts(input).budget_source.as_deref() {
         None => {
             return Err(refused(

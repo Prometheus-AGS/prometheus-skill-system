@@ -38,6 +38,9 @@ pub struct FrozenRepairState {
 pub(crate) struct FrozenRepairAuthorization {
     contract_digest: String,
     prior_failure: GateReceipt,
+    /// When the checker passed, this amendment spends only its failed control.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    control_only: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     spent_commands: BTreeSet<String>,
 }
@@ -150,6 +153,65 @@ pub(crate) fn guard_ordinary_start(state: &RuntimeState, gate: &GateRun) -> Resu
     Ok(())
 }
 
+/// A signed repair amendment may cite the original gate even when the child
+/// exited successfully and the authenticated predicate observed a failure.
+/// Missing observations and unsettled gates grant no repair eligibility.
+fn adjudicated_failure<'a>(
+    state: &'a RuntimeState,
+    phase: &str,
+    scenario: &str,
+    gate_id: &str,
+    binding: &ContractBinding,
+) -> Option<&'a GateReceipt> {
+    let policy = binding
+        .scenario_admission
+        .as_ref()?
+        .scenarios
+        .get(scenario)?;
+    let decision = state.scenario_ledger.decisions.get(phase)?.get(scenario)?;
+    let checker = state.scenario_ledger.starts.get(&decision.receipt_id)?;
+    if decision.contract_digest != binding.contract_digest
+        || checker.scenario_id != scenario
+        || checker.phase_id != phase
+        || checker.command_ref != policy.checker.command_ref
+        || state.scenario_ledger.starts.values().any(|other| {
+            other.phase_id == phase
+                && other.scenario_id == scenario
+                && other.command_ref == policy.checker.command_ref
+                && other.revision > checker.revision
+        })
+    {
+        return None;
+    }
+    let (failed_id, semantic) = match decision.reason.as_str() {
+        "user-outcome-failed" => (decision.receipt_id.as_str(), true),
+        "control-outcome-failed" => (decision.control_receipt.as_deref()?, true),
+        "checker-failed" => (decision.receipt_id.as_str(), false),
+        "control-failed" => (decision.control_receipt.as_deref()?, false),
+        _ => return None,
+    };
+    let start = state.scenario_ledger.starts.get(failed_id)?;
+    let receipt = start.receipt.as_ref()?;
+    let current_signer = state
+        .devices
+        .get(&start.signer_key_id)
+        .is_some_and(|device| device.status == crate::DeviceStatus::Active);
+    let observed = if semantic {
+        receipt.outcome == GateOutcome::Passed && receipt.exit_code == Some(0)
+    } else {
+        receipt.outcome == GateOutcome::Failed && receipt.exit_code.is_some_and(|code| code != 0)
+    };
+    (current_signer
+        && observed
+        && gate_id == failed_id
+        && receipt.gate_id == failed_id
+        && start.attempt_id == checker.attempt_id
+        && start.contract_digest == binding.contract_digest
+        && start.phase_id == phase
+        && start.scenario_id == scenario)
+        .then_some(receipt)
+}
+
 /// Record the actual failure under the preceding binding before a newly
 /// admitted amendment can start any repair or overwrite its latest receipt.
 pub(crate) fn capture_amendment(
@@ -164,11 +226,9 @@ pub(crate) fn capture_amendment(
     let Some(previous) = state.phase_closure.phases.get(phase) else {
         return Ok(grants);
     };
-    let (Some(previous_binding), Some(authority), Some(receipts)) = (
-        previous.binding.as_ref(),
-        next.authority.as_ref(),
-        state.frozen_repairs.observations.get(phase),
-    ) else {
+    let (Some(previous_binding), Some(authority)) =
+        (previous.binding.as_ref(), next.authority.as_ref())
+    else {
         return Ok(grants);
     };
     let manifest = scope_authority::verify_record(authority)?;
@@ -186,19 +246,65 @@ pub(crate) fn capture_amendment(
     {
         return Ok(grants);
     }
-    let failure = receipts.values().find(|receipt| {
-        receipt.gate_id == gate_id
-            && receipt.source_revision >= previous.bound_at_revision
-            && receipt.outcome == GateOutcome::Failed
-            && receipt.exit_code.is_some_and(|code| code != 0)
-            && selection(&receipt.scope).is_some_and(|(id, _)| id == scenario)
-    });
+    let failure = if previous_binding.scenario_admission.is_some() {
+        adjudicated_failure(state, phase, scenario, gate_id, previous_binding)
+    } else {
+        state
+            .frozen_repairs
+            .observations
+            .get(phase)
+            .and_then(|receipts| {
+                receipts.values().find(|receipt| {
+                    receipt.gate_id == gate_id
+                        && receipt.source_revision >= previous.bound_at_revision
+                        && receipt.outcome == GateOutcome::Failed
+                        && receipt.exit_code.is_some_and(|code| code != 0)
+                        && selection(&receipt.scope).is_some_and(|(id, _)| id == scenario)
+                })
+            })
+    };
     if let Some(failure) = failure {
+        let control_only = state
+            .scenario_ledger
+            .decisions
+            .get(phase)
+            .and_then(|items| items.get(scenario))
+            .filter(|d| {
+                matches!(
+                    d.reason.as_str(),
+                    "control-failed" | "control-outcome-failed"
+                ) && d.control_receipt.as_deref() == Some(gate_id)
+            })
+            .and_then(|_| {
+                previous_binding
+                    .scenario_admission
+                    .as_ref()?
+                    .scenarios
+                    .get(scenario)
+            })
+            .map(|p| p.control_command_ref.clone());
+        if control_only.is_some()
+            && (previous_binding.scenario_digests.get(scenario)
+                != next.scenario_digests.get(scenario)
+                || previous_binding
+                    .scenario_admission
+                    .as_ref()
+                    .and_then(|c| c.scenarios.get(scenario))
+                    != next
+                        .scenario_admission
+                        .as_ref()
+                        .and_then(|c| c.scenarios.get(scenario)))
+        {
+            return Err(refused(
+                "control-only amendment changes the retained checker or scenario policy",
+            ));
+        }
         grants.insert(
             scenario.into(),
             FrozenRepairAuthorization {
                 contract_digest: next.contract_digest.clone(),
                 prior_failure: failure.clone(),
+                control_only,
                 spent_commands: BTreeSet::new(),
             },
         );
@@ -238,6 +344,19 @@ pub(crate) fn set_amendment(
     }
 }
 
+pub(crate) fn replaced_control<'a>(
+    state: &'a RuntimeState,
+    phase: &str,
+    scenario: &str,
+    command: &str,
+) -> Option<&'a str> {
+    let auth = authorization(state, phase, scenario)?;
+    let binding = state.phase_closure.phases.get(phase)?.binding.as_ref()?;
+    (auth.contract_digest == binding.contract_digest
+        && auth.control_only.as_deref() == Some(command))
+    .then_some(auth.prior_failure.gate_id.as_str())
+}
+
 /// Use the exact bytes bound by the current signed amendment to select this
 /// specific command for its existing scenario.
 pub fn frozen_repair_command(
@@ -267,6 +386,15 @@ pub fn frozen_repair_command(
     let grant = authorization(state, phase_id, scenario_id)
         .filter(|grant| grant.contract_digest == binding.contract_digest)
         .ok_or_else(|| refused("a current signed amendment must name this existing scenario and its exact failed gate under the preceding contract"))?;
+    if grant
+        .control_only
+        .as_ref()
+        .is_some_and(|allowed| allowed != command_id)
+    {
+        return Err(refused(
+            "the repair amendment authorizes only the failed control",
+        ));
+    }
     if state.validation_freeze.is_none()
         || state.lifecycle.is_terminal()
         || state.lifecycle.is_suspended()

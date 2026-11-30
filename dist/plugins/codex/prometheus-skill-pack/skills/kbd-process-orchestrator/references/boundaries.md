@@ -65,7 +65,34 @@ the owner's B5 authorization (`--boundary B5 --item <scenario>`) and counts
 against `budgets.repairAttempts`. An item that was never exercised therefore has
 a route that is not a repair.
 
-`node shared/scripts/kbd-item-run.mjs` works one scenario of a version 2 contract:
+For a phase adopting `scenarioAdmission`, query
+`prometheus kbd --path <root> phase readiness --id <phase> --json`. This
+read-only view gives the selected scenario, reason, owner and next action. Use
+its operator-priority order and stable scenario-ID tie-break. Dispatch only the
+selected eligible item through its existing signed authority. After the checker
+and control run, submit the exact checker gate ID with
+`kbd-item-run.mjs record --phase <phase> --item <id> --receipt <gate-id>`.
+For subjective observations include `--reviewer-judgment <signed-file>`.
+The native writer verifies the captured evidence and returns the admission decision.
+
+If a signed B5 amendment authorizes a control-only repair, native readiness
+identifies the failed control receipt, retained checker receipt and exact control
+command. Run the selected item normally. The adapter dispatches only that control
+and resubmits the retained checker receipt for admission against the replacement
+control. A new reviewer judgment is required when the adopted judgment binds
+different evidence. If interrupted, reread readiness before taking another action.
+
+Use the journal for recovery. An unchanged refusal starts zero additional runs.
+Report the missing evidence and named owner or required decision. After an
+ambiguous operation reread canonical readiness before acting. The installed
+record workflow calls canonical close when the next authorized action is
+`close`. If budget measurements are needed, supply `--budget-file <report>`
+with the phase, run, bound contract digest and existing budgetConsumption
+accounting. Independent time, dispatch and refusal measurements are diagnostics.
+Handoffs carry the revision, adopted outcome, open IDs, receipt references and
+authorized action. Keep provider-specific continuation data inside its adapter.
+
+For a legacy phase, `node shared/scripts/kbd-item-run.mjs` works one scenario of a version 2 contract:
 
 | Step | Command | Effect |
 |---|---|---|

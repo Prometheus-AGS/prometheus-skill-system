@@ -110,12 +110,22 @@ if (boundary === 'B4') {
   }
   if (resultsExist) fail(3, `an attempt is already recorded for ${phase}; B4 must be authorized before the first attempt`);
 } else {
-  if (!priorB4) fail(3, 'B5 needs a prior B4 authorization');
-  if (!resultsExist) fail(3, 'B5 repairs a recorded boundary attempt; neither boundary-results.json nor an item attempt exists');
+  const journal = binding.scenarioAdmission != null;
+  if (!journal && !priorB4) fail(3, 'B5 needs a prior B4 authorization');
+  if (!journal && !resultsExist) fail(3, 'B5 repairs a recorded boundary attempt; neither boundary-results.json nor an item attempt exists');
   let canonical;
   try { canonical = JSON.parse(status.stdout); } catch { fail(2, 'canonical phase status is not JSON'); }
+  if (journal && !canonical.validationFreeze) fail(3, 'scenario repair requires the frozen inventory');
   if (canonical.validationFreeze) {
-    const proof = frozenRepairApproval({ status: canonical, binding, phase, phaseDir, scenarioId: item, authorizer, ledger: readLedger(phaseDir) });
+    let readiness;
+    if (journal) {
+      const out = spawnSync('prometheus', ['kbd', '--path', root, 'phase', 'readiness', '--id', phase, '--json'],
+        { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+      if (out.status !== 0) fail(3, out.stderr?.trim() || 'cannot read canonical repair selection');
+      try { readiness = JSON.parse(out.stdout); } catch { fail(3, 'canonical repair selection is not JSON'); }
+    }
+    const proof = frozenRepairApproval({ status: canonical, binding, phase, phaseDir, scenarioId: item,
+      authorizer, ledger: journal ? undefined : readLedger(phaseDir), readiness });
     if (!proof.approval) fail(3, proof.reason);
     validationRepair = proof.approval;
     if (record.events.some(event => event.validationRepair?.failedGateId === validationRepair.failedGateId)) {

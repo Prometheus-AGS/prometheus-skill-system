@@ -119,7 +119,16 @@ at step 5 is handled the same way: record certification BLOCKED through typed KB
 commands; fixing it is a B5 repair, never a free rerun.
 ```
 
-**Open items (version 2 contracts).** When scenarios remain open, work them one
+**Journal-backed scenarios.** Read native phase readiness. Follow the selected
+ID and authorized action. Use the exact checker gate ID with `kbd-item-run.mjs
+record --phase <phase> --item <id> --receipt <gate-id>`. A repeated refusal
+with unchanged inputs stops dispatch and names the responsible owner and
+required action. After an ambiguous response or handoff, reread readiness.
+The installed record workflow requests closure as soon as authorized. See the
+journal-backed workflow in `references/boundaries.md` for reviewer attestations
+and budget accounting.
+
+**Open items (legacy version 2 contracts).** When scenarios remain open, work them one
 at a time instead of rerunning the packet: `kbd-item-run.mjs run --phase <id>
 --item <scenario>`, read the attempt's output, `record` the observed verdict,
 then call `kbd-phase-close-eval.sh` again. Exit 8 means items are still open and

@@ -382,3 +382,234 @@ pub(super) fn observed_disposition(
     }
     Ok((observation, format!("{:x}", Sha256::digest(bytes))))
 }
+
+use kbd_runtime::{
+    scenario_admission::{policy, ScenarioPolicy},
+    scenario_observation::{capture_uid, CheckerCapture, MAX_OBSERVATION_BYTES},
+};
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::process::Stdio;
+
+pub(super) struct CapturePlan {
+    requirement: ScenarioPolicy,
+    command_ref: String,
+    executable: PathBuf,
+    cwd: PathBuf,
+    root: PathBuf,
+    expected_executable: String,
+    env: BTreeMap<String, String>,
+    signer_uid: u32,
+    credential: PathBuf,
+    prepared_files: BTreeMap<String, String>,
+}
+
+impl CapturePlan {
+    /// Snapshot the exact execution material before and after the child. The
+    /// pipe remains private to the signer, independent of the editable reports.
+    fn capture(&self) -> Result<CheckerCapture> {
+        protected_path(&self.credential, self.signer_uid, true)?;
+        protected_path(&self.executable, self.signer_uid, false)?;
+        protected_path(&self.cwd, self.signer_uid, false)?;
+        let executable_sha256 = file_digest(&self.executable)?;
+        ensure!(executable_sha256 == self.expected_executable, "checker executable changed");
+        for (name, expected) in self.requirement.checker.runtime_inputs.iter().chain(&self.prepared_files) {
+            let path = self.root.join(name);
+            protected_path(&path, self.signer_uid, false)?;
+            verify_file(&path, expected)?;
+        }
+        let mut dependency_digests = BTreeMap::new();
+        for name in self.requirement.dependencies.iter().chain([&self.requirement.environment_path]) {
+            let path = self.root.join(name);
+            protected_path(&path, self.signer_uid, false)?;
+            dependency_digests.insert(name.clone(), file_digest(&path)?);
+        }
+        Ok(CheckerCapture {
+            checker_command_ref: self.command_ref.clone(),
+            checker_version: self.requirement.checker.version.clone(),
+            executable_sha256,
+            dependency_digests,
+            stdout: Vec::new(),
+        })
+    }
+
+    pub(super) fn run(&self, argv: &[String]) -> Result<(ExitStatus, Result<CheckerCapture>)> {
+        let before = self.capture().context("checker-provenance-unproven")?;
+        let mut command = Command::new(&self.executable);
+        command.args(&argv[1..]).current_dir(&self.cwd).env_clear().envs(&self.env);
+        command.stdout(Stdio::piped());
+        let mut child = command.spawn().context("launch adopted observation command")?;
+        let output = if let Some(mut pipe) = child.stdout.take() {
+            capture_stdout(&mut pipe)
+        } else {
+            Ok(Vec::new())
+        };
+        let status = child.wait().context("wait for adopted observation command")?;
+        let captured = (|| -> Result<CheckerCapture> {
+            let mut after = self.capture().context("checker-provenance-unproven")?;
+            ensure!(before == after, "checker-provenance-unproven: candidate changed during execution");
+            after.stdout = output?;
+            Ok(after)
+        })();
+        Ok((status, captured))
+    }
+}
+
+fn capture_stdout(pipe: &mut impl Read) -> Result<Vec<u8>> {
+    let mut capture = Vec::new();
+    let mut length: usize = 0;
+    let mut buffer = [0; 8192];
+    let mut stdout = std::io::stdout().lock();
+    let mut output_error = None;
+    loop {
+        let count = pipe.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        length = length.saturating_add(count);
+        if length <= MAX_OBSERVATION_BYTES {
+            capture.extend_from_slice(&buffer[..count]);
+        }
+        // Drain the child even if a display consumer disconnected.
+        if output_error.is_none() {
+            output_error = stdout.write_all(&buffer[..count]).err();
+        }
+    }
+    if let Some(error) = output_error { return Err(error.into()); }
+    ensure!(length <= MAX_OBSERVATION_BYTES, "checker observation exceeds the size limit");
+    Ok(capture)
+}
+
+fn file_digest(path: &Path) -> Result<String> {
+    let mut file = File::open(path)?;
+    ensure!(file.metadata()?.is_file(), "expected a regular file");
+    let mut hasher = Sha256::new();
+    let mut chunk = [0; 64 * 1024];
+    loop {
+        let count = file.read(&mut chunk)?;
+        if count == 0 { break; }
+        hasher.update(&chunk[..count]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// Reject writable ancestors as well as writable files. A sticky temporary
+/// directory permits creating siblings but cannot replace a trusted child.
+#[cfg(unix)]
+fn protected_path(path: &Path, uid: u32, credential: bool) -> Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    ensure!(path.is_absolute() && path.canonicalize()? == path,
+        "checker-provenance-unproven: expected a canonical path");
+    for entry in path.ancestors() {
+        let metadata = fs::symlink_metadata(entry)?;
+        let mode = metadata.mode();
+        ensure!(metadata.uid() == uid || metadata.uid() == 0,
+            "checker-provenance-unproven: untrusted path owner at {}", entry.display());
+        let sticky_parent = entry != path && metadata.is_dir() && mode & 0o1000 != 0;
+        ensure!(mode & 0o022 == 0 || sticky_parent,
+            "checker-provenance-unproven: writable path {}", entry.display());
+        if entry == path && credential {
+            ensure!(metadata.is_file() && metadata.uid() == uid && mode & 0o077 == 0,
+                "checker-provenance-unproven: harness credential is shared");
+        }
+        // macOS extended ACLs may grant write or credential access outside
+        // the POSIX mode. Unknown authority cannot substantiate independence.
+        #[cfg(target_os = "macos")]
+        {
+            let acl = Command::new("/bin/ls").args(["-den"]).arg(entry)
+                .env_clear().env("LC_ALL", "C").output()?;
+            ensure!(acl.status.success()
+                && acl.stdout.split(|b| *b == b'\n').skip(1).all(|line| line.is_empty()
+                    || (line.windows(6).any(|token| token == b" deny ")
+                        && !line.windows(7).any(|token| token == b" allow "))),
+                "checker-provenance-unproven: extended access at {}", entry.display());
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn protected_path(_path: &Path, _uid: u32, _credential: bool) -> Result<()> {
+    Err(anyhow!("checker-provenance-unproven: unsupported host isolation"))
+}
+
+pub(super) fn prepare_observation(
+    root: &Path,
+    runtime: &Runtime,
+    state: &RuntimeState,
+    scope: &str,
+    argv: &[String],
+    focused: Option<&PreparedGate>,
+) -> Result<Option<CapturePlan>> {
+    let Some(phase) = state.active_path.phase_id.as_deref() else { return Ok(None) };
+    let (id, command_ref) = if let Some(gate) = focused {
+        (gate.manifest.scenario_id.as_str(), gate.step.command_ref.as_str())
+    } else if let Some(parts) = scope.strip_prefix("scenario:").and_then(|scope| scope.split_once(':')) {
+        parts
+    } else { return Ok(None) };
+    let Some(requirement) = policy(state, phase, id) else { return Ok(None) };
+    let checker = &requirement.checker;
+    let is_checker = command_ref == checker.command_ref;
+    if !is_checker && command_ref != requirement.control_command_ref { return Ok(None) }
+    let signer_uid = capture_uid(checker.repair_uid).map_err(|e| anyhow!(e))?;
+    let credential = std::env::var_os("PROMETHEUS_DEVICE_KEY_FILE").map(PathBuf::from)
+        .context("checker-provenance-unproven: supply the isolated harness credential")?;
+    protected_path(&credential, signer_uid, true)?;
+    ensure!(runtime.local_device_identity()?.key_id == checker.harness_key_id,
+        "checker-provenance-unproven: wrong enrolled harness identity");
+    let (root, cwd, executable, env, prepared_files, grant_digest) = if let Some(gate) = focused {
+        (PathBuf::from(gate.root()), gate.cwd(), gate.executable().to_owned(),
+            gate.step.env.clone(), gate.manifest.input_digests.clone(), Some(gate.step.executable_sha256.clone()))
+    } else {
+        let (root, snapshot) = bound_snapshot(root, state)?;
+        let binding = state.phase_closure.phases.get(phase).and_then(|p| p.binding.as_ref())
+            .context("missing adopted scenario binding")?;
+        ensure!(format!("{:x}", Sha256::digest(snapshot.as_bytes())) == binding.contract_digest,
+            "checker-provenance-unproven: adopted contract bytes changed");
+        let contract: serde_json::Value = serde_json::from_str(&snapshot)?;
+        let mut commands = contract["boundaryPacket"]["commands"].as_array()
+            .context("missing adopted commands")?.iter().filter(|row| row["id"].as_str()==Some(command_ref));
+        let row = commands.next().context("adopted command is missing")?;
+        ensure!(commands.next().is_none() && row["argv"] == serde_json::to_value(argv)?,
+            "checker-provenance-unproven: argv differs from the unique adopted command");
+        let cwd = root.join(row["cwd"].as_str().unwrap_or(".")).canonicalize()?;
+        ensure!(cwd.starts_with(&root) && std::env::current_dir()?.canonicalize()? == cwd,
+            "checker-provenance-unproven: wrong working directory");
+        let executable = PathBuf::from(&argv[0]);
+        ensure!(executable.is_absolute(), "checker-provenance-unproven: ordinary checker/control requires a pinned absolute executable");
+        (root, cwd, executable, BTreeMap::new(), BTreeMap::new(), None)
+    };
+    let expected_executable = if is_checker {
+        checker.executable_sha256.clone()
+    } else if let Some(digest) = grant_digest {
+        digest
+    } else {
+        // The adopted checker can also run the negative control. A different
+        // control executable needs its own immutable digest in the trusted closure.
+        if file_digest(&executable)? == checker.executable_sha256 {
+            checker.executable_sha256.clone()
+        } else {
+            executable.strip_prefix(&root).ok().and_then(Path::to_str)
+                .and_then(|name| checker.runtime_inputs.get(name)).cloned()
+                .context("checker-provenance-unproven: control executable lacks an adopted runtime digest")?
+        }
+    };
+    // Pin the interpreter explicitly. An executable script can select another
+    // interpreter through its shebang or env, outside the approved digest.
+    let mut magic = [0; 2];
+    File::open(&executable)?.read_exact(&mut magic)?;
+    ensure!(magic != *b"#!" && executable.file_name() != Some(std::ffi::OsStr::new("env")),
+        "checker-provenance-unproven: invoke the pinned checker executable directly");
+    for arg in argv.iter().skip(1) {
+        let input = cwd.join(arg);
+        if !input.is_file() { continue; }
+        protected_path(&input, signer_uid, false)?;
+        let relative = input.strip_prefix(&root).ok().and_then(Path::to_str);
+        ensure!(relative.is_some_and(|name| requirement.checker.runtime_inputs.contains_key(name)),
+            "checker-provenance-unproven: file argument lacks adopted checker runtime digest");
+    }
+    let plan = CapturePlan {requirement: requirement.clone(), command_ref: command_ref.into(),
+        executable, cwd, root, expected_executable, env, signer_uid, credential, prepared_files};
+    plan.capture().context("checker-provenance-unproven")?;
+    Ok(Some(plan))
+}

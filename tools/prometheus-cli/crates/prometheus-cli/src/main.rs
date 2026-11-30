@@ -499,6 +499,11 @@ enum KbdAction {
         #[command(subcommand)]
         action: KbdGateAction,
     },
+    /// Submit evidence for a single adopted scenario
+    Evidence {
+        #[command(subcommand)]
+        action: KbdEvidenceAction,
+    },
     /// Inspect or authorize a canonical validation scope
     Validation {
         #[command(subcommand)]
@@ -797,6 +802,38 @@ impl From<KbdCompletionDimension> for kbd_runtime::CompletionDimension {
 }
 
 #[derive(Subcommand)]
+enum KbdEvidenceAction {
+    /// Sign the designated reviewer's observation after inspecting the attempt
+    Attest {
+        #[arg(long)]
+        phase: String,
+        #[arg(long)]
+        scenario: String,
+        #[arg(long)]
+        receipt: String,
+        #[arg(long)]
+        observation_file: PathBuf,
+    },
+    /// Admit one immutable execution receipt against its adopted behavior
+    Admit {
+        #[arg(long)]
+        phase: String,
+        #[arg(long)]
+        scenario: String,
+        #[arg(long)]
+        receipt: String,
+        #[arg(long)]
+        expected_revision: u64,
+        /// Advisory narrative; omitted from the signed admission request
+        #[arg(long)]
+        summary: Option<String>,
+        /// Optional signed observation from the adopted subjective reviewer
+        #[arg(long)]
+        reviewer_judgment: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
 enum KbdPhaseAction {
     Create {
         #[command(flatten)]
@@ -859,6 +896,13 @@ enum KbdPhaseAction {
         #[arg(long)]
         signature: Option<PathBuf>,
     },
+    /// Query current blockers and the next authorized action without dispatch
+    Readiness {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        json: bool,
+    },
     /// Record the canonical phase disposition from boundary evidence
     Close {
         #[arg(long)]
@@ -873,6 +917,12 @@ enum KbdPhaseAction {
         signature: Option<PathBuf>,
         #[arg(long, value_enum)]
         disposition: KbdPhaseDisposition,
+        /// Revision observed by the caller of a journal-backed scenario close
+        #[arg(long)]
+        expected_revision: Option<u64>,
+        /// Cumulative budget consumption for journal-backed closure (repeatable KEY=VALUE)
+        #[arg(long = "budget")]
+        budgets: Vec<String>,
         #[arg(long)]
         reason_code: Option<String>,
     },
@@ -1412,6 +1462,20 @@ async fn run() -> Result<()> {
                         commands::kbd::Action::GateSettle { id, reason, observed_disposition }
                     }
                 },
+                KbdAction::Evidence {
+                    action: KbdEvidenceAction::Attest { phase, scenario, receipt, observation_file },
+                } => commands::kbd::Action::PhaseClosure(
+                    commands::kbd::PhaseClosureAction::Attest {
+                        phase_id: phase, scenario, receipt, observation_file,
+                    },
+                ),
+                KbdAction::Evidence {
+                    action: KbdEvidenceAction::Admit { phase, scenario, receipt, expected_revision, summary: _, reviewer_judgment },
+                } => commands::kbd::Action::PhaseClosure(
+                    commands::kbd::PhaseClosureAction::Admit {
+                        phase_id: phase, scenario, receipt, expected_revision, reviewer_judgment,
+                    },
+                ),
                 KbdAction::Validation { action } => {
                     use commands::kbd::ValidationAction;
                     commands::kbd::Action::Validation(match action {
@@ -1504,6 +1568,9 @@ async fn run() -> Result<()> {
                             signature,
                         },
                     ),
+                    KbdPhaseAction::Readiness { id, json } => commands::kbd::Action::PhaseClosure(
+                        commands::kbd::PhaseClosureAction::Readiness { phase_id: id, json },
+                    ),
                     KbdPhaseAction::Close {
                         command_id,
                         id,
@@ -1511,6 +1578,8 @@ async fn run() -> Result<()> {
                         manifest,
                         signature,
                         disposition,
+                        expected_revision,
+                        budgets,
                         reason_code,
                     } => commands::kbd::Action::PhaseClosure(
                         commands::kbd::PhaseClosureAction::Close {
@@ -1520,6 +1589,8 @@ async fn run() -> Result<()> {
                             manifest,
                             signature,
                             disposition: disposition.into(),
+                            expected_revision,
+                            budgets,
                             reason_code,
                         },
                     ),

@@ -127,7 +127,17 @@ before targeted reverification of only the affected scenarios and their negative
 controls, consuming `budgets.repairAttempts`; preserve prior consumption and affected-evidence
 invalidation. Do not install tools or start automatic repair loops on failure.
 
-For a KBD version 2 contract, run one open scenario with
+For a phase adopting `scenarioAdmission`, read the native phase readiness
+projection. Use `shared/scripts/kbd-item-run.mjs run` for its selected eligible
+scenario, observing the existing grant or repair authority. Submit the exact
+checker gate ID through `record --phase <phase> --item <id> --receipt <gate-id>`.
+For judgment-based scenarios include the designated reviewer's signed
+post-attempt observation. Native admission evaluates the captured evidence
+against the adopted predicate and control. The installed workflow attempts
+authorized close when readiness clears. Report unchanged refusals with owner
+and required action. Reconcile transport uncertainty with a fresh canonical read.
+
+For a legacy KBD version 2 contract, run one open scenario with
 `shared/scripts/kbd-item-run.mjs run`, read its attempt output, and store your
 observed verdict with `record`. Its first run is B4; a rerun is B5. A rerun
 needs that scenario's own production complete, not every change of the phase.
@@ -135,7 +145,7 @@ The other scenarios' commands are not run and their valid evidence is kept.
 
 ## Use the actual canonical writer
 
-For KBD retain the current `boundary-results.json` contract consumed by
+For legacy KBD admission retain the current `boundary-results.json` contract consumed by
 `shared/scripts/kbd-phase-close-eval.sh`: phase/projectId/runId/contractDigest,
 sourceDigests, scenarios with id/status/attempted/observed/evidence,
 `executedBy` (`harness`, `version`, `model` of the session that ran the packet), and

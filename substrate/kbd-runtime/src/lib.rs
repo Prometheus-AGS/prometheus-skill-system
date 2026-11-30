@@ -29,6 +29,8 @@ pub mod project_document;
 pub mod registry;
 pub mod rollout;
 pub mod scope_authority;
+pub mod scenario_admission;
+pub mod scenario_observation;
 mod task_handoff;
 pub mod validation_freeze;
 
@@ -58,6 +60,8 @@ fn unresolved_conflict_count(state: &KbdStateV2) -> usize {
 
 #[derive(Debug, Error)]
 pub enum RuntimeError {
+    #[error("scenario admission conflict: {reason}")]
+    ScenarioConflict { reason: String, readiness: Box<scenario_admission::Readiness> },
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("invalid event JSON: {0}")]
@@ -986,6 +990,12 @@ pub enum EventKind {
     GateFinished {
         receipt: GateReceipt,
     },
+    ObservedValidationFinished {
+        receipt: GateReceipt,
+        observed_child: FocusedChildDisposition,
+        capture: scenario_observation::CheckerCapture,
+    },
+    ScenarioDecisionRecorded { decision: Box<scenario_admission::Decision> },
     FocusedValidationFinished {
         receipt: GateReceipt,
         observed_child: FocusedChildDisposition,
@@ -1353,6 +1363,8 @@ pub struct KbdStateV2 {
     pub command_revisions: BTreeMap<String, u64>,
     #[serde(default, skip_serializing_if = "PhaseClosureRegistry::is_empty")]
     pub phase_closure: PhaseClosureRegistry,
+    #[serde(default,skip_serializing_if="scenario_admission::Ledger::is_empty")]
+    pub scenario_ledger: scenario_admission::Ledger,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub change_identity_repairs: BTreeMap<String, change_identity::RepairRecord>,
 }
@@ -1764,6 +1776,13 @@ pub enum CommandKind {
     GateFinish {
         receipt: GateReceipt,
     },
+    FinishObservedValidation {
+        receipt: GateReceipt,
+        observed_child: FocusedChildDisposition,
+        capture: scenario_observation::CheckerCapture,
+    },
+    ScenarioAdmit { phase_id: String, scenario_id: String, receipt_id: String, judgment: Option<scenario_observation::ReviewerJudgment> },
+    ScenarioClose { phase_id: String, budget_consumption: BTreeMap<String,u64> },
     FinishFocusedValidation {
         receipt: GateReceipt,
         observed_child: FocusedChildDisposition,
@@ -1802,6 +1821,9 @@ pub enum CommandKind {
     },
     SubmodulePinSet {
         pin: SubmodulePin,
+    },
+    PhaseScenarioContractBind {
+        phase_id: String, binding: ContractBindingInput, authority: Option<ScopeAuthorityInput>, snapshot: String,
     },
     PhaseContractBind {
         phase_id: String,
@@ -1849,6 +1871,8 @@ impl ProjectionScope {
             | CommandKind::TaskRegister { phase_id, .. }
             | CommandKind::TaskTransition { phase_id, .. }
             | CommandKind::TaskReconcileCompleted { phase_id, .. }
+            | CommandKind::ScenarioAdmit { phase_id, .. } | CommandKind::ScenarioClose { phase_id, .. }
+            | CommandKind::PhaseScenarioContractBind { phase_id, .. }
             | CommandKind::PhaseContractBind { phase_id, .. }
             | CommandKind::PhaseSupersedeExit { phase_id, .. }
             | CommandKind::PhaseClose { phase_id, .. } => Some(phase_id.as_str()),
@@ -1859,6 +1883,7 @@ impl ProjectionScope {
                 gate.phase_id.as_deref()
             }
             CommandKind::GateFinish { receipt }
+            | CommandKind::FinishObservedValidation { receipt, .. }
             | CommandKind::FinishFocusedValidation { receipt, .. } => receipt.phase_id.as_deref(),
             CommandKind::CompletionSet { .. } => return Self::AllPhases,
             _ => None,
@@ -1951,6 +1976,7 @@ impl Default for KbdStateV2 {
             operator_key_ids: BTreeSet::new(),
             command_revisions: BTreeMap::new(),
             phase_closure: PhaseClosureRegistry::default(),
+            scenario_ledger: Default::default(),
             change_identity_repairs: BTreeMap::new(),
         }
     }
@@ -2100,6 +2126,7 @@ impl KbdStateV2 {
                     self.frozen_repairs = defaults.frozen_repairs;
                     self.claims = defaults.claims;
                     self.phase_closure = defaults.phase_closure;
+                    self.scenario_ledger = defaults.scenario_ledger;
                     self.change_identity_repairs = defaults.change_identity_repairs;
                 }
                 self.run_id.clone_from(&event.run_id);
@@ -2513,9 +2540,11 @@ impl KbdStateV2 {
                         frozen_repair::guard_ordinary_start(self, gate)?;
                     }
                 }
+                scenario_admission::record_start(self,event,gate)?;
                 self.active_gates.insert(gate.id.clone(), gate.clone());
             }
             EventKind::GateFinished { receipt }
+            | EventKind::ObservedValidationFinished { receipt, .. }
             | EventKind::FocusedValidationFinished { receipt, .. } => {
                 let active = self.active_gates.get(&receipt.gate_id).ok_or_else(|| {
                     RuntimeError::WorkItemNotFound {
@@ -2535,9 +2564,15 @@ impl KbdStateV2 {
                     )));
                 }
                 match (&event.kind, self.focused_gate_workers.get(&active.id)) {
-                    (EventKind::FocusedValidationFinished { observed_child, .. }, Some(worker)) => {
+                    (EventKind::ObservedValidationFinished { observed_child, .. }, Some(worker))
+                    | (EventKind::FocusedValidationFinished { observed_child, .. }, Some(worker)) => {
                         validate_focused_settlement(self, event, worker, receipt, observed_child)?;
                         self.focused_gate_workers.remove(&receipt.gate_id);
+                    }
+                    (EventKind::ObservedValidationFinished { observed_child, .. }, None)
+                        if !active.scope.starts_with("focused:") => {
+                        let start=self.scenario_ledger.starts.get(&receipt.gate_id).ok_or_else(|| RuntimeError::InvalidState("unreserved-checker".into()))?;
+                        validate_focused_settlement(self,event,&start.signer_key_id,receipt,observed_child)?;
                     }
                     (EventKind::GateFinished { .. }, None)
                         if !active.scope.starts_with("focused:") => {}
@@ -2547,6 +2582,8 @@ impl KbdStateV2 {
                         ));
                     }
                 }
+                let capture = match &event.kind { EventKind::ObservedValidationFinished{capture,..} => Some(capture), _=>None };
+                scenario_admission::record_finish(self,event,receipt,capture)?;
                 self.active_gates.remove(&receipt.gate_id);
                 frozen_repair::observe(self, receipt);
                 self.latest_gate_receipts.insert(
@@ -2693,11 +2730,14 @@ impl KbdStateV2 {
                 conflict.resolution_reason = Some(reason.clone());
             }
             EventKind::PhaseContractBound { phase_id, binding } => {
+                scenario_admission::validate_binding(self,event,phase_id,binding)?;
                 let repairs = frozen_repair::capture_amendment(self, phase_id, binding)?;
                 phase_closure::apply_bound(self, event.revision, phase_id, binding)?;
                 frozen_repair::set_amendment(self, phase_id, repairs);
             }
+            EventKind::ScenarioDecisionRecorded {decision}=>scenario_admission::apply_decision(self,event,decision)?,
             EventKind::PhaseDispositionRecorded { phase_id, closure } => {
+                scenario_admission::check_close(self,event,phase_id,closure)?;
                 phase_closure::apply_disposition(self, event.revision, phase_id, closure)?;
             }
             EventKind::PhaseSuccessorStarted {
@@ -4942,6 +4982,11 @@ impl Runtime {
         if state.revision == 0 {
             return Err(RuntimeError::NotInitialized);
         }
+        if matches!(&kind, EventKind::ScenarioDecisionRecorded { .. } | EventKind::ObservedValidationFinished { .. })
+            || matches!(&kind,EventKind::PhaseContractBound{binding,..} if binding.scenario_admission.is_some())
+            || matches!(&kind,EventKind::PhaseDispositionRecorded{closure,..} if closure.admission_version==Some(3)){
+            return Err(RuntimeError::InvalidState("scenario admission requires the typed command".into()));
+        }
         if matches!(&kind, EventKind::TaskHandoffReconciled { .. }) {
             return Err(RuntimeError::ScopeAuthority(
                 "task handoff reconciliation requires the typed approval command".into(),
@@ -5022,6 +5067,34 @@ impl Runtime {
                 &self.project_root,
             );
         }
+        if let CommandKind::StartFrozenRepair { gate, .. } = &envelope.command {
+            scenario_admission::check_control_repair_start(state, gate, &self.project_root)?;
+        }
+        match &envelope.command {
+            CommandKind::ScenarioAdmit{phase_id,scenario_id,receipt_id,judgment}=>{
+                let decision=scenario_admission::decide(state,phase_id,scenario_id,receipt_id,judgment.as_ref(),Some(&self.project_root))?;
+                return Ok(EventKind::ScenarioDecisionRecorded{decision:Box::new(decision)});
+            }
+            CommandKind::ScenarioClose{phase_id,budget_consumption}=>{
+                if envelope.actor.kind!=ActorKind::Operator {return Err(RuntimeError::ScopeAuthority("scenario-close requires an operator".into()));}
+                return scenario_admission::prepare_close(state,phase_id,&self.project_root,budget_consumption);
+            }
+            CommandKind::PhaseContractBind{phase_id,binding,authority}=>{
+                let mut kind=phase_closure::prepare_bind(state,phase_id,binding,authority.as_ref())?;
+                if let EventKind::PhaseContractBound{binding,..}=&mut kind {
+                    if scenario_admission::read_contract(&self.project_root,state,phase_id,&binding.contract_digest)?.is_some() {
+                        return Err(RuntimeError::InvalidState("opt-in snapshot requires the operator-bound scenario adoption command".into()));
+                    }
+                }
+                validation_freeze::guard_membership(state,&kind)?;
+                return Ok(kind);
+            }
+            CommandKind::PhaseClose{phase_id,closure} if closure.disposition==PhaseDisposition::Pass
+                && state.phase_closure.phases.get(phase_id).and_then(|p|p.binding.as_ref()).is_some_and(|b| b.scenario_admission.is_some())=>{
+                return Err(scenario_admission::conflict(state,phase_id,&self.project_root,"canonical-scenario-close-required"));
+            }
+            _=>{}
+        }
         self.admit_close_evidence(state, &envelope.command)?;
         prepare_command_event(state, &envelope.actor, &envelope.command)
     }
@@ -5068,6 +5141,7 @@ impl Runtime {
         }
         if let Some(committed_revision) = state.command_revisions.get(&envelope.command_id).copied()
         {
+            scenario_admission::check_retry(&state,&events,&envelope,&self.project_root)?;
             if let CommandKind::ChangeRegister { phase_id, change } = &envelope.command {
                 if !events.iter().any(|event| event.command_id.as_deref() == Some(envelope.command_id.as_str())
                     && matches!(&event.kind, EventKind::ChangeRegistered { phase_id: original_phase, change: original_change } if original_phase == phase_id && original_change == change)) {
@@ -5177,6 +5251,10 @@ impl Runtime {
                 apply_error: None,
             });
         }
+        if let Some(revision)=scenario_admission::replay(&state,&envelope.command,&self.project_root)? {
+            return Ok(CommandResult{command_id:envelope.command_id,committed_revision:revision,duplicate:true,state,apply_error:None});
+        }
+        scenario_admission::check_revision(&state,&envelope,&self.project_root)?;
         validate_command_frontier(&state, &envelope)?;
         validate_claim_write(&state, &envelope.actor, &envelope.command)?;
         self.validate_replica_write(&state, &envelope.actor, &envelope.command)?;
@@ -5239,6 +5317,7 @@ impl Runtime {
         if phase_closure::idempotent_replay(state, &envelope.command)?.is_some() {
             return Err(RuntimeError::DuplicateCommand(envelope.command_id));
         }
+        scenario_admission::check_revision(state,&envelope,&self.project_root)?;
         validate_command_frontier(state, &envelope)?;
         validate_claim_write(state, &envelope.actor, &envelope.command)?;
         self.validate_replica_write(state, &envelope.actor, &envelope.command)?;
@@ -8574,6 +8653,18 @@ pub fn prepare_host_signed_event(
         return Err(RuntimeError::PhaseCloseRefused { phase_id: phase_id.clone(),
             reason: "supersede-exit requires a host with the bound snapshot and evidence".into() });
     }
+    if let CommandKind::StartFrozenRepair { gate, .. } = &envelope.command {
+        if let (Some(phase), Some((id, command))) = (
+            gate.phase_id.as_deref(),
+            gate.scope.strip_prefix("scenario:").and_then(|s| s.split_once(':')),
+        ) {
+            if frozen_repair::replaced_control(state, phase, id, command).is_some() {
+                return Err(RuntimeError::InvalidState(
+                    "control repair requires a host with the original checker inputs".into(),
+                ));
+            }
+        }
+    }
     // A filesystem-free replica cannot hash the evidence sources, so it
     // cannot admit a PASS closure.
     if let CommandKind::PhaseClose { phase_id, closure } = &envelope.command {
@@ -8869,9 +8960,12 @@ fn command_scope(command: &CommandKind) -> Option<String> {
             format!("gate:{}", gate.scope)
         }
         CommandKind::GateFinish { receipt }
-        | CommandKind::FinishFocusedValidation { receipt, .. } => format!("gate:{}", receipt.scope),
+        | CommandKind::FinishObservedValidation { receipt, .. }
+            | CommandKind::FinishFocusedValidation { receipt, .. } => format!("gate:{}", receipt.scope),
         CommandKind::SubmodulePinSet { pin } => format!("submodule:{}", pin.path),
-        CommandKind::PhaseContractBind { phase_id, .. }
+        CommandKind::ScenarioAdmit { phase_id, .. } | CommandKind::ScenarioClose { phase_id, .. }
+        | CommandKind::PhaseScenarioContractBind { phase_id, .. }
+            | CommandKind::PhaseContractBind { phase_id, .. }
         | CommandKind::PhaseSupersedeExit { phase_id, .. }
             | CommandKind::PhaseClose { phase_id, .. } => format!("phase:{phase_id}"),
         CommandKind::PhaseSuccessorStart {
@@ -9192,6 +9286,10 @@ fn prepare_command_event(
                 receipt: receipt.clone(),
             }
         }
+        CommandKind::ScenarioAdmit{..}|CommandKind::ScenarioClose{..}=>return Err(RuntimeError::InvalidState("scenario admission requires the authority host".into())),
+        CommandKind::FinishObservedValidation{receipt,observed_child,capture}=>EventKind::ObservedValidationFinished {
+            receipt:receipt.clone(),observed_child:observed_child.clone(),capture:capture.clone()
+        },
         CommandKind::FinishFocusedValidation {
             receipt,
             observed_child,
@@ -9381,6 +9479,10 @@ fn prepare_command_event(
                 ));
             }
             EventKind::SubmodulePinRecorded { pin: pin.clone() }
+        }
+        CommandKind::PhaseScenarioContractBind{phase_id,binding,authority,snapshot}=>{
+            if actor.kind!=ActorKind::Operator{return Err(RuntimeError::ScopeAuthority("scenario adoption requires operator".into()));}
+            scenario_admission::prepare_binding(state,phase_id,binding,authority.as_ref(),snapshot)?
         }
         CommandKind::PhaseContractBind {
             phase_id,

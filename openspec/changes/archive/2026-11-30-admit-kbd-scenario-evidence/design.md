@@ -1,0 +1,28 @@
+## Context
+
+The item runner and worklist currently derive observations in JavaScript. The Rust runtime already owns the journal, revision checks, authority and terminal disposition. #270 supplies scoped execution receipts. #271 owns inventory freeze and repair authority. Use the combined #272 revision ec07eef8 or its merged equivalent. The native grant already binds command, cwd, inputs, case/control order and retry scope. Its signed child settlement leaves the checker observation to be bound by #273. OpenSpec tracks this implementation independently.
+
+## Decisions
+
+1. Bind a versioned mode and scenario dependency declarations in the adopted contract. Treat absence as legacy during both live operation and historical replay. Reject unsupported versions. Share mode, request/result fields, reason codes and conformance vectors through one machine-readable Full/Mini interface.
+2. Resolve the immutable receipt by project/run/phase, grant, attempt and receipt identity. Verify settlement, candidate, expected behavior observation, evidence bytes and dependent control against trusted records. Build a separate provenance record for each scenario, retaining even conflicting historical observations. An observation file alone supplies no authority.
+3. Extend the existing command-to-event path. Under its lock compare the expected revision and effective authority, resolve the proof and apply the scenario decision. Key exact replays by logical request and payload digest. Refuse key reuse with different content. Preserve a prior applicable acceptance on a malformed or unauthorized request. Record admissible negative results and invalidations with reasons. Replay recorded facts deterministically without consulting today's filesystem.
+4. Derive current applicability against the adopted dependency graph and current trusted candidate observations. Bind those observations to the decision revision and recheck continuity during close. If a dependency has no provable scope, block the full potentially affected inventory. An unrelated receipt never changes an item's reference by recency.
+5. Route readiness, item recording, skill selection and the close wrapper through the same native projection and mutations. On close, compare the query revision and current facts under the existing lock, check other terminal predicates, and append a single disposition. Exact disposition replay succeeds idempotently. A stale refusal returns current blockers. Keep existing operator-exit authority.
+6. Exercise a new opt-in phase through the installed public CLI and real VLBV entry point. Capture external process starts, original receipt IDs, evidence digests, revisions and terminal events. Add a legacy control and restart/two-writer runs. Publish the shared contract and vectors in this repository for Mini #109 to consume.
+
+## Risks and dependencies
+
+Record the integrated baseline before binding the integration packet. Missing authority or lineage must surface as a blocker. Mixing old authoritative writers with a newly opted-in journal requires a compatible writer fence before activation. Existing journals require no backfill. Use the existing build, B4 and authorized B5 paths.
+
+## Trusted observation and adoption
+
+Adopt each scenario's starting condition, observable predicate, checker identity/version, required control, relevant artifacts, inputs, dependencies, deployment/environment, operator priority and permitted repair path. Use existing amendment authority to change the expectation, checker or inventory. For subjective work pin the reviewer and the observation required.
+
+Reuse the enrolled harness signer when the harness establishes that it launched the pinned checker and captured its output outside the repair agent’s write authority. Bind the observation bytes or their digest, the checker identity and version, the project/run/phase/scenario, adopted revision, grant, attempt, exact execution receipts, candidate, environment and dependent control in the authenticated record. The native writer resolves and verifies the bytes and evaluates the adopted predicate. A valid signature over an empty or irrelevant assertion leaves a typed blocker. If capture provenance cannot be established, return the missing proof and responsible owner. For subjective work verify the designated reviewer's post-observation signature bound to that attempt. Retain the verified decision facts needed for deterministic offline journal replay.
+
+## Installed workflow and qualification
+
+Full and Mini use the versioned native readiness, receipt admission and close interfaces. Readiness returns eligible blockers ordered by adopted priority, with stable scenario ID breaking ties. The skill uses this selection. The installed workflow suppresses identical refusals with unchanged relevant inputs across handoff and invokes close immediately when already authorized. After an ambiguous operation, reread canonical state before considering another dispatch. Keep portable resume data to authorized revision, outcome, pending IDs, receipt references and next action.
+
+Qualify a new opt-in Skill System phase using an external process-start recorder, immutable receipts, frozen membership and the ordered signed journal. Record elapsed time, dispatches and repeated refusals separately from evidence. Use the same combined executable for the existing local-only old-reader → candidate → old-reader status/audit comparison against signed UAR history. Check the sealed task 3.3 and original 165/177 snapshot. Preserve UAR's frozen 177 items, separate GRAPH-06 writer/launcher requirements and deferred #524. Share the contract and vectors for Mini packaging under Mini #109.
