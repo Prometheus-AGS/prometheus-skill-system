@@ -383,7 +383,7 @@ fn parse_scenario_digests(pairs: &[String]) -> Result<BTreeMap<String, String>> 
 
 /// A manifest file is the canonical JSON plus one trailing newline, exactly
 /// the bytes `ssh-keygen -Y sign` signed.
-fn read_authority(manifest: &Path, signature: &Path) -> Result<ScopeAuthorityInput> {
+pub(super) fn read_authority(manifest: &Path, signature: &Path) -> Result<ScopeAuthorityInput> {
     let raw = std::fs::read_to_string(manifest)
         .with_context(|| format!("read scope manifest {}", manifest.display()))?;
     let signature = std::fs::read_to_string(signature)

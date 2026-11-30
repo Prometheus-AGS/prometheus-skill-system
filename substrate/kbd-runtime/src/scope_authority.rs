@@ -142,6 +142,13 @@ fn is_digest(value: &str) -> bool {
 /// Parse a manifest and require it to be its own canonical form, so the
 /// bytes that were signed are the bytes every pack reproduces.
 pub fn parse_manifest(raw: &str) -> Result<ScopeAuthorityManifest> {
+    let manifest = serde_json::from_value(parse_canonical_payload(raw)?)
+        .map_err(|error| authority_error(format!("manifest has an invalid shape: {error}")))?;
+    validate_common_fields(&manifest)?;
+    Ok(manifest)
+}
+
+pub(crate) fn parse_canonical_payload(raw: &str) -> Result<serde_json::Value> {
     if raw.chars().any(char::is_control) {
         return Err(authority_error(
             "manifest must be printable canonical JSON with no line breaks",
@@ -156,10 +163,7 @@ pub fn parse_manifest(raw: &str) -> Result<ScopeAuthorityManifest> {
             "manifest is not canonical JSON (sorted keys, compact, no trailing newline)",
         ));
     }
-    let manifest: ScopeAuthorityManifest = serde_json::from_value(value)
-        .map_err(|error| authority_error(format!("manifest has an invalid shape: {error}")))?;
-    validate_common_fields(&manifest)?;
-    Ok(manifest)
+    Ok(value)
 }
 
 fn validate_common_fields(manifest: &ScopeAuthorityManifest) -> Result<()> {
@@ -279,6 +283,12 @@ pub fn verify(
     input: &ScopeAuthorityInput,
 ) -> Result<(ScopeAuthorityManifest, ScopeAuthorityRecord)> {
     let manifest = parse_manifest(&input.manifest_raw)?;
+    let record = verify_payload(input, &manifest.approver)?;
+    Ok((manifest, record))
+}
+
+/// Verify bytes already parsed and checked by a scope-specific admission path.
+pub(crate) fn verify_payload(input: &ScopeAuthorityInput, approver: &str) -> Result<ScopeAuthorityRecord> {
     if !input.signature.contains("BEGIN SSH SIGNATURE") {
         return Err(authority_error("signature is not an armored SSH signature"));
     }
@@ -293,21 +303,20 @@ pub fn verify(
     std::fs::write(&signature_file, input.signature.as_bytes())?;
     let outcome = run_ssh_keygen_verify(
         &signers_path,
-        &manifest.approver,
+        approver,
         &signature_file,
         &input.manifest_raw,
     );
     let _ = std::fs::remove_file(&signature_file);
     outcome?;
-    let record = ScopeAuthorityRecord {
+    Ok(ScopeAuthorityRecord {
         manifest_sha256: sha256_hex(input.manifest_raw.as_bytes()),
         manifest_raw: input.manifest_raw.clone(),
         signature: input.signature.clone(),
-        approver: manifest.approver.clone(),
+        approver: approver.to_owned(),
         namespace: SCOPE_AUTHORITY_NAMESPACE.into(),
         allowed_signers_sha256: sha256_hex(&signers),
-    };
-    Ok((manifest, record))
+    })
 }
 
 fn tempfile_path(suffix: &str) -> Result<PathBuf> {
@@ -370,9 +379,26 @@ fn run_ssh_keygen_verify(
     )))
 }
 
+pub(crate) use self::verify_payload as verify_detached;
+
 /// Replay-time check: the stored record still names the manifest it hashes,
 /// and the manifest still parses canonically. No process is spawned.
 pub fn verify_record(record: &ScopeAuthorityRecord) -> Result<ScopeAuthorityManifest> {
+    let manifest = parse_manifest(&record.manifest_raw)?;
+    validate_detached_record(record, &manifest.approver)?;
+    Ok(manifest)
+}
+
+pub(crate) fn validate_detached_record(record: &ScopeAuthorityRecord, approver: &str) -> Result<()> {
+    verify_payload_record(record)?;
+    if approver != record.approver {
+        return Err(authority_error("stored scope authority approver mismatch"));
+    }
+    Ok(())
+}
+
+/// Verify the recorded bytes and namespace before replaying their typed payload.
+pub(crate) fn verify_payload_record(record: &ScopeAuthorityRecord) -> Result<()> {
     if record.manifest_sha256 != sha256_hex(record.manifest_raw.as_bytes())
         || record.namespace != SCOPE_AUTHORITY_NAMESPACE
     {
@@ -380,9 +406,5 @@ pub fn verify_record(record: &ScopeAuthorityRecord) -> Result<ScopeAuthorityMani
             "stored scope authority record does not match its manifest",
         ));
     }
-    let manifest = parse_manifest(&record.manifest_raw)?;
-    if manifest.approver != record.approver {
-        return Err(authority_error("stored scope authority approver mismatch"));
-    }
-    Ok(manifest)
+    Ok(())
 }

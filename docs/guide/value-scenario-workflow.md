@@ -42,6 +42,60 @@ step 4's boundary.
 When the phase's value is that agents on several harnesses follow the method,
 the packet's scenarios are the [protocol evals](/docs/kbd/protocol-evals-and-capability-evidence).
 
+## Validation-only mode
+
+When the operator switches a run to validation-only work, read the exact
+membership with `prometheus kbd validation inspect`. Give the enrolled operator
+the reported `membershipSha256` and the work inventory they are freezing. The
+operator starts the mode with the exact digest.
+
+```bash
+prometheus kbd validation freeze --membership-sha256 <digest> --reason <reason>
+```
+
+The canonical writer preserves phase, change and task identities for that run.
+Existing verdicts and evidence, eligible progress, and approved B5 repairs on
+existing identities can continue. Record new features and improvements as
+follow-ups for later development. An authorized successor run can open a new
+inventory once the frozen run reaches its terminal lifecycle disposition.
+
+For a frozen B5 repair, adopt a signed amendment that names the item and its
+observed failed gate. A repeated command must use the adopted arguments and
+working directory. KBD records the exact authorization and start together.
+Run the item through the existing item runner so it can validate and retain
+the matching evidence.
+
+## Signed focused B4
+
+An operator can authorize one independently prepared item while its parent
+remains open. Use the current bound parent and its exact signed item grant.
+Bind the existing owner and scenario, command order, prepared input hashes,
+absolute executable paths and hashes, and the environment the child will see.
+Keep the full parent packet. Use a private prepared root for the actual inputs.
+
+```bash
+node shared/scripts/kbd-boundary-authorize.mjs --phase <phase-id> \
+  --boundary B4 --item <scenario-id> --authorizer <signed-approver> \
+  --authorization <signed-grant.json> --signature <signed-grant.json.sig>
+node shared/scripts/kbd-item-run.mjs run --phase <phase-id> \
+  --item <scenario-id> --grant <grant-sha256>
+```
+
+Each gate start is claimed once in the signed journal. A dependent control
+needs successful preceding receipts. Use `prometheus kbd validation inspect`
+for those receipts and active starts. If a focused runner loses its finish,
+an enrolled operator must observe the child disposition before abandoning it.
+Pass `--observed-disposition <file>` to `prometheus kbd gate settle` with the
+exact `gateId` and terminal `outcome`. Include `exitCode` for `exited` or
+`signal` for `signalled`. Use `not-started` only after confirming that the
+reserved child never launched. Abandonment leaves the grant spent. Focused
+evidence earns credit only for the matching item.
+
+Qualify the native CLI and pack locally before activating these operations in a
+shared project. Use one authoritative writer and fence all other writable peers
+and fallback writers before the first grant or freeze. Product launcher,
+staged artifacts and release still need their own qualification.
+
 ## Calibration
 
 Provide a few reviewed examples: an ordinary useful operation, an available but

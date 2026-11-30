@@ -21,12 +21,16 @@ pub mod advisory;
 mod authority;
 pub mod change_identity;
 pub mod evidence_admission;
+pub mod focused_validation;
+mod frozen_repair;
 pub mod operator_exit;
 pub mod phase_closure;
 pub mod project_document;
 pub mod registry;
 pub mod rollout;
 pub mod scope_authority;
+mod task_handoff;
+pub mod validation_freeze;
 
 pub use phase_closure::{
     ContractBinding, ContractBindingInput, PhaseCloseInput, PhaseClosure, PhaseClosureRegistry,
@@ -788,6 +792,15 @@ pub struct GateReceipt {
     pub summary: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FocusedChildDisposition {
+    pub gate_id: String,
+    pub outcome: String,
+    pub exit_code: Option<i32>,
+    pub signal: Option<i32>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ClaimMode {
@@ -933,6 +946,9 @@ pub enum EventKind {
         to: WorkStatus,
         summary: Option<String>,
     },
+    TaskHandoffReconciled {
+        proof: Box<ScopeAuthorityRecord>,
+    },
     ActivePathChanged {
         active_path: ActivePath,
         exact_next_work: Option<String>,
@@ -954,11 +970,25 @@ pub enum EventKind {
     BoundaryReceiptRecorded {
         receipt: BoundaryReceipt,
     },
+    ValidationFrozen {
+        freeze: validation_freeze::ValidationFreeze,
+    },
+    FocusedValidationAuthorized {
+        grant: focused_validation::FocusedGrantRecord,
+    },
     GateStarted {
         gate: GateRun,
     },
+    FrozenRepairGateStarted {
+        gate: GateRun,
+        proof: validation_freeze::FrozenRepairProof,
+    },
     GateFinished {
         receipt: GateReceipt,
+    },
+    FocusedValidationFinished {
+        receipt: GateReceipt,
+        observed_child: FocusedChildDisposition,
     },
     ClaimAcquired {
         claim_id: String,
@@ -1301,6 +1331,14 @@ pub struct KbdStateV2 {
     pub active_gates: BTreeMap<String, GateRun>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub latest_gate_receipts: BTreeMap<String, GateReceipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation_freeze: Option<validation_freeze::ValidationFreeze>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub focused_validation_grants: BTreeMap<String, focused_validation::FocusedGrantRecord>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub focused_gate_workers: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "frozen_repair::FrozenRepairState::is_empty")]
+    pub frozen_repairs: validation_freeze::FrozenRepairState,
     #[serde(default)]
     pub claims: BTreeMap<String, ClaimRecord>,
     #[serde(default)]
@@ -1681,6 +1719,12 @@ pub enum CommandKind {
         to: WorkStatus,
         summary: Option<String>,
     },
+    TaskReconcileCompleted {
+        phase_id: String,
+        change_id: String,
+        task_id: String,
+        approval: ScopeAuthorityInput,
+    },
     ActivePathSet {
         active_path: ActivePath,
         exact_next_work: Option<String>,
@@ -1702,11 +1746,27 @@ pub enum CommandKind {
     BoundaryReceiptRecord {
         receipt: BoundaryReceipt,
     },
+    FreezeValidation {
+        membership_sha256: String,
+        reason: String,
+    },
+    AuthorizeFocusedValidation {
+        authority: ScopeAuthorityInput,
+        snapshot: String,
+    },
     GateStart {
         gate: GateRun,
     },
+    StartFrozenRepair {
+        gate: GateRun,
+        proof: validation_freeze::FrozenRepairProof,
+    },
     GateFinish {
         receipt: GateReceipt,
+    },
+    FinishFocusedValidation {
+        receipt: GateReceipt,
+        observed_child: FocusedChildDisposition,
     },
     DeviceEnroll {
         device: DeviceRecord,
@@ -1788,13 +1848,18 @@ impl ProjectionScope {
             | CommandKind::ChangeTransition { phase_id, .. }
             | CommandKind::TaskRegister { phase_id, .. }
             | CommandKind::TaskTransition { phase_id, .. }
+            | CommandKind::TaskReconcileCompleted { phase_id, .. }
             | CommandKind::PhaseContractBind { phase_id, .. }
             | CommandKind::PhaseSupersedeExit { phase_id, .. }
             | CommandKind::PhaseClose { phase_id, .. } => Some(phase_id.as_str()),
             CommandKind::PhaseSuccessorStart { .. } => return Self::AllPhases,
             CommandKind::BoundaryReceiptRecord { receipt } => receipt.phase_id.as_deref(),
-            CommandKind::GateStart { gate } => gate.phase_id.as_deref(),
-            CommandKind::GateFinish { receipt } => receipt.phase_id.as_deref(),
+            CommandKind::AuthorizeFocusedValidation { .. } => state.active_path.phase_id.as_deref(),
+            CommandKind::GateStart { gate } | CommandKind::StartFrozenRepair { gate, .. } => {
+                gate.phase_id.as_deref()
+            }
+            CommandKind::GateFinish { receipt }
+            | CommandKind::FinishFocusedValidation { receipt, .. } => receipt.phase_id.as_deref(),
             CommandKind::CompletionSet { .. } => return Self::AllPhases,
             _ => None,
         };
@@ -1874,6 +1939,10 @@ impl Default for KbdStateV2 {
             latest_boundary_receipts: BTreeMap::new(),
             active_gates: BTreeMap::new(),
             latest_gate_receipts: BTreeMap::new(),
+            validation_freeze: None,
+            focused_validation_grants: BTreeMap::new(),
+            focused_gate_workers: BTreeMap::new(),
+            frozen_repairs: validation_freeze::FrozenRepairState::default(),
             claims: BTreeMap::new(),
             submodule_pins: BTreeMap::new(),
             replica_view: None,
@@ -1971,6 +2040,7 @@ impl KbdStateV2 {
             }
         }
         self.verify_and_apply_device_authority(event)?;
+        validation_freeze::guard_membership(self, &event.kind)?;
 
         match &event.kind {
             EventKind::RunInitialized {
@@ -2012,6 +2082,7 @@ impl KbdStateV2 {
                             "successor run requires a terminal lifecycle, a new runId, the current previousRunId, a reason, ready state, plan revision 1, and no unresolved lifecycle conflict".into(),
                         ));
                     }
+                    guard_focused_rollover(self)?;
                     let defaults = Self::default();
                     self.checkpoint = None;
                     self.active_path = defaults.active_path;
@@ -2023,6 +2094,10 @@ impl KbdStateV2 {
                     self.latest_boundary_receipts = defaults.latest_boundary_receipts;
                     self.active_gates = defaults.active_gates;
                     self.latest_gate_receipts = defaults.latest_gate_receipts;
+                    self.validation_freeze = defaults.validation_freeze;
+                    self.focused_validation_grants = defaults.focused_validation_grants;
+                    self.focused_gate_workers = defaults.focused_gate_workers;
+                    self.frozen_repairs = defaults.frozen_repairs;
                     self.claims = defaults.claims;
                     self.phase_closure = defaults.phase_closure;
                     self.change_identity_repairs = defaults.change_identity_repairs;
@@ -2279,6 +2354,14 @@ impl KbdStateV2 {
                 self.recalculate_implementation();
                 self.synchronize_active_work_cursor(phase_id);
             }
+            EventKind::TaskHandoffReconciled { proof } => {
+                let approval = task_handoff::replay(self, event, proof)?;
+                let phase_id = &approval.phase_id;
+                let change_id = &approval.change_id;
+                self.task_mut(phase_id, change_id, &approval.task_id)?.status = WorkStatus::Complete;
+                self.recalculate_change(phase_id, change_id)?;
+                self.recalculate_implementation();
+            }
             EventKind::ActivePathChanged {
                 active_path,
                 exact_next_work,
@@ -2377,7 +2460,14 @@ impl KbdStateV2 {
                 }
                 self.latest_boundary_receipts.insert(key, receipt.clone());
             }
-            EventKind::GateStarted { gate } => {
+            EventKind::ValidationFrozen { freeze } => {
+                validation_freeze::apply(self, event, freeze)?;
+            }
+            EventKind::FocusedValidationAuthorized { grant } => {
+                validation_freeze::require_operator(self, event, "focused validation authorization")?;
+                focused_validation::apply_grant(self, grant)?;
+            }
+            EventKind::GateStarted { gate } | EventKind::FrozenRepairGateStarted { gate, .. } => {
                 if gate.id.trim().is_empty()
                     || gate.scope.trim().is_empty()
                     || gate.executable.trim().is_empty()
@@ -2394,9 +2484,39 @@ impl KbdStateV2 {
                         id: gate.id.clone(),
                     });
                 }
+                if gate.scope.starts_with("focused:") {
+                    if gate.source_revision != event.expected_revision {
+                        return Err(RuntimeError::InvalidState(
+                            "a focused start must use the exact source revision of its signed event"
+                                .into(),
+                        ));
+                    }
+                    if matches!(&event.kind, EventKind::FrozenRepairGateStarted { .. }) {
+                        return Err(RuntimeError::InvalidState(
+                            "a frozen repair requires an ordinary scenario gate scope".into(),
+                        ));
+                    }
+                    let worker = focused_worker(self, event)?.to_owned();
+                    focused_validation::admit_start(self, gate)?;
+                    self.focused_gate_workers.insert(gate.id.clone(), worker);
+                } else {
+                    focused_validation::admit_start(self, gate)?;
+                    if let EventKind::FrozenRepairGateStarted { proof, .. } = &event.kind {
+                        if gate.source_revision != event.expected_revision {
+                            return Err(RuntimeError::InvalidState(
+                                "a frozen repair must use the exact source revision of its signed event".into(),
+                            ));
+                        }
+                        focused_worker(self, event)?;
+                        frozen_repair::admit_start(self, gate, proof)?;
+                    } else {
+                        frozen_repair::guard_ordinary_start(self, gate)?;
+                    }
+                }
                 self.active_gates.insert(gate.id.clone(), gate.clone());
             }
-            EventKind::GateFinished { receipt } => {
+            EventKind::GateFinished { receipt }
+            | EventKind::FocusedValidationFinished { receipt, .. } => {
                 let active = self.active_gates.get(&receipt.gate_id).ok_or_else(|| {
                     RuntimeError::WorkItemNotFound {
                         kind: "active gate",
@@ -2414,7 +2534,21 @@ impl KbdStateV2 {
                         receipt.gate_id
                     )));
                 }
+                match (&event.kind, self.focused_gate_workers.get(&active.id)) {
+                    (EventKind::FocusedValidationFinished { observed_child, .. }, Some(worker)) => {
+                        validate_focused_settlement(self, event, worker, receipt, observed_child)?;
+                        self.focused_gate_workers.remove(&receipt.gate_id);
+                    }
+                    (EventKind::GateFinished { .. }, None)
+                        if !active.scope.starts_with("focused:") => {}
+                    _ => {
+                        return Err(RuntimeError::InvalidState(
+                            "focused gates require typed settlement of a reserved child".into(),
+                        ));
+                    }
+                }
                 self.active_gates.remove(&receipt.gate_id);
+                frozen_repair::observe(self, receipt);
                 self.latest_gate_receipts.insert(
                     format!("{:?}:{}", receipt.kind, receipt.scope).to_ascii_lowercase(),
                     receipt.clone(),
@@ -2559,7 +2693,9 @@ impl KbdStateV2 {
                 conflict.resolution_reason = Some(reason.clone());
             }
             EventKind::PhaseContractBound { phase_id, binding } => {
+                let repairs = frozen_repair::capture_amendment(self, phase_id, binding)?;
                 phase_closure::apply_bound(self, event.revision, phase_id, binding)?;
+                frozen_repair::set_amendment(self, phase_id, repairs);
             }
             EventKind::PhaseDispositionRecorded { phase_id, closure } => {
                 phase_closure::apply_disposition(self, event.revision, phase_id, closure)?;
@@ -4806,7 +4942,18 @@ impl Runtime {
         if state.revision == 0 {
             return Err(RuntimeError::NotInitialized);
         }
+        if matches!(&kind, EventKind::TaskHandoffReconciled { .. }) {
+            return Err(RuntimeError::ScopeAuthority(
+                "task handoff reconciliation requires the typed approval command".into(),
+            ));
+        }
         if state.command_revisions.contains_key(&command_id) {
+            if events.iter().any(|event| {
+                event.command_id.as_deref() == Some(command_id.as_str())
+                    && matches!(&event.kind, EventKind::TaskHandoffReconciled { .. })
+            }) {
+                return Err(RuntimeError::DuplicateCommand(command_id));
+            }
             if matches!(&kind, EventKind::ChangeRegistered { .. } | EventKind::ChangeIdentityRepaired { .. })
                 && !events.iter().any(|event| event.command_id.as_deref() == Some(command_id.as_str()) && event.kind == kind) {
                 return Err(RuntimeError::InvalidState(format!("commandId {command_id} already names different change identity content")));
@@ -4824,6 +4971,18 @@ impl Runtime {
         if matches!(&kind, EventKind::PhaseDispositionRecorded { closure, .. }
             if closure.input.disposition.is_operator_exit()) {
             return Err(RuntimeError::ScopeAuthority("operator exit requires the signed phase close command".into()));
+        }
+        if matches!(&kind, EventKind::FocusedValidationAuthorized { .. }) {
+            return Err(RuntimeError::ScopeAuthority(
+                "focused validation grants require the signed authorization command".into(),
+            ));
+        }
+        if state.validation_freeze.is_some()
+            && matches!(&kind, EventKind::PhaseContractBound { binding, .. } if binding.authority.is_some())
+        {
+            return Err(RuntimeError::ScopeAuthority(
+                "a frozen contract amendment requires the signed contract binding command".into(),
+            ));
         }
         if let EventKind::ChangeRegistered { phase_id, change } = &kind {
             change_identity::admit_registration(&state, phase_id, change)?;
@@ -4844,6 +5003,27 @@ impl Runtime {
             return Ok(());
         };
         evidence_admission::admit_close(state, phase_id, closure, Some(&self.project_root))
+    }
+
+    fn prepare_local_command_event(
+        &self,
+        state: &RuntimeState,
+        envelope: &CommandEnvelope,
+    ) -> Result<EventKind> {
+        if let CommandKind::TaskReconcileCompleted { phase_id, change_id, task_id, approval } =
+            &envelope.command
+        {
+            return task_handoff::prepare(
+                state,
+                &envelope.actor,
+                &envelope.command_id,
+                (phase_id, change_id, task_id),
+                approval,
+                &self.project_root,
+            );
+        }
+        self.admit_close_evidence(state, &envelope.command)?;
+        prepare_command_event(state, &envelope.actor, &envelope.command)
     }
 
     pub fn execute_command(&self, envelope: CommandEnvelope) -> Result<CommandResult> {
@@ -4900,6 +5080,66 @@ impl Runtime {
                     return Err(RuntimeError::InvalidState(format!("commandId {} was already used for different identity-repair content", envelope.command_id)));
                 }
             }
+            if matches!(
+                &envelope.command,
+                CommandKind::FreezeValidation { .. } | CommandKind::AuthorizeFocusedValidation { .. }
+            ) && !events.iter().any(|event| {
+                if event.command_id.as_deref() != Some(envelope.command_id.as_str())
+                    || event.run_id != envelope.run_id
+                    || event.actor != envelope.actor
+                {
+                    return false;
+                }
+                match (&envelope.command, &event.kind) {
+                    (
+                        CommandKind::FreezeValidation {
+                            membership_sha256,
+                            reason,
+                        },
+                        EventKind::ValidationFrozen { freeze },
+                    ) => freeze.membership_sha256 == *membership_sha256 && freeze.reason == *reason,
+                    (
+                        CommandKind::AuthorizeFocusedValidation { authority, snapshot },
+                        EventKind::FocusedValidationAuthorized { grant },
+                    ) => {
+                        let snapshot_digest = format!("{:x}", Sha256::digest(snapshot.as_bytes()));
+                        grant.authority.manifest_raw == authority.manifest_raw
+                            && grant.authority.signature == authority.signature
+                            && grant.manifest.contract_digest == snapshot_digest
+                    }
+                    _ => false,
+                }
+            }) {
+                return Err(RuntimeError::InvalidState(format!(
+                    "commandId {} was already used for different validation authority",
+                    envelope.command_id
+                )));
+            }
+            let existing_reconciliation = events.iter().find_map(|event| {
+                if event.command_id.as_deref() != Some(envelope.command_id.as_str()) {
+                    return None;
+                }
+                match &event.kind {
+                    EventKind::TaskHandoffReconciled { proof } => Some(proof.as_ref()),
+                    _ => None,
+                }
+            });
+            match (&envelope.command, existing_reconciliation) {
+                (CommandKind::TaskReconcileCompleted { phase_id, change_id, task_id, approval }, Some(proof))
+                    if envelope.run_id == state.run_id
+                        && envelope.actor.kind == ActorKind::Operator
+                        && task_handoff::matches_retry(proof, (phase_id, change_id, task_id), approval) =>
+                {
+                    self.device_signer_for_actor(&state, &envelope.actor)?;
+                }
+                (CommandKind::TaskReconcileCompleted { .. }, _) | (_, Some(_)) => {
+                    return Err(RuntimeError::InvalidState(format!(
+                        "commandId {} was already used for different task reconciliation content",
+                        envelope.command_id
+                    )));
+                }
+                _ => {}
+            }
             if phase_closure::is_closure_command(&envelope.command)
                 && phase_closure::idempotent_replay(&state, &envelope.command)?.is_none()
             {
@@ -4940,8 +5180,7 @@ impl Runtime {
         validate_command_frontier(&state, &envelope)?;
         validate_claim_write(&state, &envelope.actor, &envelope.command)?;
         self.validate_replica_write(&state, &envelope.actor, &envelope.command)?;
-        self.admit_close_evidence(&state, &envelope.command)?;
-        let kind = prepare_command_event(&state, &envelope.actor, &envelope.command)?;
+        let kind = self.prepare_local_command_event(&state, &envelope)?;
         let project_id = state.project_id.clone();
         let run_id = command_event_run_id(&state, &envelope.command).to_owned();
         let command_id = envelope.command_id;
@@ -5003,8 +5242,7 @@ impl Runtime {
         validate_command_frontier(state, &envelope)?;
         validate_claim_write(state, &envelope.actor, &envelope.command)?;
         self.validate_replica_write(state, &envelope.actor, &envelope.command)?;
-        self.admit_close_evidence(state, &envelope.command)?;
-        let kind = prepare_command_event(state, &envelope.actor, &envelope.command)?;
+        let kind = self.prepare_local_command_event(state, &envelope)?;
         let run_id = command_event_run_id(state, &envelope.command).to_owned();
         let (event, _, _) = self.prepare_originated_event(
             state,
@@ -8580,8 +8818,11 @@ fn command_scope(command: &CommandKind) -> Option<String> {
         | CommandKind::Cancel { .. }
         | CommandKind::LifecycleTransition { .. }
         | CommandKind::Resume { .. }
-        | CommandKind::PlanRevise { .. } => "singleton:lifecycle".into(),
-        CommandKind::ActivePathSet { .. } => "singleton:active_path".into(),
+        | CommandKind::PlanRevise { .. }
+        | CommandKind::FreezeValidation { .. } => "singleton:lifecycle".into(),
+        CommandKind::ActivePathSet { .. } | CommandKind::AuthorizeFocusedValidation { .. } => {
+            "singleton:active_path".into()
+        }
         CommandKind::PhaseDefine { phase } => format!("phase:{}", phase.id),
         CommandKind::PhaseTransition { phase_id, .. } => format!("phase:{phase_id}"),
         CommandKind::StageEnter { phase_id, stage } => {
@@ -8609,6 +8850,12 @@ fn command_scope(command: &CommandKind) -> Option<String> {
             change_id,
             task_id,
             ..
+        }
+        | CommandKind::TaskReconcileCompleted {
+            phase_id,
+            change_id,
+            task_id,
+            ..
         } => format!("phase:{phase_id}/change:{change_id}/task:{task_id}"),
         CommandKind::CompletionSet { dimension, .. } => format!("completion:{dimension:?}"),
         CommandKind::DecisionRecord { decision } => format!("decision:{}", decision.id),
@@ -8618,8 +8865,11 @@ fn command_scope(command: &CommandKind) -> Option<String> {
             "boundary:{:?}:{:?}:{}",
             receipt.boundary, receipt.edge, receipt.subject
         ),
-        CommandKind::GateStart { gate } => format!("gate:{}", gate.scope),
-        CommandKind::GateFinish { receipt } => format!("gate:{}", receipt.scope),
+        CommandKind::GateStart { gate } | CommandKind::StartFrozenRepair { gate, .. } => {
+            format!("gate:{}", gate.scope)
+        }
+        CommandKind::GateFinish { receipt }
+        | CommandKind::FinishFocusedValidation { receipt, .. } => format!("gate:{}", receipt.scope),
         CommandKind::SubmodulePinSet { pin } => format!("submodule:{}", pin.path),
         CommandKind::PhaseContractBind { phase_id, .. }
         | CommandKind::PhaseSupersedeExit { phase_id, .. }
@@ -8650,7 +8900,7 @@ fn prepare_command_event(
             Ok(())
         }
     };
-    Ok(match command {
+    let kind = match command {
         CommandKind::RunStart {
             run_id,
             reason,
@@ -8667,6 +8917,7 @@ fn prepare_command_event(
                     "successor run requires a terminal lifecycle".into(),
                 ));
             }
+            guard_focused_rollover(state)?;
             if run_id.trim().is_empty() || run_id == &state.run_id {
                 return Err(RuntimeError::InvalidState(
                     "successor runId must be non-empty and differ from the current runId".into(),
@@ -8786,6 +9037,7 @@ fn prepare_command_event(
             EventKind::ChangeRegistered { phase_id: phase_id.clone(), change: change.clone() }
         },
         CommandKind::ChangeRepairIdentity { phase_id, repair } => {
+            validation_freeze::guard_identity_repair(state)?;
             if actor.kind != ActorKind::Operator {
                 return Err(RuntimeError::InvalidState("change identity repair requires signed operator authority".into()));
             }
@@ -8847,6 +9099,11 @@ fn prepare_command_event(
                 summary: summary.clone(),
             }
         }
+        CommandKind::TaskReconcileCompleted { .. } => {
+            return Err(RuntimeError::ScopeAuthority(
+                "task handoff reconciliation requires the authoritative project evidence host".into(),
+            ));
+        }
         CommandKind::ActivePathSet {
             active_path,
             exact_next_work,
@@ -8892,17 +9149,55 @@ fn prepare_command_event(
                 receipt: receipt.clone(),
             }
         }
-        CommandKind::GateStart { gate } => {
+        CommandKind::FreezeValidation {
+            membership_sha256,
+            reason,
+        } => EventKind::ValidationFrozen {
+            freeze: validation_freeze::prepare(state, actor, membership_sha256, reason)?,
+        },
+        CommandKind::AuthorizeFocusedValidation { authority, snapshot } => {
+            if actor.kind != ActorKind::Operator {
+                return Err(RuntimeError::ScopeAuthority(
+                    "focused validation authorization requires an active enrolled operator".into(),
+                ));
+            }
+            EventKind::FocusedValidationAuthorized {
+                grant: focused_validation::prepare_grant(state, authority, snapshot)?,
+            }
+        }
+        CommandKind::GateStart { gate } | CommandKind::StartFrozenRepair { gate, .. } => {
             if gate.source_revision != state.revision {
                 return Err(RuntimeError::RevisionConflict {
                     expected: gate.source_revision,
                     actual: state.revision,
                 });
             }
-            EventKind::GateStarted { gate: gate.clone() }
+            if let CommandKind::StartFrozenRepair { proof, .. } = command {
+                EventKind::FrozenRepairGateStarted {
+                    gate: gate.clone(),
+                    proof: proof.clone(),
+                }
+            } else {
+                frozen_repair::guard_ordinary_start(state, gate)?;
+                EventKind::GateStarted { gate: gate.clone() }
+            }
         }
-        CommandKind::GateFinish { receipt } => EventKind::GateFinished {
+        CommandKind::GateFinish { receipt } => {
+            if receipt.scope.starts_with("focused:") {
+                return Err(RuntimeError::InvalidState(
+                    "focused gates require typed settlement of a reserved child".into(),
+                ));
+            }
+            EventKind::GateFinished {
+                receipt: receipt.clone(),
+            }
+        }
+        CommandKind::FinishFocusedValidation {
+            receipt,
+            observed_child,
+        } => EventKind::FocusedValidationFinished {
             receipt: receipt.clone(),
+            observed_child: observed_child.clone(),
         },
         CommandKind::DeviceEnroll { device } => {
             if actor.kind != ActorKind::Operator {
@@ -9114,7 +9409,99 @@ fn prepare_command_event(
             exact_next_work.as_ref(),
             authority,
         )?,
-    })
+    };
+    validation_freeze::guard_membership(state, &kind)?;
+    Ok(kind)
+}
+
+fn guard_focused_rollover(state: &RuntimeState) -> Result<()> {
+    if state.focused_gate_workers.is_empty() {
+        Ok(())
+    } else {
+        Err(RuntimeError::InvalidState(
+            "settle outstanding focused gate starts before beginning a successor run".into(),
+        ))
+    }
+}
+
+fn focused_worker<'a>(state: &RuntimeState, event: &'a Event) -> Result<&'a str> {
+    if event.actor.kind == ActorKind::Harness
+        && event.project_id == state.project_id
+        && event.run_id == state.run_id
+        && event.schema_version != "1"
+    {
+        if let Some(key) = event
+            .signer_key_id
+            .as_deref()
+            .filter(|key| authority::SignerRequirement::ActiveDevice.accepts(state, key))
+        {
+            return Ok(key);
+        }
+    }
+    Err(RuntimeError::InvalidState(
+        "focused gate execution requires a signed harness event from a current enrolled device".into(),
+    ))
+}
+
+fn validate_focused_settlement(
+    state: &RuntimeState,
+    event: &Event,
+    worker: &str,
+    receipt: &GateReceipt,
+    observed: &FocusedChildDisposition,
+) -> Result<()> {
+    let terminal = match observed.outcome.as_str() {
+        "exited" => observed.exit_code.is_some_and(|code| code >= 0) && observed.signal.is_none(),
+        "signalled" => {
+            observed.exit_code.is_none() && observed.signal.is_some_and(|signal| signal > 0)
+        }
+        "not-started" => observed.exit_code.is_none() && observed.signal.is_none(),
+        _ => false,
+    };
+    if observed.gate_id != receipt.gate_id || !terminal {
+        return Err(RuntimeError::InvalidState(
+            "focused gate settlement requires a matching terminal child observation".into(),
+        ));
+    }
+    if receipt.outcome == GateOutcome::Blocked {
+        validation_freeze::require_operator(state, event, "focused gate abandonment")?;
+        return validate_focused_abandonment(receipt);
+    }
+    if focused_worker(state, event)? != worker {
+        return Err(RuntimeError::InvalidState(
+            "focused gate settlement requires the same enrolled device that reserved this gate".into(),
+        ));
+    }
+    if receipt.exit_code != observed.exit_code
+        || (receipt.outcome == GateOutcome::Passed && observed.exit_code != Some(0))
+    {
+        return Err(RuntimeError::InvalidState(
+            "focused gate receipt must agree with the observed exit code, and passing requires zero".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_focused_abandonment(receipt: &GateReceipt) -> Result<()> {
+    let observed = receipt
+        .summary
+        .strip_prefix("abandoned: ")
+        .and_then(|summary| summary.strip_suffix(']'))
+        .and_then(|summary| summary.rsplit_once(" [observed-child-sha256:"));
+    if receipt.exit_code.is_some()
+        || !observed.is_some_and(|(reason, digest)| {
+            !reason.trim().is_empty()
+                && digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        })
+    {
+        return Err(RuntimeError::InvalidState(
+            "focused gate abandonment requires an observed terminal child evidence SHA-256".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn validate_claim_ttl(ttl_seconds: u64) -> Result<()> {

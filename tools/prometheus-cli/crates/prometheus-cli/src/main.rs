@@ -499,6 +499,11 @@ enum KbdAction {
         #[command(subcommand)]
         action: KbdGateAction,
     },
+    /// Inspect or authorize a canonical validation scope
+    Validation {
+        #[command(subcommand)]
+        action: KbdValidationAction,
+    },
     /// Create, activate, or transition a canonical phase
     Phase {
         #[command(subcommand)]
@@ -631,6 +636,28 @@ enum KbdGateAction {
         id: String,
         #[arg(long)]
         reason: String,
+        #[arg(long)]
+        observed_disposition: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum KbdValidationAction {
+    /// Read validation mode, focused grants, and the exact current membership digest
+    Inspect,
+    /// Freeze the current run inventory under operator authority
+    Freeze {
+        #[arg(long)]
+        membership_sha256: String,
+        #[arg(long)]
+        reason: String,
+    },
+    /// Admit a detached operator-signed grant for one existing validation
+    AuthorizeFocus {
+        #[arg(long)]
+        authorization: PathBuf,
+        #[arg(long)]
+        signature: PathBuf,
     },
 }
 
@@ -1015,6 +1042,21 @@ enum KbdTaskAction {
         #[arg(long)]
         summary: Option<String>,
     },
+    /// Record an already-delivered handoff against a passing sealed phase.
+    ReconcileCompleted {
+        #[command(flatten)]
+        mutation: KbdMutationArgs,
+        #[arg(long)]
+        phase: String,
+        #[arg(long)]
+        change: String,
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        approval: std::path::PathBuf,
+        #[arg(long)]
+        signature: std::path::PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1366,9 +1408,19 @@ async fn run() -> Result<()> {
                         scope,
                         command,
                     },
-                    KbdGateAction::Settle { id, reason } => {
-                        commands::kbd::Action::GateSettle { id, reason }
+                    KbdGateAction::Settle { id, reason, observed_disposition } => {
+                        commands::kbd::Action::GateSettle { id, reason, observed_disposition }
                     }
+                },
+                KbdAction::Validation { action } => {
+                    use commands::kbd::ValidationAction;
+                    commands::kbd::Action::Validation(match action {
+                        KbdValidationAction::Inspect => ValidationAction::Inspect,
+                        KbdValidationAction::Freeze { membership_sha256, reason } =>
+                            ValidationAction::Freeze { membership_sha256, reason },
+                        KbdValidationAction::AuthorizeFocus { authorization, signature } =>
+                            ValidationAction::AuthorizeFocus { authorization, signature },
+                    })
                 },
                 KbdAction::Phase { action } => match action {
                     KbdPhaseAction::Create {
@@ -1643,6 +1695,30 @@ async fn run() -> Result<()> {
                             summary,
                         },
                     ),
+                    KbdTaskAction::ReconcileCompleted {
+                        mutation,
+                        phase,
+                        change,
+                        id,
+                        approval,
+                        signature,
+                    } => {
+                        let raw = std::fs::read_to_string(&approval)
+                            .with_context(|| format!("reading handoff approval {}", approval.display()))?;
+                        let manifest_raw = raw.strip_suffix('\n')
+                            .context("handoff approval must end with one newline")?.to_owned();
+                        let signature = std::fs::read_to_string(&signature)
+                            .with_context(|| format!("reading handoff signature {}", signature.display()))?;
+                        typed_command(
+                            mutation,
+                            kbd_runtime::CommandKind::TaskReconcileCompleted {
+                                phase_id: phase,
+                                change_id: change,
+                                task_id: id,
+                                approval: kbd_runtime::ScopeAuthorityInput { manifest_raw, signature },
+                            },
+                        )
+                    }
                 },
                 KbdAction::Completion { action } => match action {
                     KbdCompletionAction::Set {
