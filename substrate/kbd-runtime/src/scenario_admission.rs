@@ -4,6 +4,7 @@ use crate::phase_closure::{
     ContractBinding, PhaseCloseInput, PhaseClosure, PhaseDisposition, RecordedClosure,
     ScenarioOutcome,
 };
+use crate::receipt_kernel;
 use crate::scenario_observation::{
     CheckerCapture, CheckerPolicy, ObservationContext, ObservationPredicate, ReviewerJudgment,
 };
@@ -696,10 +697,11 @@ pub(crate) fn decide(
 ) -> Result<Decision> {
     let b = binding(state, phase)?;
     let (checker, control) = pair(state, receipt)?;
-    if checker.phase_id != phase
-        || checker.scenario_id != id
-        || latest_checker(state, phase, id).is_none_or(|s| s.gate.id != receipt)
-    {
+    if !receipt_kernel::receipt_names_current_item(
+        checker.phase_id == phase,
+        checker.scenario_id == id,
+        latest_checker(state, phase, id).is_some_and(|s| s.gate.id == receipt),
+    ) {
         return Err(fail("stale-or-wrong-attempt"));
     }
     if state.validation_freeze.is_none() || state.phase_closure.phases[phase].terminal.is_some() {
@@ -1064,12 +1066,18 @@ fn project(state: &RuntimeState, phase: &str, root: Option<&Path>) -> Result<Rea
         .iter()
         .find(|b| matches!(b.next_action.as_str(), "dispatch" | "repair"))
         .or_else(|| blockers.first());
-    let next = if terminal.is_some() {
+    let next = if receipt_kernel::evidence_allows_close(
+        terminal.is_none(),
+        blockers.is_empty(),
+        gate_reasons.is_empty(),
+    ) {
+        "close"
+    } else if terminal.is_some() {
         "terminal"
     } else if !gate_reasons.is_empty() {
         "resolve_gate"
     } else {
-        selected.map_or("close", |s| s.next_action.as_str())
+        selected.map_or("resolve_gate", |s| s.next_action.as_str())
     }
     .to_string();
     Ok(Readiness {

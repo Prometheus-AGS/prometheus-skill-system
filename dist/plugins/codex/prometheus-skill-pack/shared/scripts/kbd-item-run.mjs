@@ -211,9 +211,11 @@ function closeAdmitted() {
 
 function admitReceipt(context, scenarioId, receipt = opt('--receipt')) {
   if (!receipt || receipt.startsWith('--')) fail(EXIT.usage, 'journal admission needs the exact checker gate ID in --receipt');
-  const view = readiness(context);
+  // Admission checks just this receipt against the already observed revision.
+  // Whole-phase freshness and readiness belong to the post-admission view.
+  const current = context.status;
   const args = ['evidence', 'admit', '--phase', context.phase, '--scenario', scenarioId,
-    '--receipt', receipt, '--expected-revision', command === 'record' ? expectedRevision(view) : String(view.revision)];
+    '--receipt', receipt, '--expected-revision', command === 'record' ? expectedRevision(current) : String(current.revision)];
   if (flag('--summary')) {
     const summary = opt('--summary');
     if (summary === undefined) fail(EXIT.usage, '--summary needs text');
