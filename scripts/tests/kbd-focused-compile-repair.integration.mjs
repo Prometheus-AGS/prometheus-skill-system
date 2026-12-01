@@ -10,12 +10,14 @@ import { canonical } from './lib/kbd-phase-closure-adapter.mjs';
 import { recoveryWorld } from './lib/kbd-focused-recovery-fixture.mjs';
 import { proofSuite } from './lib/kbd-validation-proof-fixture.mjs';
 
-const { values: { binary: supplied, mode, 'native-continuation': nativeMode, 'case-setup-recovery': caseMode } }
-  = parseArgs({ options: {
-    binary: { type: 'string' }, mode: { type: 'string' }, 'native-continuation': { type: 'boolean' },
-    'case-setup-recovery': { type: 'boolean' },
-  } });
-assert.ok(!(nativeMode && caseMode), 'select only one recovery mode');
+const { values: {
+  binary: supplied, mode, 'native-continuation': nativeMode, 'case-setup-recovery': caseMode,
+  'started-case-recovery': startedCaseMode,
+} } = parseArgs({ options: {
+  binary: { type: 'string' }, mode: { type: 'string' }, 'native-continuation': { type: 'boolean' },
+  'case-setup-recovery': { type: 'boolean' }, 'started-case-recovery': { type: 'boolean' },
+} });
+assert.ok([nativeMode, caseMode, startedCaseMode].filter(Boolean).length <= 1, 'select only one recovery mode');
 assert.ok(supplied && ['accepted', 'denied'].includes(mode), 'requires --mode accepted|denied --binary PATH');
 const binary = fs.realpathSync(supplied);
 assert.equal(path.basename(binary), 'prometheus', 'the item runner must discover this binary through PATH');
@@ -28,6 +30,7 @@ const retryV1 = 'kbd.focused-setup-retry/v1';
 const retryV2 = 'kbd.focused-setup-retry/v2';
 const compileRepair = 'kbd.focused-compile-repair/v1';
 const caseSetupKind = 'kbd.focused-case-setup-recovery/v1';
+const startedCaseKind = 'kbd.focused-started-case-repair/v1';
 const toolPin = 'tool.sha256';
 const cacheInput = 'offline-cache-inventory.json';
 const sourceInput = 'source-inventory.json';
@@ -89,7 +92,7 @@ function issue(w, predecessor, corrections, label, kind, extend) {
   const { ctx } = w;
   const before = ctx.inspect();
   const original = before.focusedGrants[predecessor];
-  const failedPosition = kind === caseSetupKind ? 1 : 0;
+  const failedPosition = [caseSetupKind, startedCaseKind].includes(kind) ? 1 : 0;
   const failedGateId = original.starts[failedPosition];
   const terminal = before.latestGateReceipts[focused(predecessor, failedPosition)];
   assert.equal(terminal.gateId, failedGateId);
@@ -695,6 +698,7 @@ async function nativeDenied() {
 
 const caseSupport = 'case-support.mjs';
 const caseSetupTool = `import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { ready } from './case-support.mjs';
 const operation = process.argv[2];
 if (operation === 'case' && !ready) {
@@ -705,6 +709,38 @@ if (operation === 'case' && !ready) {
   process.exit(51);
 }
 fs.appendFileSync(process.env.ORACLE, JSON.stringify({operation, pid:process.pid})+'\\n');
+if (operation === 'case' && ready === 'fail-started') {
+  const child = spawnSync(process.execPath, ['-e', 'process.exit(87)']);
+  if (child.error) throw child.error;
+  // Disposable worker processes and a private slot provide the settlement fixture.
+  const graphWorkerSettlement = ['macos', 'linux'].map(venue => {
+    const runtime = fs.mkdtempSync('case-runtime-');
+    const container = venue === 'linux' ? fs.mkdtempSync('case-container-slot-') : null;
+    try {
+      const { status, signal, error } = spawnSync(process.execPath, ['-e',
+        'console.error(process.argv[1] + " disposable worker settled")', venue], {cwd:runtime, stdio:'inherit'});
+      if (error) throw error;
+      fs.rmdirSync(runtime);
+      if (container) fs.rmdirSync(container);
+      return { venue, forced:false, runtimeDirectoryAbsent:!fs.existsSync(runtime),
+        result:{code:status, signal}, ...(container && {
+          containerAbsent:!fs.existsSync(container), containerId:${JSON.stringify(containment.containerId)},
+        }) };
+    } finally {
+      if (fs.existsSync(runtime)) fs.rmdirSync(runtime);
+      if (container && fs.existsSync(container)) fs.rmdirSync(container);
+    }
+  });
+  const {attempt, contractDigest, candidateSourceSha256, packetStartedMonotonicNs} =
+    JSON.parse(fs.readFileSync(process.env.UAR_B4_FIXTURE_SET));
+  const settledMonotonicNs = (BigInt(packetStartedMonotonicNs) + 1n).toString();
+  console.error(JSON.stringify({kind:'uar.b4-guarded-command/v1', commandId:'case',
+    disposition:'UNRECONCILED_CHILD', cucumberStarts:1, physicalStart:'macos/controller/case',
+    reason:'disposable started case failed', attempt, contractDigest, candidateSourceSha256,
+    child:{childSettled:true, exitCode:child.status, signal:child.signal, stopped:null, settledMonotonicNs},
+    graphWorkerSettlement}));
+  process.exit(52);
+}
 `;
 const passedCasePrerequisite = continuedController.replace(
   "    const result = spawnSync(process.execPath, ['tool.mjs',operation], {stdio:'inherit'});",
@@ -782,34 +818,40 @@ async function caseSetupHistory(label, { beforeCompile } = {}) {
     ...world, predecessor, attemptDir, priorResult, passed, failed, guard,
     priorCasePlan: fs.readFileSync(prepared(w, nativePlan)),
     priorCaseFixture: fs.readFileSync(prepared(w, nativeFixture)),
+    priorController: passedCasePrerequisite,
     lineage: [...world.lineage, predecessor],
   };
 }
 
-function issueCaseSetup(world, label, { editPlan, editPacket } = {}) {
-  const { w, predecessor, priorResult, priorCasePlan, priorCaseFixture, attemptDir, passed } = world;
+function issueCaseSetup(world, label, {
+  editPlan, editPacket, kind = caseSetupKind, support = 'export const ready = true;\n',
+} = {}) {
+  const { w, predecessor, priorResult, priorCasePlan, priorCaseFixture, priorController, attemptDir, passed } = world;
+  const started = kind === startedCaseKind;
   const result = { gateId: passed.gateId, stdoutSha256: passed.stdout.sha256, result: priorResult };
   const plan = JSON.parse(priorCasePlan);
   plan.build.retainedPrerequisite = structuredClone(result);
   editPlan?.(plan);
   const fixture = JSON.parse(priorCaseFixture);
-  fixture.packetStartedMonotonicNs = '4';
+  const previousClock = BigInt(fixture.packetStartedMonotonicNs);
+  fixture.packetStartedMonotonicNs = (previousClock + (started ? 2n : 1n)).toString();
   const predecessorAttempt = path.join(attemptDir, 'attempt.json');
   const receipt = w.ctx.inspect().latestGateReceipts[focused(predecessor)];
   return issue(w, predecessor, {
-    'runner.mjs': retainedCasePrerequisite,
+    ...(!started && { 'runner.mjs': retainedCasePrerequisite }),
     [nativePlan]: bytes(plan),
     [nativeFixture]: bytes(fixture),
-    [caseSupport]: 'export const ready = true;\n',
-  }, label, caseSetupKind, packet => {
+    [caseSupport]: support,
+  }, label, kind, packet => {
     packet.ownerReview.controllerInput = nativePlan;
     packet.ownerReview.controllerInputSha256 = suite.hash(priorCasePlan);
-    packet.ownerReview.controllerSha256 = suite.hash(passedCasePrerequisite);
-    packet.ownerReview.failurePoint = 'The case launcher reported zero scenario starts.';
+    packet.ownerReview.controllerSha256 = suite.hash(priorController);
+    packet.ownerReview.failurePoint = started ? 'The started case failed and both private workers settled.'
+      : 'The case launcher reported zero scenario starts.';
     packet.ownerReview.localEffects = 'Verify retained receipts before the same case and control.';
     packet.caseSetupRecovery = {
       previousPlanPath: anchor(w, `${label}-prior-plan.json`, priorCasePlan).path,
-      previousControllerPath: anchor(w, `${label}-prior-runner.mjs`, passedCasePrerequisite).path,
+      previousControllerPath: anchor(w, `${label}-prior-runner.mjs`, priorController).path,
       fixture: { input: nativeFixture, previousPath: anchor(w, `${label}-prior-fixture.json`, priorCaseFixture).path },
       supportInputs: [caseSupport],
       predecessorAttempt: {
@@ -823,15 +865,23 @@ function issueCaseSetup(world, label, { editPlan, editPacket } = {}) {
 }
 
 async function caseSetupAccepted() {
-  const world = await caseSetupHistory('case-setup-accepted');
+  return verifyCaseRecovery(await caseSetupHistory('case-setup-accepted'), caseSetupKind);
+}
+
+function verifyCaseRecovery(world, kind) {
   const { w, predecessor, priorResult, lineage, retained, observation } = world;
   const before = w.ctx.inspect();
   const auditBefore = w.ctx.audit();
   const evidenceBefore = lineage.map(digest => [w.attempt(digest), w.observation(digest)]);
   const physicalBefore = operations(w);
-  const request = issueCaseSetup(world, 'case-recovery');
-  const successor = admit(w, request, 'admit the verified zero-start case recovery');
-  assert.deepEqual(request.packet.correctedGrant.steps, before.focusedGrants[predecessor].manifest.steps);
+  const request = issueCaseSetup(world, 'case-recovery', { kind });
+  const successor = admit(w, request, 'admit the reviewed case recovery');
+  const priorGrant = before.focusedGrants[predecessor].manifest;
+  assert.deepEqual(request.packet.correctedGrant.steps, priorGrant.steps);
+  if (kind === startedCaseKind) {
+    assert.equal(request.packet.correctedGrant.inputDigests['runner.mjs'], priorGrant.inputDigests['runner.mjs']);
+    assert.notEqual(request.packet.correctedGrant.inputDigests[caseSupport], priorGrant.inputDigests[caseSupport]);
+  }
   const admitted = w.ctx.inspect();
   const admittedAudit = w.ctx.audit();
   const proof = request.packet.caseSetupRecovery;
@@ -855,8 +905,9 @@ async function caseSetupAccepted() {
     world.passed.stdout.sha256);
   assert.deepEqual(operations(w), [...physicalBefore, ...operationOrder]);
   const physical = operations(w);
-  assert.equal(physical.filter(event => event === 'case').length, 1);
-  assert.equal(physical.filter(event => event === 'control').length, 1);
+  const successorEffects = physical.slice(physicalBefore.length);
+  assert.equal(successorEffects.filter(event => event === 'case').length, 1);
+  assert.equal(successorEffects.filter(event => event === 'control').length, 1);
   for (const row of priorResult.settled) assert.equal(physical.filter(event => event === row).length, 1, row);
   assert.equal(suite.hash(fs.readFileSync(prepared(w, linuxReceipt))), retained.receiptSha256);
   assert.equal(suite.hash(fs.readFileSync(prepared(w, linuxBinary))), observation.artifactSha256);
@@ -877,7 +928,7 @@ async function caseSetupAccepted() {
     assert.equal(receipt.outcome, 'passed');
   }
   assert.deepEqual(w.ctx.audit().slice(0, auditBefore.length), auditBefore);
-  assert.equal(recoveries(w.ctx.audit()).length, 6);
+  assert.equal(recoveries(w.ctx.audit()).length, lineage.length);
   assert.deepEqual(after.activeGates, {});
   assert.equal(after.membershipSha256, w.membershipSha256);
   assert.deepEqual(w.disposition().binding, w.binding);
@@ -887,6 +938,7 @@ async function caseSetupAccepted() {
     priorBuildGate: world.passed.gateId, priorCaseGate: world.failed.gateId,
     priorCaseStarts: world.guard.cucumberStarts, retainedBuilds: priorResult.settled, rebuilt: 0,
     membershipSha256: after.membershipSha256,
+    ...(world.guard.graphWorkerSettlement && { priorWorkerSettlement: world.guard.graphWorkerSettlement }),
   };
 }
 
@@ -934,17 +986,129 @@ async function caseSetupDenied() {
   return { refused, successor, behaviorStarts: 0 };
 }
 
+async function startedCaseHistory(label) {
+  const history = await caseSetupHistory(label);
+  const { w } = history;
+  const predecessor = admit(w, issueCaseSetup(history, 'prior-case-setup', {
+    support: "export const ready = 'fail-started';\n",
+  }), 'admit the case setup recovery before the started failure');
+  suite.success(w.runItem(predecessor), 'run the retained prerequisite and the started case');
+  const attempt = w.attempt(predecessor);
+  assert.deepEqual(attempt.commands.map(step => [step.commandId, step.outcome, step.exitCode]), [
+    ['prepare', 'passed', 0], ['case', 'failed', 52],
+  ]);
+  assert.deepEqual(operations(w), ['prepare', 'prepare', linuxRow, 'prepare', ...remainingBuilds, 'prepare', 'case']);
+  w.record(predecessor, 'FAIL', 'The case started once and failed after both private workers settled.');
+  assert.equal(w.observation(predecessor).entry.status, 'FAIL');
+
+  const attemptDir = path.join(path.dirname(history.attemptDir), `focused-${predecessor}`);
+  const [passed, failed] = attempt.commands;
+  const priorResult = JSON.parse(fs.readFileSync(path.join(attemptDir, passed.stdout.path)));
+  assert.deepEqual(priorResult, history.priorResult);
+  const stderr = fs.readFileSync(path.join(attemptDir, failed.stderr.path), 'utf8');
+  const [mac, linux, rawGuard] = stderr.split('\n');
+  assert.equal(mac, 'macos disposable worker settled');
+  assert.equal(linux, 'linux disposable worker settled');
+  const guard = JSON.parse(rawGuard);
+  assert.equal(guard.cucumberStarts, 1);
+  const priorCaseFixture = fs.readFileSync(prepared(w, nativeFixture));
+  const priorClock = BigInt(JSON.parse(priorCaseFixture).packetStartedMonotonicNs);
+  assert.equal(guard.child.settledMonotonicNs, (priorClock + 1n).toString());
+  assert.equal(guard.child.exitCode, 87);
+  assert.notEqual(guard.child.exitCode, failed.exitCode);
+  assert.deepEqual(guard.graphWorkerSettlement, [
+    { venue: 'macos', forced: false, runtimeDirectoryAbsent: true, result: { code: 0, signal: null } },
+    { venue: 'linux', forced: false, runtimeDirectoryAbsent: true, result: { code: 0, signal: null },
+      containerAbsent: true, containerId: containment.containerId },
+  ]);
+  return {
+    ...history, predecessor, attemptDir, priorResult, passed, failed, guard,
+    priorCasePlan: fs.readFileSync(prepared(w, nativePlan)),
+    priorCaseFixture,
+    priorController: retainedCasePrerequisite,
+    lineage: [...history.lineage, predecessor],
+  };
+}
+
+async function startedCaseAccepted() {
+  return verifyCaseRecovery(await startedCaseHistory('started-case-accepted'), startedCaseKind);
+}
+
+function withStartedGuard(world, change, check) {
+  const failedStderr = path.join(world.attemptDir, world.failed.stderr.path);
+  const predecessorAttempt = path.join(world.attemptDir, 'attempt.json');
+  const savedTrace = fs.readFileSync(failedStderr);
+  const savedAttempt = fs.readFileSync(predecessorAttempt);
+  const lines = savedTrace.toString('utf8').split('\n');
+  const index = lines.indexOf(JSON.stringify(world.guard));
+  assert.notEqual(index, -1);
+  const guards = change(structuredClone(world.guard));
+  lines.splice(index, 1, ...guards.map(guard => JSON.stringify(guard)));
+  const trace = lines.join('\n');
+  const attempt = JSON.parse(savedAttempt);
+  attempt.commands[1].stderr.sha256 = suite.hash(trace);
+  try {
+    fs.writeFileSync(failedStderr, trace);
+    fs.writeFileSync(predecessorAttempt, bytes(attempt));
+    check();
+  } finally {
+    fs.writeFileSync(failedStderr, savedTrace);
+    fs.writeFileSync(predecessorAttempt, savedAttempt);
+  }
+}
+
+async function startedCaseDenied() {
+  const world = await startedCaseHistory('started-case-denied');
+  const { w } = world;
+  const refused = [];
+  function deny(label, reason, options) {
+    const request = issueCaseSetup(world, label, { ...options, kind: startedCaseKind });
+    refuseWithoutEffects(w, request, reason, label);
+    refused.push(label);
+  }
+
+  withStartedGuard(world, guard => [guard, guard], () => {
+    deny('ambiguous-started-guard', /ambiguous started-case guard/);
+  });
+  withStartedGuard(world, guard => {
+    guard.child.settledMonotonicNs = JSON.parse(world.priorCaseFixture).packetStartedMonotonicNs;
+    return [guard];
+  }, () => {
+    deny('stale-started-guard', /started-case guard is outside the predecessor fixture interval/);
+  });
+  withStartedGuard(world, guard => {
+    guard.graphWorkerSettlement[1].containerAbsent = false;
+    return [guard];
+  }, () => {
+    deny('unsettled-private-worker', /both private native workers to settle and retire/);
+  });
+  deny('changed-retained-result', /outside the retained prerequisite/, {
+    editPlan: plan => { plan.build.retainedPrerequisite.result.settled.pop(); },
+  });
+  deny('changed-case-command', /ordered commands differ/, {
+    editPacket: packet => { packet.correctedGrant.steps[1].argv[2] = 'different-case'; },
+  });
+
+  const request = issueCaseSetup(world, 'spend-started-case-repair', { kind: startedCaseKind });
+  const successor = admit(w, request, 'consume the started-case repair edge');
+  deny('duplicate-started-case-repair', /recovery edge is already spent/);
+  assert.deepEqual(operations(w), ['prepare', 'prepare', linuxRow, 'prepare', ...remainingBuilds, 'prepare', 'case']);
+  return { refused, successor, priorCaseStarts: 1, successorCaseStarts: 0, successorControlStarts: 0 };
+}
+
 let evidence;
 try {
-  const checks = caseMode ? { accepted: caseSetupAccepted, denied: caseSetupDenied }
-    : nativeMode ? { accepted: nativeAccepted, denied: nativeDenied } : { accepted, denied };
+  const checks = startedCaseMode ? { accepted: startedCaseAccepted, denied: startedCaseDenied }
+    : caseMode ? { accepted: caseSetupAccepted, denied: caseSetupDenied }
+      : nativeMode ? { accepted: nativeAccepted, denied: nativeDenied } : { accepted, denied };
   evidence = await checks[mode]();
 } finally {
   await suite.cleanup();
   fs.rmSync(scratch, { recursive: true });
 }
-const schema = caseMode ? 'kbd.focused-case-setup-recovery-proof/v1'
-  : nativeMode ? 'kbd.focused-native-build-continuation-proof/v1' : 'kbd.focused-compile-repair-proof/v1';
-console.log(JSON.stringify({
-  schema, scenarioId: caseMode ? 'CASE-SETUP-001' : nativeMode ? 'NATIVE-001' : 'COMPILE-001',
-  mode, candidateSha256, status: 'PASS', evidence }));
+const schema = startedCaseMode ? 'kbd.focused-started-case-repair-proof/v1'
+  : caseMode ? 'kbd.focused-case-setup-recovery-proof/v1'
+    : nativeMode ? 'kbd.focused-native-build-continuation-proof/v1' : 'kbd.focused-compile-repair-proof/v1';
+const scenarioId = startedCaseMode ? 'STARTED-CASE-001'
+  : caseMode ? 'CASE-SETUP-001' : nativeMode ? 'NATIVE-001' : 'COMPILE-001';
+console.log(JSON.stringify({ schema, scenarioId, mode, candidateSha256, status: 'PASS', evidence }));

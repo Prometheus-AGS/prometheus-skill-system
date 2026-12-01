@@ -1,4 +1,4 @@
-//! Bind a zero-start case recovery to the original passed prerequisite.
+//! Bind case launch and settled case recovery to the passed prerequisite.
 use super::{refused, CacheReceiptAnchor, DerivedInput, OwnerReview, RecoveryManifest};
 use crate::{focused_validation::is_digest, recovery_attestation, GateReceipt, Result};
 use serde::{Deserialize, Serialize};
@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub(super) const CASE_SETUP_KIND: &str = "kbd.focused-case-setup-recovery/v1";
+pub(super) const CASE_REPAIR_KIND: &str = "kbd.focused-started-case-repair/v1";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -33,7 +34,7 @@ impl CaseSetupRetry {
         })
     }
 
-    pub(super) fn validate(&self, review: &OwnerReview) -> Result<()> {
+    pub(super) fn validate(&self, review: &OwnerReview, started: bool) -> Result<()> {
         use recovery_attestation::relative;
 
         let mut expected = vec![review.controller_input.as_str(), self.fixture.input.as_str()];
@@ -45,6 +46,9 @@ impl CaseSetupRetry {
         if !review.controller_path.ends_with(".mjs")
             || !review.controller_input.ends_with(".json")
             || !self.fixture.input.ends_with(".json")
+            || (started
+                && (self.support_inputs.is_empty()
+                    || review.corrections.contains_key(&review.controller_path)))
             || self.support_inputs.len() > 4
             || self.support_inputs.iter().any(|path| {
                 !relative(path) || !path.ends_with(".mjs") || path == &review.controller_path
@@ -124,9 +128,9 @@ impl CaseSetupRetry {
         let (mut old_plan, new_plan) = pair(&review.controller_input, &self.previous_plan_path)?;
         let (mut old_fixture, new_fixture) = pair(&self.fixture.input, &self.fixture.previous_path)?;
         let clock = |fixture: &Value| fixture["packetStartedMonotonicNs"].as_str()?.parse::<u64>().ok();
-        if !clock(&old_fixture).zip(clock(&new_fixture)).is_some_and(|(old, new)| new > old) {
-            return Err(refused("case setup recovery fixture clock did not advance"));
-        }
+        let settlement_window = clock(&old_fixture).zip(clock(&new_fixture))
+            .filter(|(old, new)| new > old)
+            .ok_or_else(|| refused("case setup recovery fixture clock did not advance"))?;
         old_fixture["packetStartedMonotonicNs"] = new_fixture["packetStartedMonotonicNs"].clone();
         if old_fixture != new_fixture {
             return Err(refused("case setup recovery changed immutable fixture fields"));
@@ -148,7 +152,7 @@ impl CaseSetupRetry {
         }
 
         let (stdout_sha256, result) = self.read_predecessor(
-            manifest, review, project, passed_prerequisite, failed_case, &old_fixture,
+            manifest, review, project, passed_prerequisite, failed_case, &old_fixture, settlement_window,
         )?;
         if result["kind"] != "uar.graph06-build-prerequisite/v1"
             || result["attemptId"] != attempt_id
@@ -179,6 +183,7 @@ impl CaseSetupRetry {
         passed_prerequisite: &GateReceipt,
         failed_case: &GateReceipt,
         fixture: &Value,
+        settlement_window: (u64, u64),
     ) -> Result<(String, Value)> {
         let grant = &manifest.corrected_grant;
         let attempt = read_json(project, &self.predecessor_attempt.path, &self.predecessor_attempt.sha256)?;
@@ -233,11 +238,14 @@ impl CaseSetupRetry {
             read_pinned(project, &path, sha256)?;
         }
         let trace = read_pinned(project, &stderr_path, stderr_sha256)?;
-        let guard: Value = serde_json::from_slice(trace.split(|byte| *byte == b'\n').next().unwrap_or_default())
-            .map_err(|_| refused("invalid zero-start case guard"))?;
+        let started = manifest.kind == CASE_REPAIR_KIND;
+        let guard: Value = if started {
+            read_started_guard(&trace)?
+        } else {
+            serde_json::from_slice(trace.split(|byte| *byte == b'\n').next().unwrap_or_default())
+                .map_err(|_| refused("invalid zero-start case guard"))?
+        };
         if guard["kind"] != "uar.b4-guarded-command/v1"
-            || guard["disposition"] != "BLOCKED"
-            || guard["cucumberStarts"] != 0
             || guard["contractDigest"] != grant.contract_digest
             || guard["candidateSourceSha256"] != fixture["candidateSourceSha256"]
             || guard["attempt"] != fixture["attempt"]
@@ -245,11 +253,74 @@ impl CaseSetupRetry {
             || grant.steps[1].env.get("UAR_B4_SELECTION_ID")
                 .is_some_and(|id| guard["commandId"] != id.as_str())
         {
+            return Err(refused("case recovery guard does not match the pinned case"));
+        }
+        if started {
+            let command = grant.steps[1].env.get("UAR_B4_SELECTION_ID")
+                .unwrap_or(&grant.steps[1].command_ref);
+            verify_started_settlement(&guard, command, settlement_window)?;
+        } else if guard["disposition"] != "BLOCKED" || guard["cucumberStarts"] != 0 {
             return Err(refused("case setup recovery requires the exact blocked zero-start guard"));
         }
 
         Ok((stdout_sha256.to_owned(), read_json(project, &stdout_path, stdout_sha256)?))
     }
+}
+
+#[cfg(unix)]
+fn read_started_guard(trace: &[u8]) -> Result<Value> {
+    // The native workers share this stream and can report their failures first.
+    let mut guards = trace.split(|byte| *byte == b'\n')
+        .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
+        .filter(|entry| entry["kind"] == "uar.b4-guarded-command/v1");
+    let gate = guards.next().ok_or_else(|| refused("missing started-case guard"))?;
+    if guards.next().is_some() {
+        return Err(refused("ambiguous started-case guard"));
+    }
+    Ok(gate)
+}
+
+#[cfg(unix)]
+fn verify_started_settlement(guard: &Value, command: &str, (before, after): (u64, u64)) -> Result<()> {
+    let child = &guard["child"];
+    if guard["disposition"] != "UNRECONCILED_CHILD"
+        || guard["cucumberStarts"] != 1
+        || guard["commandId"] != command
+        || guard["physicalStart"] != format!("macos/controller/{command}")
+        || child["childSettled"] != true
+        || !child["exitCode"].as_u64().is_some_and(|code| (1..=255).contains(&code))
+        || !child.get("signal").is_some_and(Value::is_null)
+        || !child.get("stopped").is_some_and(Value::is_null)
+    {
+        return Err(refused("started-case repair requires one exact settled failed child"));
+    }
+
+    let settled = child["settledMonotonicNs"].as_str().and_then(|raw| raw.parse::<u64>().ok());
+    if !settled.is_some_and(|settled| before < settled && settled < after) {
+        return Err(refused("started-case guard is outside the predecessor fixture interval"));
+    }
+
+    let workers = guard["graphWorkerSettlement"].as_array().map(Vec::as_slice)
+        .unwrap_or_default();
+    let worker_settled = |worker: &Value| {
+        worker["runtimeDirectoryAbsent"] == true
+            && worker["result"]["code"].as_u64().is_some_and(|code| code <= 255)
+            && worker["result"].get("signal").is_some_and(Value::is_null)
+    };
+    let mac_settled = workers.iter().any(|worker| {
+        worker["venue"] == "macos" && worker["forced"] == false && worker_settled(worker)
+    });
+    let linux_settled = workers.iter().any(|worker| {
+        worker["venue"] == "linux"
+            && (worker["forced"] == true || (worker["forced"] == false && worker["result"]["code"] == 0))
+            && worker["containerAbsent"] == true
+            && worker["containerId"].as_str().is_some_and(is_digest)
+            && worker_settled(worker)
+    });
+    if workers.len() != 2 || !mac_settled || !linux_settled {
+        return Err(refused("started-case repair requires both private native workers to settle and retire"));
+    }
+    Ok(())
 }
 
 #[cfg(unix)]

@@ -22,7 +22,7 @@ mod case_setup;
 mod native_build;
 #[cfg(unix)]
 mod patch_provenance;
-use case_setup::{CaseSetupRetry, CASE_SETUP_KIND};
+use case_setup::{CaseSetupRetry, CASE_REPAIR_KIND, CASE_SETUP_KIND};
 use native_build::{NativeBuildContinuation, NATIVE_BUILD_KIND};
 
 const SETUP_RETRY_KIND: &str = "kbd.focused-setup-retry/v1";
@@ -199,7 +199,7 @@ impl RecoveryManifest {
 
     fn basis(&self) -> Result<AuthorityBasis<'_>> {
         if let Some(resume) = &self.case_setup_recovery {
-            if self.kind != CASE_SETUP_KIND
+            if !case_recovery(&self.kind)
                 || self.attestation.is_some()
                 || self.attestation_sha256.is_some()
                 || self.setup_retry.is_some()
@@ -214,7 +214,7 @@ impl RecoveryManifest {
             code.extend(review.corrections.keys().map(String::as_str)
                 .filter(|path| resume.permits_support_change(path)));
             review.validate(&code)?;
-            resume.validate(review)?;
+            resume.validate(review, self.kind == CASE_REPAIR_KIND)?;
             return Ok(AuthorityBasis::Owner(review));
         }
         if let Some(resume) = &self.native_build_continuation {
@@ -277,6 +277,10 @@ impl RecoveryManifest {
     }
 }
 
+fn case_recovery(kind: &str) -> bool {
+    matches!(kind, CASE_SETUP_KIND | CASE_REPAIR_KIND)
+}
+
 pub fn parse_manifest(raw: &str) -> Result<RecoveryManifest> {
     let value = scope_authority::parse_canonical_payload(raw)?;
     let has_attestation = value.get("attestation").is_some() || value.get("attestationSha256").is_some();
@@ -290,7 +294,7 @@ pub fn parse_manifest(raw: &str) -> Result<RecoveryManifest> {
         .is_some_and(|retry| retry.get("offlineCacheReceipts").is_some());
     let manifest: RecoveryManifest =
         serde_json::from_value(value).map_err(|_| refused("invalid recovery manifest shape"))?;
-    let expected_position = if manifest.kind == CASE_SETUP_KIND { 1 } else { 0 };
+    let expected_position = if case_recovery(&manifest.kind) { 1 } else { 0 };
     if manifest.failed_position != expected_position
         || manifest.binding_revision == 0
         || !is_digest(&manifest.original_grant_sha256)
@@ -301,7 +305,7 @@ pub fn parse_manifest(raw: &str) -> Result<RecoveryManifest> {
         || (has_offline_receipts != (manifest.kind == OFFLINE_SETUP_RETRY_KIND))
         || (has_compile_repair != (manifest.kind == COMPILE_REPAIR_KIND))
         || (has_native_build != (manifest.kind == NATIVE_BUILD_KIND))
-        || (has_case_setup != (manifest.kind == CASE_SETUP_KIND))
+        || (has_case_setup != case_recovery(&manifest.kind))
     {
         return Err(refused("invalid recovery identity, position or mixed authority"));
     }
@@ -484,9 +488,9 @@ fn validate_lineage(
         "native continuation requires the exact settled compile-repair lineage"
     };
     match (manifest.kind.as_str(), &manifest.setup_retry, original.recovered_from.as_deref()) {
-        (CASE_SETUP_KIND, None, Some(_)) => {
+        (CASE_SETUP_KIND | CASE_REPAIR_KIND, None, Some(_)) => {
             let proof = parse_manifest(&original.authority.manifest_raw)?;
-            if !matches!(proof.kind.as_str(), NATIVE_BUILD_KIND | CASE_SETUP_KIND) {
+            if proof.kind != NATIVE_BUILD_KIND && !case_recovery(&proof.kind) {
                 return Err(refused("case setup recovery requires an admitted native prerequisite lineage"));
             }
             // All ancestors were admitted and verified earlier in journal order.
@@ -501,7 +505,7 @@ fn validate_lineage(
                     .recovered_from.as_deref();
             }
         }
-        (CASE_SETUP_KIND, _, _) => {
+        (CASE_SETUP_KIND | CASE_REPAIR_KIND, _, _) => {
             return Err(refused("case setup recovery requires an admitted native prerequisite lineage"));
         }
         (COMPILE_REPAIR_KIND | NATIVE_BUILD_KIND, None, Some(_)) => {
@@ -657,7 +661,7 @@ fn validate_lineage(
         &original.manifest,
         &manifest.corrected_grant,
         witness,
-        matches!(manifest.kind.as_str(), NATIVE_BUILD_KIND | CASE_SETUP_KIND),
+        manifest.kind == NATIVE_BUILD_KIND || case_recovery(&manifest.kind),
     )
 }
 
@@ -755,7 +759,7 @@ fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
             .as_ref()
             .filter(|review| {
                 review.corrections.contains_key(name)
-                    && !(matches!(manifest.kind.as_str(), NATIVE_BUILD_KIND | CASE_SETUP_KIND)
+                    && !((manifest.kind == NATIVE_BUILD_KIND || case_recovery(&manifest.kind))
                         && name == &review.controller_path)
                     && !manifest.case_setup_recovery.as_ref()
                         .is_some_and(|resume| resume.permits_support_change(name))
