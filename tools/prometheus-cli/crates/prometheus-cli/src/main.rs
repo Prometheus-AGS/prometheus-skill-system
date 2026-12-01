@@ -664,6 +664,13 @@ enum KbdValidationAction {
         #[arg(long)]
         signature: PathBuf,
     },
+    /// Authorize one corrected focused packet after an independently attested setup failure
+    RecoverFocus {
+        #[arg(long)]
+        authorization: PathBuf,
+        #[arg(long)]
+        signature: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1484,6 +1491,8 @@ async fn run() -> Result<()> {
                             ValidationAction::Freeze { membership_sha256, reason },
                         KbdValidationAction::AuthorizeFocus { authorization, signature } =>
                             ValidationAction::AuthorizeFocus { authorization, signature },
+                        KbdValidationAction::RecoverFocus { authorization, signature } =>
+                            ValidationAction::RecoverFocus { authorization, signature },
                     })
                 },
                 KbdAction::Phase { action } => match action {

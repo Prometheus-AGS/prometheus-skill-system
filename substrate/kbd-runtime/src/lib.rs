@@ -21,11 +21,13 @@ pub mod advisory;
 mod authority;
 pub mod change_identity;
 pub mod evidence_admission;
+pub mod focused_recovery;
 pub mod focused_validation;
 mod frozen_repair;
 pub mod operator_exit;
 pub mod phase_closure;
 pub mod project_document;
+pub mod recovery_attestation;
 pub mod registry;
 pub mod rollout;
 pub mod scope_authority;
@@ -980,6 +982,9 @@ pub enum EventKind {
     FocusedValidationAuthorized {
         grant: focused_validation::FocusedGrantRecord,
     },
+    FocusedValidationRecovered {
+        recovery: Box<focused_recovery::RecoveryRecord>,
+    },
     GateStarted {
         gate: GateRun,
     },
@@ -1766,6 +1771,10 @@ pub enum CommandKind {
         authority: ScopeAuthorityInput,
         snapshot: String,
     },
+    RecoverFocusedValidation {
+        authority: ScopeAuthorityInput,
+        snapshot: String,
+    },
     GateStart {
         gate: GateRun,
     },
@@ -1878,7 +1887,8 @@ impl ProjectionScope {
             | CommandKind::PhaseClose { phase_id, .. } => Some(phase_id.as_str()),
             CommandKind::PhaseSuccessorStart { .. } => return Self::AllPhases,
             CommandKind::BoundaryReceiptRecord { receipt } => receipt.phase_id.as_deref(),
-            CommandKind::AuthorizeFocusedValidation { .. } => state.active_path.phase_id.as_deref(),
+            CommandKind::AuthorizeFocusedValidation { .. }
+            | CommandKind::RecoverFocusedValidation { .. } => state.active_path.phase_id.as_deref(),
             CommandKind::GateStart { gate } | CommandKind::StartFrozenRepair { gate, .. } => {
                 gate.phase_id.as_deref()
             }
@@ -2493,6 +2503,10 @@ impl KbdStateV2 {
             EventKind::FocusedValidationAuthorized { grant } => {
                 validation_freeze::require_operator(self, event, "focused validation authorization")?;
                 focused_validation::apply_grant(self, grant)?;
+            }
+            EventKind::FocusedValidationRecovered { recovery } => {
+                validation_freeze::require_operator(self, event, "focused prerequisite recovery")?;
+                focused_recovery::apply(self, recovery)?;
             }
             EventKind::GateStarted { gate } | EventKind::FrozenRepairGateStarted { gate, .. } => {
                 if gate.id.trim().is_empty()
@@ -4992,10 +5006,15 @@ impl Runtime {
                 "task handoff reconciliation requires the typed approval command".into(),
             ));
         }
+        if matches!(&kind, EventKind::FocusedValidationRecovered { .. }) {
+            return Err(RuntimeError::ScopeAuthority(
+                "focused prerequisite recovery requires the typed authorization command".into(),
+            ));
+        }
         if state.command_revisions.contains_key(&command_id) {
             if events.iter().any(|event| {
                 event.command_id.as_deref() == Some(command_id.as_str())
-                    && matches!(&event.kind, EventKind::TaskHandoffReconciled { .. })
+                    && matches!(&event.kind, EventKind::TaskHandoffReconciled { .. } | EventKind::FocusedValidationRecovered { .. })
             }) {
                 return Err(RuntimeError::DuplicateCommand(command_id));
             }
@@ -5071,6 +5090,15 @@ impl Runtime {
             scenario_admission::check_control_repair_start(state, gate, &self.project_root)?;
         }
         match &envelope.command {
+            CommandKind::RecoverFocusedValidation { authority, snapshot } => {
+                if envelope.actor.kind != ActorKind::Operator {
+                    return Err(RuntimeError::ScopeAuthority(
+                        "focused prerequisite recovery requires an enrolled operator".into(),
+                    ));
+                }
+                let recovery = focused_recovery::prepare(state, authority, snapshot, &self.project_root)?;
+                return Ok(EventKind::FocusedValidationRecovered { recovery: Box::new(recovery) });
+            }
             CommandKind::ScenarioAdmit{phase_id,scenario_id,receipt_id,judgment}=>{
                 let decision=scenario_admission::decide(state,phase_id,scenario_id,receipt_id,judgment.as_ref(),Some(&self.project_root))?;
                 return Ok(EventKind::ScenarioDecisionRecorded{decision:Box::new(decision)});
@@ -5141,6 +5169,12 @@ impl Runtime {
         }
         if let Some(committed_revision) = state.command_revisions.get(&envelope.command_id).copied()
         {
+            if matches!(&envelope.command, CommandKind::RecoverFocusedValidation { .. })
+                || events.iter().any(|event| event.command_id.as_deref() == Some(envelope.command_id.as_str())
+                    && matches!(&event.kind, EventKind::FocusedValidationRecovered { .. }))
+            {
+                return Err(RuntimeError::DuplicateCommand(envelope.command_id));
+            }
             scenario_admission::check_retry(&state,&events,&envelope,&self.project_root)?;
             if let CommandKind::ChangeRegister { phase_id, change } = &envelope.command {
                 if !events.iter().any(|event| event.command_id.as_deref() == Some(envelope.command_id.as_str())
@@ -8911,7 +8945,9 @@ fn command_scope(command: &CommandKind) -> Option<String> {
         | CommandKind::Resume { .. }
         | CommandKind::PlanRevise { .. }
         | CommandKind::FreezeValidation { .. } => "singleton:lifecycle".into(),
-        CommandKind::ActivePathSet { .. } | CommandKind::AuthorizeFocusedValidation { .. } => {
+        CommandKind::ActivePathSet { .. }
+        | CommandKind::AuthorizeFocusedValidation { .. }
+        | CommandKind::RecoverFocusedValidation { .. } => {
             "singleton:active_path".into()
         }
         CommandKind::PhaseDefine { phase } => format!("phase:{}", phase.id),
@@ -9249,6 +9285,11 @@ fn prepare_command_event(
         } => EventKind::ValidationFrozen {
             freeze: validation_freeze::prepare(state, actor, membership_sha256, reason)?,
         },
+        CommandKind::RecoverFocusedValidation { .. } => {
+            return Err(RuntimeError::ScopeAuthority(
+                "focused prerequisite recovery must be verified on the authority host".into(),
+            ));
+        }
         CommandKind::AuthorizeFocusedValidation { authority, snapshot } => {
             if actor.kind != ActorKind::Operator {
                 return Err(RuntimeError::ScopeAuthority(

@@ -289,63 +289,74 @@ pub fn verify(
 
 /// Verify bytes already parsed and checked by a scope-specific admission path.
 pub(crate) fn verify_payload(input: &ScopeAuthorityInput, approver: &str) -> Result<ScopeAuthorityRecord> {
+    let path = allowed_signers_path()?;
+    let signers = std::fs::read(&path).map_err(|error| {
+        authority_error(format!("allowed signers {} unavailable ({error})", path.display()))
+    })?;
+    verify_with_policy(input, approver, SCOPE_AUTHORITY_NAMESPACE, &signers)
+}
+
+/// Verify the policy bytes whose hash is retained in the signed event. Copying
+/// them into a private, exclusive file also avoids a trust-file swap between
+/// hashing the policy and passing it to OpenSSH.
+pub(crate) fn verify_with_policy(
+    input: &ScopeAuthorityInput,
+    principal: &str,
+    namespace: &str,
+    signers: &[u8],
+) -> Result<ScopeAuthorityRecord> {
     if !input.signature.contains("BEGIN SSH SIGNATURE") {
         return Err(authority_error("signature is not an armored SSH signature"));
     }
-    let signers_path = allowed_signers_path()?;
-    let signers = std::fs::read(&signers_path).map_err(|error| {
-        authority_error(format!(
-            "allowed signers {} is unavailable ({error}); scope authority fails closed",
-            signers_path.display()
-        ))
-    })?;
-    let signature_file = tempfile_path("sig")?;
-    std::fs::write(&signature_file, input.signature.as_bytes())?;
-    let outcome = run_ssh_keygen_verify(
-        &signers_path,
-        approver,
-        &signature_file,
-        &input.manifest_raw,
-    );
-    let _ = std::fs::remove_file(&signature_file);
-    outcome?;
+    let policy_file = VerificationFile::new(signers)?;
+    let signature_file = VerificationFile::new(input.signature.as_bytes())?;
+    run_ssh_keygen_verify(&policy_file.0, principal, namespace, &signature_file.0, &input.manifest_raw)?;
     Ok(ScopeAuthorityRecord {
         manifest_sha256: sha256_hex(input.manifest_raw.as_bytes()),
         manifest_raw: input.manifest_raw.clone(),
         signature: input.signature.clone(),
-        approver: approver.to_owned(),
-        namespace: SCOPE_AUTHORITY_NAMESPACE.into(),
-        allowed_signers_sha256: sha256_hex(&signers),
+        approver: principal.to_owned(),
+        namespace: namespace.to_owned(),
+        allowed_signers_sha256: sha256_hex(signers),
     })
 }
 
-fn tempfile_path(suffix: &str) -> Result<PathBuf> {
-    let dir = std::env::temp_dir();
-    for attempt in 0..16u32 {
-        let candidate = dir.join(format!(
-            "kbd-scope-{}-{}-{attempt}.{suffix}",
-            std::process::id(),
-            uuid::Uuid::new_v4()
-        ));
-        if !candidate.exists() {
-            return Ok(candidate);
+struct VerificationFile(PathBuf);
+
+impl VerificationFile {
+    fn new(contents: &[u8]) -> Result<Self> {
+        let path = std::env::temp_dir().join(format!("kbd-scope-{}", uuid::Uuid::new_v4()));
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
         }
+        let mut file = options.open(&path)?;
+        let guard = Self(path);
+        file.write_all(contents)?;
+        Ok(guard)
     }
-    Err(authority_error(
-        "cannot allocate a temporary signature file",
-    ))
+}
+
+impl Drop for VerificationFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 fn run_ssh_keygen_verify(
     signers: &std::path::Path,
     principal: &str,
+    namespace: &str,
     signature: &std::path::Path,
     manifest_raw: &str,
 ) -> Result<()> {
     let mut child = Command::new("ssh-keygen")
         .args(["-Y", "verify", "-f"])
         .arg(signers)
-        .args(["-I", principal, "-n", SCOPE_AUTHORITY_NAMESPACE, "-s"])
+        .args(["-I", principal, "-n", namespace, "-s"])
         .arg(signature)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

@@ -53,6 +53,9 @@ pub struct FocusedStep {
 pub struct FocusedGrantRecord {
     pub manifest: FocusedGrant,
     pub authority: ScopeAuthorityRecord,
+    /// Digest of the original (never another recovery) grant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovered_from: Option<String>,
     /// Every position remains consumed, including when the gate has no finish.
     pub starts: BTreeMap<u32, String>,
 }
@@ -61,7 +64,7 @@ fn refused(reason: impl Into<String>) -> RuntimeError {
     RuntimeError::ScopeAuthority(format!("focused validation: {}", reason.into()))
 }
 
-fn is_digest(value: &str) -> bool {
+pub(crate) fn is_digest(value: &str) -> bool {
     value.len() == 64
         && value
             .bytes()
@@ -121,7 +124,7 @@ fn executable_token_matches(token: &str, path: &Path) -> bool {
             && path.file_name().and_then(|name| name.to_str()) == Some(token))
 }
 
-fn valid_env_key(key: &str) -> bool {
+pub(crate) fn valid_env_key(key: &str) -> bool {
     key.bytes()
         .next()
         .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
@@ -167,7 +170,7 @@ fn validate_env_wrapper(manifest: &FocusedGrant, step: &FocusedStep) -> Result<(
     Ok(())
 }
 
-fn validate_manifest(manifest: &FocusedGrant) -> Result<()> {
+pub(crate) fn validate_manifest(manifest: &FocusedGrant) -> Result<()> {
     let root = Path::new(&manifest.prepared_root);
     if manifest.kind != GRANT_KIND
         || !is_id(&manifest.nonce)
@@ -286,7 +289,11 @@ fn validate_live_binding(state: &RuntimeState, manifest: &FocusedGrant) -> Resul
 }
 
 pub fn validate_current(state: &RuntimeState, record: &FocusedGrantRecord) -> Result<()> {
-    validate_live_binding(state, &record.manifest)
+    validate_live_binding(state, &record.manifest)?;
+    if record.recovered_from.is_some() {
+        crate::focused_recovery::check_recovery_binding(state, record)?;
+    }
+    Ok(())
 }
 
 fn check_first_grant(state: &RuntimeState, manifest: &FocusedGrant) -> Result<()> {
@@ -304,7 +311,7 @@ fn check_first_grant(state: &RuntimeState, manifest: &FocusedGrant) -> Result<()
     check_ordinary_receipts(state, manifest)
 }
 
-fn check_ordinary_receipts(state: &RuntimeState, manifest: &FocusedGrant) -> Result<()> {
+pub(crate) fn check_ordinary_receipts(state: &RuntimeState, manifest: &FocusedGrant) -> Result<()> {
     let ordinary_scope = format!("scenario:{}:", manifest.scenario_id);
     let phase = Some(manifest.phase_id.as_str());
     if state
@@ -409,7 +416,7 @@ fn validate_variant(
     Ok(())
 }
 
-fn verify_snapshot(grant: &FocusedGrant, snapshot: &str) -> Result<()> {
+pub(crate) fn verify_snapshot(grant: &FocusedGrant, snapshot: &str) -> Result<()> {
     if sha256(snapshot.as_bytes()) != grant.contract_digest {
         return Err(refused(
             "snapshot bytes do not match the canonical contract binding",
@@ -542,6 +549,7 @@ pub fn prepare_grant(
     Ok(FocusedGrantRecord {
         manifest,
         authority,
+        recovered_from: None,
         starts: BTreeMap::new(),
     })
 }
@@ -551,6 +559,7 @@ pub fn apply_grant(state: &mut RuntimeState, record: &FocusedGrantRecord) -> Res
     let manifest = parse_manifest(&record.authority.manifest_raw)?;
     if manifest != record.manifest
         || manifest.approver != record.authority.approver
+        || record.recovered_from.is_some()
         || !record.starts.is_empty()
     {
         return Err(refused(
