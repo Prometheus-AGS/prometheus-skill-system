@@ -2756,6 +2756,7 @@ fn requires_exact_audit_receipt(command: &CommandKind) -> bool {
             | CommandKind::BlockerClear { .. }
             | CommandKind::ClaimAcquire { .. }
             | CommandKind::FinishObservedValidation { .. }
+            | CommandKind::RecoverFocusedValidation { .. }
             | CommandKind::ScenarioAdmit { .. }
             | CommandKind::ScenarioClose { .. }
             | CommandKind::PhaseScenarioContractBind { .. }
@@ -2764,6 +2765,14 @@ fn requires_exact_audit_receipt(command: &CommandKind) -> bool {
 
 fn matches_audited_command(command: &CommandKind, event: &EventKind) -> bool {
     match (command, event) {
+        (
+            CommandKind::RecoverFocusedValidation { authority, snapshot },
+            EventKind::FocusedValidationRecovered { recovery },
+        ) => recovery.authority.manifest_raw == authority.manifest_raw
+            && recovery.authority.signature == authority.signature
+            && kbd_runtime::focused_recovery::parse_manifest(&authority.manifest_raw)
+                .is_ok_and(|manifest| manifest.corrected_grant.contract_digest
+                    == format!("{:x}", Sha256::digest(snapshot.as_bytes()))),
         (
             CommandKind::BlockerRecord { blocker },
             EventKind::BlockerRecorded { blocker: recorded },

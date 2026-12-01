@@ -27,6 +27,10 @@ pub enum ValidationAction {
         authorization: PathBuf,
         signature: PathBuf,
     },
+    RecoverFocus {
+        authorization: PathBuf,
+        signature: PathBuf,
+    },
 }
 
 pub(super) async fn execute(
@@ -65,29 +69,37 @@ pub(super) async fn execute(
                 .await?;
             json!({"revision": frozen.revision, "validationFreeze": frozen.validation_freeze})
         }
-        ValidationAction::AuthorizeFocus {
-            authorization,
-            signature,
-        } => {
-            let (_, snapshot) = bound_snapshot(root, &state)?;
-            let authority = phase::read_authority(&authorization, &signature)?;
-            let digest = format!("{:x}", Sha256::digest(authority.manifest_raw.as_bytes()));
-            let authorized = client
-                .submit_fresh(
-                    &state,
-                    current_actor(ActorKind::Operator),
-                    CommandKind::AuthorizeFocusedValidation {
-                        authority,
-                        snapshot,
-                    },
-                )
-                .await?;
-            json!({"revision": authorized.revision, "grantSha256": digest,
-                "grant": authorized.focused_validation_grants.get(&digest)})
+        ValidationAction::AuthorizeFocus { authorization, signature } => {
+            authorize_focus(root, client, &state, authorization, signature, false).await?
+        }
+        ValidationAction::RecoverFocus { authorization, signature } => {
+            authorize_focus(root, client, &state, authorization, signature, true).await?
         }
     };
     println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(())
+}
+
+async fn authorize_focus(
+    root: &Path,
+    client: &ControlClient,
+    state: &RuntimeState,
+    authorization: PathBuf,
+    signature: PathBuf,
+    recovery: bool,
+) -> Result<serde_json::Value> {
+    let (_, snapshot) = bound_snapshot(root, state)?;
+    let authority = phase::read_authority(&authorization, &signature)?;
+    let digest = format!("{:x}", Sha256::digest(authority.manifest_raw.as_bytes()));
+    let command = if recovery {
+        CommandKind::RecoverFocusedValidation { authority, snapshot }
+    } else {
+        CommandKind::AuthorizeFocusedValidation { authority, snapshot }
+    };
+    let authorized = client.submit_fresh(state, current_actor(ActorKind::Operator), command).await?;
+    let grant = authorized.focused_validation_grants.get(&digest)
+        .context("committed state omitted the signed focused grant")?;
+    Ok(json!({"revision": authorized.revision, "grantSha256": digest, "grant": grant}))
 }
 
 pub(super) struct PreparedGate {

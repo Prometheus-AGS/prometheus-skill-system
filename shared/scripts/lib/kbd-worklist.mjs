@@ -534,7 +534,12 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
       reason = 'never-run';
     }
     if (reason) {
-      const grants = reason === 'never-run' ? unusedGrants.filter(([, record]) => record.manifest.scenarioId === scenarioId) : [];
+      const priorGrant = source?.entry?.attempt?.focusedGrantSha256;
+      const grants = unusedGrants.filter(([, record]) => record.manifest.scenarioId === scenarioId
+        && (record.recoveredFrom
+          ? record.recoveredFrom === priorGrant && record.manifest.ownerChange === status.activePath?.changeId
+            && record.manifest.ownerTask === status.activePath?.taskId
+          : reason === 'never-run'));
       const action = grants.length === 1
         ? `kbd-item-run.mjs run --phase ${phase} --item ${scenarioId} --grant ${grants[0][0]}`
         : nextAction(reason, phase, scenarioId, boundary, focused);

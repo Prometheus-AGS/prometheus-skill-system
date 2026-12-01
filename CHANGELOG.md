@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.22.0] - 2026-11-30
+
+- The native CLI 1.18.0 adds `prometheus kbd validation recover-focus`. An operator can authorize one corrected prerequisite after a setup failure when an independent verifier confirms no physical work started and the runner settled. The journal preserves both attempts. [Operator guide](docs/guide/kbd-focused-prerequisite-recovery.md) · [#275](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/275)
+
 ## [1.21.0] - 2026-11-30
 
 - An operator can authorize a prepared scenario while sibling work is open. Once the validation inventory is frozen, a scoped repair can replace the failed control and retain the positive receipt for the same candidate. [#270](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/270) · [#271](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/271)
