@@ -252,3 +252,19 @@ KBD SHALL admit one signed successor to an exact failed focused case that starte
 - **GIVEN** a focused case is consumed under its existing owner
 - **WHEN** a proposed repair lacks unique case or settlement evidence, changes the command or retained result, or tries to spend the failed edge again
 - **THEN** KBD refuses it without starting a process or advancing validation
+
+### Requirement: Adopt a reviewed product repair for a settled focused case
+
+An eligible started-case repair MAY carry an explicitly signed product delta. KBD SHALL verify archived settlement, predecessor bytes reconstructed from the reviewed patch, and unchanged unrelated inventory. The derived plan SHALL retain only unaffected identity proof and require fresh server builds. Preserve the original case, control, order, owner and frozen membership.
+
+#### Scenario: An operator recovers the same focused case on its repaired product source
+
+- **GIVEN** a settled failed focused case and exact passing prerequisite receipts
+- **WHEN** the operator binds a reviewed source patch and the derived selective build plan
+- **THEN** the same case and dependent control can run once with unaffected artifacts reused and changed source rebuilt
+
+#### Scenario: A product repair cannot expand or conceal changed inputs
+
+- **GIVEN** a signed product repair for an existing focused owner
+- **WHEN** the patch preimage, unrelated inventory, retained proof, fixture identity or command differs from its admitted scope
+- **THEN** KBD refuses without adding a grant or starting another effect

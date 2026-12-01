@@ -765,7 +765,9 @@ fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
                         .is_some_and(|resume| resume.permits_support_change(name))
             })
             .map(|_| {
-                if manifest.compile_repair.as_ref().is_some_and(|repair| repair.source_inventory_input == *name) {
+                if manifest.compile_repair.as_ref().is_some_and(|repair| repair.source_inventory_input == *name)
+                    || manifest.case_setup_recovery.as_ref().is_some_and(|repair| repair.product_inventory_is(name))
+                {
                     MAX_SOURCE_INVENTORY_BYTES
                 } else if manifest.setup_retry.as_ref().is_some_and(|retry| retry.cache_inventory_input == *name) {
                     MAX_CACHE_INVENTORY_BYTES
@@ -915,45 +917,44 @@ fn verify_offline_cache_receipts(manifest: &RecoveryManifest, _: &Path, _: &Path
 }
 
 #[cfg(unix)]
-fn verify_compile_repair(
-    manifest: &RecoveryManifest,
+fn read_source_repair_artifact(base: &Path, name: &str, digest: &str) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let file = recovery_attestation::open_artifact(base, name)?;
+    let mut bytes = Vec::new();
+    file.take(MAX_SOURCE_INVENTORY_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_SOURCE_INVENTORY_BYTES
+        || format!("{:x}", Sha256::digest(&bytes)) != digest
+    {
+        return Err(refused("compile repair evidence bytes changed or exceeded the limit"));
+    }
+    Ok(bytes)
+}
+
+#[cfg(unix)]
+fn read_source_repair_inventory(base: &Path, name: &str, digest: &str) -> Result<serde_json::Value> {
+    let bytes = read_source_repair_artifact(base, name, digest)?;
+    serde_json::from_slice(&bytes).map_err(|_| refused("invalid compile repair source inventory"))
+}
+
+#[cfg(unix)]
+fn verify_reviewed_source_repair(
     root: &Path,
     prepared_root: &Path,
+    inventory: (&str, &str),
+    change: &CorrectedDigest,
+    reviewed_patch: &CacheReceiptAnchor,
+    source_changes: &BTreeMap<String, CorrectedDigest>,
 ) -> Result<()> {
     use std::io::Read;
-    let (Some(repair), Some(review)) = (&manifest.compile_repair, &manifest.owner_review) else {
-        return Ok(());
-    };
-    let read_pinned = |base: &Path, name: &str, digest: &str| -> Result<Vec<u8>> {
-        let file = recovery_attestation::open_artifact(base, name)?;
-        let mut bytes = Vec::new();
-        file.take(MAX_SOURCE_INVENTORY_BYTES + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > MAX_SOURCE_INVENTORY_BYTES
-            || format!("{:x}", Sha256::digest(&bytes)) != digest
-        {
-            return Err(refused("compile repair evidence bytes changed or exceeded the limit"));
-        }
-        Ok(bytes)
-    };
-    let compiler_log = read_pinned(root, &repair.compiler_log.path, &repair.compiler_log.sha256)?;
-    if !String::from_utf8_lossy(&compiler_log).lines().any(|line| line.starts_with("error: could not compile ")) {
-        return Err(refused("compile repair log lacks a terminal Rust compiler failure"));
-    }
-    let patch = read_pinned(root, &repair.reviewed_patch.path, &repair.reviewed_patch.sha256)?;
+    let (previous_inventory, prepared_inventory) = inventory;
+    let patch = read_source_repair_artifact(root, &reviewed_patch.path, &reviewed_patch.sha256)?;
     let patch = std::str::from_utf8(&patch).map_err(|_| refused("compile repair patch is not UTF-8"))?;
-    let patch = patch_provenance::ReviewedPatch::parse(
-        patch, repair.source_changes.keys().map(String::as_str),
-    )?;
-    let change = &review.corrections[&repair.source_inventory_input];
-    let read_inventory = |base: &Path, name: &str, digest: &str| -> Result<serde_json::Value> {
-        let bytes = read_pinned(base, name, digest)?;
-        serde_json::from_slice(&bytes).map_err(|_| refused("invalid compile repair source inventory"))
-    };
-    let mut expected = read_inventory(root, &repair.previous_inventory_path, &change.before_sha256)?;
-    let updated = read_inventory(prepared_root, &repair.source_inventory_input, &change.after_sha256)?;
+    let patch = patch_provenance::ReviewedPatch::parse(patch, source_changes.keys().map(String::as_str))?;
+    let mut expected = read_source_repair_inventory(root, previous_inventory, &change.before_sha256)?;
+    let updated = read_source_repair_inventory(prepared_root, prepared_inventory, &change.after_sha256)?;
     let files = expected.get_mut("regular").and_then(serde_json::Value::as_object_mut)
         .ok_or_else(|| refused("prior compile repair inventory lacks regular files"))?;
-    for (path, change) in &repair.source_changes {
+    for (path, change) in source_changes {
         let entry = files.get_mut(path)
             .and_then(serde_json::Value::as_object_mut)
             .ok_or_else(|| refused("compile repair source was not a pinned regular file"))?;
@@ -980,6 +981,27 @@ fn verify_compile_repair(
     if expected != updated {
         return Err(refused("compile repair inventory changes more than the reviewed source hashes"));
     }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn verify_compile_repair(
+    manifest: &RecoveryManifest,
+    root: &Path,
+    prepared_root: &Path,
+) -> Result<()> {
+    let (Some(repair), Some(review)) = (&manifest.compile_repair, &manifest.owner_review) else {
+        return Ok(());
+    };
+    let compiler_log = read_source_repair_artifact(root, &repair.compiler_log.path, &repair.compiler_log.sha256)?;
+    if !String::from_utf8_lossy(&compiler_log).lines().any(|line| line.starts_with("error: could not compile ")) {
+        return Err(refused("compile repair log lacks a terminal Rust compiler failure"));
+    }
+    let change = &review.corrections[&repair.source_inventory_input];
+    verify_reviewed_source_repair(
+        root, prepared_root, (&repair.previous_inventory_path, &repair.source_inventory_input),
+        change, &repair.reviewed_patch, &repair.source_changes,
+    )?;
     if let Some(inputs) = &repair.derived_inputs {
         let fixture_path = Path::new(&manifest.corrected_grant.prepared_root).join(&inputs.fixture.input);
         if !manifest.corrected_grant.steps.iter().all(|step| {
@@ -990,8 +1012,8 @@ fn verify_compile_repair(
         let pair = |item: &DerivedInput| -> Result<(serde_json::Value, serde_json::Value)> {
             let digests = &review.corrections[&item.input];
             Ok((
-                read_inventory(root, &item.previous_path, &digests.before_sha256)?,
-                read_inventory(prepared_root, &item.input, &digests.after_sha256)?,
+                read_source_repair_inventory(root, &item.previous_path, &digests.before_sha256)?,
+                read_source_repair_inventory(prepared_root, &item.input, &digests.after_sha256)?,
             ))
         };
         let (mut old_plan, new_plan) = pair(&inputs.plan)?;
