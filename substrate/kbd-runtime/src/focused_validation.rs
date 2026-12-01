@@ -53,7 +53,7 @@ pub struct FocusedStep {
 pub struct FocusedGrantRecord {
     pub manifest: FocusedGrant,
     pub authority: ScopeAuthorityRecord,
-    /// Digest of the original (never another recovery) grant.
+    /// Digest of the immediate predecessor, which may be the first recovery.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovered_from: Option<String>,
     /// Every position remains consumed, including when the gate has no finish.
