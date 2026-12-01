@@ -12,12 +12,14 @@ import { proofSuite } from './lib/kbd-validation-proof-fixture.mjs';
 
 const { values: {
   binary: supplied, mode, 'native-continuation': nativeMode, 'case-setup-recovery': caseMode,
-  'started-case-recovery': startedCaseMode,
+  'started-case-recovery': startedCaseMode, 'settled-product-repair': settledProductMode,
 } } = parseArgs({ options: {
   binary: { type: 'string' }, mode: { type: 'string' }, 'native-continuation': { type: 'boolean' },
   'case-setup-recovery': { type: 'boolean' }, 'started-case-recovery': { type: 'boolean' },
+  'settled-product-repair': { type: 'boolean' },
 } });
-assert.ok([nativeMode, caseMode, startedCaseMode].filter(Boolean).length <= 1, 'select only one recovery mode');
+assert.ok([nativeMode, caseMode, startedCaseMode, settledProductMode].filter(Boolean).length <= 1,
+  'select only one recovery mode');
 assert.ok(supplied && ['accepted', 'denied'].includes(mode), 'requires --mode accepted|denied --binary PATH');
 const binary = fs.realpathSync(supplied);
 assert.equal(path.basename(binary), 'prometheus', 'the item runner must discover this binary through PATH');
@@ -163,6 +165,7 @@ function issue(w, predecessor, corrections, label, kind, extend) {
       predecessorAttemptSha256: packet.caseSetupRecovery.predecessorAttempt.sha256,
       passedPrerequisiteReceiptSha256: packet.caseSetupRecovery.passedPrerequisiteReceiptSha256,
       terminalReceiptSha256: packet.ownerReview.terminalReceiptSha256,
+      ...(packet.caseSetupRecovery.productRepair && { productRepair: packet.caseSetupRecovery.productRepair }),
     };
   }
   const policyRaw = bytes(policyFields);
@@ -742,6 +745,14 @@ if (operation === 'case' && ready === 'fail-started') {
   process.exit(52);
 }
 `;
+const productSlots = [linuxRow, remainingBuilds[0]];
+const identitySlots = remainingBuilds.slice(1);
+const identityArtifactPaths = Object.fromEntries(identitySlots.map(slot =>
+  [slot, `receipts/${slot.replace('/', '-')}.fixture`]));
+const productCaseTool = caseSetupTool + `
+const identity = ${JSON.stringify(identityArtifactPaths)}[operation];
+if (identity) fs.writeFileSync(identity, 'disposable identity '+operation+'\\n', {flag:'wx'});
+`;
 const passedCasePrerequisite = continuedController.replace(
   "    const result = spawnSync(process.execPath, ['tool.mjs',operation], {stdio:'inherit'});",
   "    const result = spawnSync(process.execPath, ['tool.mjs',operation], {stdio:'ignore'});",
@@ -749,8 +760,13 @@ const passedCasePrerequisite = continuedController.replace(
   '  }\n  process.exit(0);',
   `  }
   const {attemptId, contractDigest, candidateSourceSha256} = plan;
+  ${settledProductMode ? `const identityArtifacts = Object.fromEntries(
+    Object.entries(${JSON.stringify(identityArtifactPaths)}).map(([slot, file]) =>
+      [slot, createHash('sha256').update(fs.readFileSync(file)).digest('hex')]));
+  ` : ''}
   console.log(JSON.stringify({kind:'uar.graph06-build-prerequisite/v1', attemptId, contractDigest,
-    candidateSourceSha256, settled:${JSON.stringify([linuxRow, ...remainingBuilds])}}));
+    candidateSourceSha256, settled:${JSON.stringify([linuxRow, ...remainingBuilds])}
+    ${settledProductMode ? ', identityArtifacts' : ''}}));
   process.exit(0);`,
 );
 const retainedCasePrerequisite = controller.replace("  console.log('COMPILE_FIXTURE_OK');", `
@@ -758,6 +774,26 @@ const retainedCasePrerequisite = controller.replace("  console.log('COMPILE_FIXT
   const actual = createHash('sha256').update(fs.readFileSync(${JSON.stringify(linuxReceipt)})).digest('hex');
   if (actual !== build.linux.retainedServerFull.receiptSha256) process.exit(66);
   console.log(JSON.stringify(build.retainedPrerequisite.result));`);
+const selectiveProductPrerequisite = controller.replace("  console.log('COMPILE_FIXTURE_OK');", `
+  const plan = JSON.parse(fs.readFileSync(${JSON.stringify(nativePlan)}));
+  const fixture = JSON.parse(fs.readFileSync(process.env.UAR_B4_FIXTURE_SET));
+  const checksum = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const source = checksum(plan.sourceFiles.path);
+  const prior = plan.build.retainedIdentityPrerequisite.result;
+  if (source !== plan.sourceFiles.sha256 || source !== fixture.candidateSourceSha256
+      || source === prior.candidateSourceSha256
+      || plan.build.retainedPrerequisite || plan.build.linux.retainedServerFull) process.exit(67);
+  for (const [slot, file] of Object.entries(${JSON.stringify(identityArtifactPaths)})) {
+    if (checksum(file) !== prior.identityArtifacts[slot]) process.exit(68);
+  }
+  const rebuilt = ${JSON.stringify(productSlots)};
+  for (const slot of rebuilt) {
+    const child = spawnSync(process.execPath, ['tool.mjs',slot], {stdio:'ignore'});
+    if (child.error) throw child.error;
+    if (child.status !== 0) process.exit(child.status ?? 70);
+  }
+  console.log(JSON.stringify({candidateSourceSha256:source, rebuilt, identityArtifacts:prior.identityArtifacts}));
+`);
 
 function refuseWithoutEffects(w, request, reason, label) {
   const state = w.ctx.inspect();
@@ -787,7 +823,7 @@ async function caseSetupHistory(label, { beforeCompile } = {}) {
   const world = await nativeHistory(label, {
     beforeCompile,
     setup: {
-      toolSource: caseSetupTool,
+      toolSource: settledProductMode ? productCaseTool : caseSetupTool,
       setupInputs: (binding, sourceSha256) => {
         const inputs = nativeInputs(binding, sourceSha256);
         const fixture = { ...JSON.parse(inputs[nativeFixture]), attempt: 1 };
@@ -824,21 +860,33 @@ async function caseSetupHistory(label, { beforeCompile } = {}) {
 }
 
 function issueCaseSetup(world, label, {
-  editPlan, editPacket, kind = caseSetupKind, support = 'export const ready = true;\n',
+  editPlan, editFixture, editPacket, kind = caseSetupKind, support = 'export const ready = true;\n', product,
 } = {}) {
   const { w, predecessor, priorResult, priorCasePlan, priorCaseFixture, priorController, attemptDir, passed } = world;
   const started = kind === startedCaseKind;
   const result = { gateId: passed.gateId, stdoutSha256: passed.stdout.sha256, result: priorResult };
   const plan = JSON.parse(priorCasePlan);
-  plan.build.retainedPrerequisite = structuredClone(result);
-  editPlan?.(plan);
   const fixture = JSON.parse(priorCaseFixture);
+  if (product) {
+    delete plan.build.retainedPrerequisite;
+    delete plan.build.linux.retainedServerFull;
+    plan.build.retainedIdentityPrerequisite = structuredClone(result);
+    const digest = suite.hash(product.inventory);
+    plan.sourceFiles.sha256 = digest;
+    plan.candidateSourceSha256 = digest;
+    fixture.candidateSourceSha256 = digest;
+  } else {
+    plan.build.retainedPrerequisite = structuredClone(result);
+  }
+  editPlan?.(plan);
   const previousClock = BigInt(fixture.packetStartedMonotonicNs);
   fixture.packetStartedMonotonicNs = (previousClock + (started ? 2n : 1n)).toString();
+  editFixture?.(fixture);
   const predecessorAttempt = path.join(attemptDir, 'attempt.json');
   const receipt = w.ctx.inspect().latestGateReceipts[focused(predecessor)];
   return issue(w, predecessor, {
     ...(!started && { 'runner.mjs': retainedCasePrerequisite }),
+    ...(product && { 'runner.mjs': selectiveProductPrerequisite, [sourceInput]: product.inventory }),
     [nativePlan]: bytes(plan),
     [nativeFixture]: bytes(fixture),
     [caseSupport]: support,
@@ -848,7 +896,9 @@ function issueCaseSetup(world, label, {
     packet.ownerReview.controllerSha256 = suite.hash(priorController);
     packet.ownerReview.failurePoint = started ? 'The started case failed and both private workers settled.'
       : 'The case launcher reported zero scenario starts.';
-    packet.ownerReview.localEffects = 'Verify retained receipts before the same case and control.';
+    packet.ownerReview.localEffects = product
+      ? 'Verify both retained identity artifacts and rebuild the two affected server slots before the same case and control.'
+      : 'Verify retained receipts before the same case and control.';
     packet.caseSetupRecovery = {
       previousPlanPath: anchor(w, `${label}-prior-plan.json`, priorCasePlan).path,
       previousControllerPath: anchor(w, `${label}-prior-runner.mjs`, priorController).path,
@@ -859,6 +909,7 @@ function issueCaseSetup(world, label, {
         sha256: suite.hash(fs.readFileSync(predecessorAttempt)),
       },
       passedPrerequisiteReceiptSha256: suite.hash(canonical(receipt)),
+      ...(product && { productRepair: product.evidence }),
     };
     editPacket?.(packet);
   });
@@ -868,25 +919,28 @@ async function caseSetupAccepted() {
   return verifyCaseRecovery(await caseSetupHistory('case-setup-accepted'), caseSetupKind);
 }
 
-function verifyCaseRecovery(world, kind) {
+function verifyCaseRecovery(world, kind, issueRecovery = issueCaseSetup) {
   const { w, predecessor, priorResult, lineage, retained, observation } = world;
   const before = w.ctx.inspect();
   const auditBefore = w.ctx.audit();
   const evidenceBefore = lineage.map(digest => [w.attempt(digest), w.observation(digest)]);
   const physicalBefore = operations(w);
-  const request = issueCaseSetup(world, 'case-recovery', { kind });
+  const request = issueRecovery(world, 'case-recovery', { kind });
   const successor = admit(w, request, 'admit the reviewed case recovery');
   const priorGrant = before.focusedGrants[predecessor].manifest;
+  const proof = request.packet.caseSetupRecovery;
+  const product = proof.productRepair;
   assert.deepEqual(request.packet.correctedGrant.steps, priorGrant.steps);
   if (kind === startedCaseKind) {
-    assert.equal(request.packet.correctedGrant.inputDigests['runner.mjs'], priorGrant.inputDigests['runner.mjs']);
+    const runnerChanged = request.packet.correctedGrant.inputDigests['runner.mjs'] !== priorGrant.inputDigests['runner.mjs'];
+    assert.equal(runnerChanged, Boolean(product));
     assert.notEqual(request.packet.correctedGrant.inputDigests[caseSupport], priorGrant.inputDigests[caseSupport]);
   }
   const admitted = w.ctx.inspect();
   const admittedAudit = w.ctx.audit();
-  const proof = request.packet.caseSetupRecovery;
   for (const file of [proof.previousPlanPath, proof.previousControllerPath, proof.fixture.previousPath,
-    request.packet.ownerReview.reviewPath]) {
+    request.packet.ownerReview.reviewPath,
+    ...(product ? [product.sourceInventory.previousPath, product.reviewedPatch.path] : [])]) {
     fs.unlinkSync(path.join(w.ctx.project, file));
   }
   for (const file of [request.policy, request.signed.authorization, request.signed.signature]) fs.unlinkSync(file);
@@ -894,25 +948,42 @@ function verifyCaseRecovery(world, kind) {
   assert.deepEqual(w.ctx.audit(), admittedAudit);
   assert.deepEqual(operations(w), physicalBefore);
 
-  suite.success(w.runItem(successor), 'run retained prerequisite readback, case and control');
+  suite.success(w.runItem(successor), 'run the repaired prerequisite, case and control');
   const attempt = w.attempt(successor);
   assert.deepEqual(attempt.commands.map(step => [step.commandId, step.outcome, step.exitCode]),
     operationOrder.map(id => [id, 'passed', 0]));
   const successorDir = path.join(path.dirname(world.attemptDir), `focused-${successor}`);
   const prepOutput = fs.readFileSync(path.join(successorDir, attempt.commands[0].stdout.path));
-  assert.deepEqual(JSON.parse(prepOutput), priorResult);
+  const rebuilt = product ? productSlots : [];
+  const preparation = JSON.parse(prepOutput);
+  if (product) {
+    assert.deepEqual(preparation, {
+      candidateSourceSha256: request.packet.correctedGrant.inputDigests[sourceInput],
+      rebuilt, identityArtifacts: priorResult.identityArtifacts,
+    });
+    assert.deepEqual(Object.keys(preparation.identityArtifacts), identitySlots);
+    for (const [slot, file] of Object.entries(identityArtifactPaths)) {
+      assert.equal(suite.hash(fs.readFileSync(prepared(w, file))), priorResult.identityArtifacts[slot]);
+    }
+  } else {
+    assert.deepEqual(preparation, priorResult);
+  }
   assert.equal(suite.hash(fs.readFileSync(path.join(world.attemptDir, world.passed.stdout.path))),
     world.passed.stdout.sha256);
-  assert.deepEqual(operations(w), [...physicalBefore, ...operationOrder]);
+  assert.deepEqual(operations(w), [...physicalBefore, 'prepare', ...rebuilt, 'case', 'control']);
   const physical = operations(w);
   const successorEffects = physical.slice(physicalBefore.length);
   assert.equal(successorEffects.filter(event => event === 'case').length, 1);
   assert.equal(successorEffects.filter(event => event === 'control').length, 1);
-  for (const row of priorResult.settled) assert.equal(physical.filter(event => event === row).length, 1, row);
+  for (const row of priorResult.settled) {
+    assert.equal(physical.filter(event => event === row).length, rebuilt.includes(row) ? 2 : 1, row);
+  }
   assert.equal(suite.hash(fs.readFileSync(prepared(w, linuxReceipt))), retained.receiptSha256);
   assert.equal(suite.hash(fs.readFileSync(prepared(w, linuxBinary))), observation.artifactSha256);
 
-  w.record(successor, 'PASS', 'The same retained build result preceded one case and one dependent control.');
+  w.record(successor, 'PASS', product
+    ? 'Both server slots rebuilt and both identity artifacts retained before the original case and control.'
+    : 'The same retained build result preceded one case and one dependent control.');
   assert.equal(w.observation(successor).entry.status, 'PASS');
   const after = w.ctx.inspect();
   for (const [index, digest] of lineage.entries()) {
@@ -936,8 +1007,11 @@ function verifyCaseRecovery(world, kind) {
   return {
     lineage, successor, gates, operations: operationOrder, replayWithoutProofOrPolicy: true,
     priorBuildGate: world.passed.gateId, priorCaseGate: world.failed.gateId,
-    priorCaseStarts: world.guard.cucumberStarts, retainedBuilds: priorResult.settled, rebuilt: 0,
+    priorCaseStarts: world.guard.cucumberStarts,
+    retainedBuilds: product ? identitySlots : priorResult.settled, rebuilt: rebuilt.length,
     membershipSha256: after.membershipSha256,
+    ...(product && { rebuiltProductStarts: rebuilt, identityBuildStarts: 0,
+      priorSourceSha256: priorResult.candidateSourceSha256, candidateSourceSha256: preparation.candidateSourceSha256 }),
     ...(world.guard.graphWorkerSettlement && { priorWorkerSettlement: world.guard.graphWorkerSettlement }),
   };
 }
@@ -1096,9 +1170,70 @@ async function startedCaseDenied() {
   return { refused, successor, priorCaseStarts: 1, successorCaseStarts: 0, successorControlStarts: 0 };
 }
 
+async function settledProductHistory(label) {
+  const world = await startedCaseHistory(label);
+  return { ...world, priorInventory: fs.readFileSync(prepared(world.w, sourceInput)),
+    priorSource: fs.readFileSync(prepared(world.w, 'src/a.rs'), 'utf8') };
+}
+
+function issueSettledProductRepair(world, label, { editInventory, editPatch, ...options } = {}) {
+  const { w, priorInventory, priorSource } = world;
+  const file = 'src/a.rs';
+  const replacement = priorSource.replace('let answer: u8 = 7;', 'let answer: u8 = 42;');
+  assert.notEqual(replacement, priorSource);
+  const inventory = JSON.parse(priorInventory);
+  const beforeSha256 = suite.hash(priorSource);
+  const afterSha256 = suite.hash(replacement);
+  assert.equal(inventory.regular[file].sha256, beforeSha256);
+  inventory.regular[file].sha256 = afterSha256;
+  editInventory?.(inventory);
+  fs.writeFileSync(prepared(w, file), replacement, { mode: 0o600 });
+  const patch = `--- a/${file}\n+++ b/${file}\n@@ -1 +1 @@\n-${priorSource}+${replacement}`;
+  const evidence = {
+    sourceInventory: { input: sourceInput, previousPath: anchor(w, `${label}-prior-inventory.json`, priorInventory).path },
+    reviewedPatch: anchor(w, `${label}-reviewed.patch`, editPatch ? editPatch(patch) : patch),
+    sourceChanges: { [file]: { beforeSha256, afterSha256 } },
+  };
+  return issueCaseSetup(world, label, { ...options, kind: startedCaseKind,
+    product: { inventory: bytes(inventory), evidence } });
+}
+
+async function settledProductAccepted() {
+  const world = await settledProductHistory('settled-product-accepted');
+  return verifyCaseRecovery(world, startedCaseKind, issueSettledProductRepair);
+}
+
+async function settledProductDenied() {
+  const world = await settledProductHistory('settled-product-denied');
+  const { w } = world;
+  const refused = [];
+  function deny(label, reason, changes) {
+    refuseWithoutEffects(w, issueSettledProductRepair(world, label, changes), reason, label);
+    refused.push(label);
+  }
+  deny('reviewed-patch-mismatch', /compile repair patch does not match the pinned source bytes/, {
+    editPatch: patch => patch.replace('let answer: u8 = 42;', 'let answer: u8 = 43;'),
+  });
+  deny('unrelated-inventory-change', /inventory changes more than the reviewed source hashes/, {
+    editInventory: inventory => { inventory.regular['src/keep.rs'].sha256 = suite.hash('unreviewed content'); },
+  });
+  deny('changed-retained-identity-result', /outside the retained prerequisite/, {
+    editPlan: plan => { plan.build.retainedIdentityPrerequisite.result.settled.pop(); },
+  });
+  deny('changed-immutable-fixture', /changed immutable fixture fields/, {
+    editFixture: fixture => { fixture.attemptId = 'other-attempt'; },
+  });
+  deny('changed-case-command', /ordered commands differ/, {
+    editPacket: packet => { packet.correctedGrant.steps[1].argv[2] = 'different-case'; },
+  });
+  assert.deepEqual(operations(w), ['prepare', 'prepare', linuxRow, 'prepare', ...remainingBuilds, 'prepare', 'case']);
+  return { refused, priorCaseStarts: 1, successorCaseStarts: 0, successorControlStarts: 0 };
+}
+
 let evidence;
 try {
-  const checks = startedCaseMode ? { accepted: startedCaseAccepted, denied: startedCaseDenied }
+  const checks = settledProductMode ? { accepted: settledProductAccepted, denied: settledProductDenied }
+    : startedCaseMode ? { accepted: startedCaseAccepted, denied: startedCaseDenied }
     : caseMode ? { accepted: caseSetupAccepted, denied: caseSetupDenied }
       : nativeMode ? { accepted: nativeAccepted, denied: nativeDenied } : { accepted, denied };
   evidence = await checks[mode]();
@@ -1106,9 +1241,10 @@ try {
   await suite.cleanup();
   fs.rmSync(scratch, { recursive: true });
 }
-const schema = startedCaseMode ? 'kbd.focused-started-case-repair-proof/v1'
-  : caseMode ? 'kbd.focused-case-setup-recovery-proof/v1'
-    : nativeMode ? 'kbd.focused-native-build-continuation-proof/v1' : 'kbd.focused-compile-repair-proof/v1';
-const scenarioId = startedCaseMode ? 'STARTED-CASE-001'
+const schema = settledProductMode ? 'kbd.focused-settled-product-repair-proof/v1'
+  : startedCaseMode ? 'kbd.focused-started-case-repair-proof/v1'
+    : caseMode ? 'kbd.focused-case-setup-recovery-proof/v1'
+      : nativeMode ? 'kbd.focused-native-build-continuation-proof/v1' : 'kbd.focused-compile-repair-proof/v1';
+const scenarioId = settledProductMode ? 'SETTLED-PRODUCT-001' : startedCaseMode ? 'STARTED-CASE-001'
   : caseMode ? 'CASE-SETUP-001' : nativeMode ? 'NATIVE-001' : 'COMPILE-001';
 console.log(JSON.stringify({ schema, scenarioId, mode, candidateSha256, status: 'PASS', evidence }));
