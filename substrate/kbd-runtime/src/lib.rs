@@ -32,6 +32,7 @@ pub mod registry;
 pub mod rollout;
 pub mod scope_authority;
 mod receipt_kernel;
+mod solo_recovery;
 pub mod scenario_admission;
 pub mod scenario_observation;
 mod task_handoff;

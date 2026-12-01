@@ -52,13 +52,13 @@ fn refused(reason: &str) -> RuntimeError {
     RuntimeError::ScopeAuthority(format!("focused recovery attestation: {reason}"))
 }
 
-fn is_digest(s: &str) -> bool {
+pub(crate) fn is_digest(s: &str) -> bool {
     s.len() == 64
         && s.bytes()
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
-fn relative(s: &str) -> bool {
+pub(crate) fn relative(s: &str) -> bool {
     let p = Path::new(s);
     !s.is_empty()
         && !s.contains('\\')
@@ -67,7 +67,7 @@ fn relative(s: &str) -> bool {
         && p.components().all(|c| matches!(c, Component::Normal(_)))
 }
 
-fn description(s: &str) -> bool {
+pub(crate) fn description(s: &str) -> bool {
     !s.trim().is_empty() && !s.chars().any(char::is_control)
 }
 
@@ -288,49 +288,70 @@ pub(crate) fn read_record(
     Ok(a)
 }
 
+pub(crate) struct ArtifactAnchors<'a> {
+    pub(crate) trace: (&'a str, &'a str),
+    pub(crate) review: (&'a str, &'a str),
+    pub(crate) controller: (&'a str, &'a str),
+}
+
+impl RecoveryAttestation {
+    pub(crate) fn artifacts(&self) -> ArtifactAnchors<'_> {
+        ArtifactAnchors {
+            trace: (&self.trace_path, &self.trace_sha256),
+            review: (&self.review_path, &self.review_sha256),
+            controller: (&self.controller_path, &self.controller_sha256),
+        }
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn open_artifact(root: &Path, name: &str) -> Result<std::fs::File> {
+    // Walk from the filesystem root. An ancestor may not redirect evidence
+    // reads through a symlink.
+    let relative_root = root
+        .strip_prefix("/")
+        .map_err(|_| refused("evidence root must be absolute"))?;
+    let dir = crate::ProjectionDirectory::open(Path::new("/"))?.directory(relative_root, false)?;
+    let path = Path::new(name);
+    let parent = dir.directory(
+        path.parent().ok_or_else(|| refused("missing evidence parent"))?,
+        false,
+    )?;
+    parent
+        .file(path.file_name().ok_or_else(|| refused("missing evidence filename"))?, false)?
+        .ok_or_else(|| refused("required evidence file missing"))
+}
+
+#[cfg(unix)]
+pub(crate) fn verify_artifact(root: &Path, name: &str, digest: &str) -> Result<()> {
+    use std::io::Read;
+    const LIMIT: u64 = 16 * 1024 * 1024;
+    let file = open_artifact(root, name)?;
+    let mut hash = Sha256::new();
+    let size = std::io::copy(&mut file.take(LIMIT + 1), &mut hash)?;
+    if size == 0 || size > LIMIT || format!("{:x}", hash.finalize()) != digest {
+        return Err(refused("empty, oversized or changed evidence artifact"));
+    }
+    Ok(())
+}
+
 #[cfg(unix)]
 pub(crate) fn verify_artifacts(
     project_root: &Path,
     prepared_root: &Path,
-    a: &RecoveryAttestation,
+    anchors: &ArtifactAnchors<'_>,
 ) -> Result<()> {
-    use std::io::Read;
-    const LIMIT: u64 = 16 * 1024 * 1024;
-    for (root, name, digest) in [
-        (project_root, &a.trace_path, &a.trace_sha256),
-        (project_root, &a.review_path, &a.review_sha256),
-        (prepared_root, &a.controller_path, &a.controller_sha256),
+    for (root, (name, digest)) in [
+        (project_root, anchors.trace),
+        (project_root, anchors.review),
+        (prepared_root, anchors.controller),
     ] {
-        // Walk from the filesystem root so a mutable ancestor of preparedRoot
-        // cannot redirect evidence reads through a symlink.
-        let relative_root = root
-            .strip_prefix("/")
-            .map_err(|_| refused("evidence root must be absolute"))?;
-        let dir =
-            crate::ProjectionDirectory::open(Path::new("/"))?.directory(relative_root, false)?;
-        let path = Path::new(name);
-        let parent = dir.directory(
-            path.parent()
-                .ok_or_else(|| refused("missing evidence parent"))?,
-            false,
-        )?;
-        let file = parent
-            .file(
-                path.file_name()
-                    .ok_or_else(|| refused("missing evidence filename"))?,
-                false,
-            )?
-            .ok_or_else(|| refused("required evidence file missing"))?;
-        let mut hash = Sha256::new();
-        let size = std::io::copy(&mut file.take(LIMIT + 1), &mut hash)?;
-        if size == 0 || size > LIMIT || format!("{:x}", hash.finalize()) != *digest {
-            return Err(refused("empty, oversized or changed evidence artifact"));
-        }
+        verify_artifact(root, name, digest)?;
     }
     Ok(())
 }
 
 #[cfg(not(unix))]
-pub(crate) fn verify_artifacts(_: &Path, _: &Path, _: &RecoveryAttestation) -> Result<()> {
+pub(crate) fn verify_artifacts(_: &Path, _: &Path, _: &ArtifactAnchors<'_>) -> Result<()> {
     Err(refused("anchored evidence reads unavailable on this host"))
 }

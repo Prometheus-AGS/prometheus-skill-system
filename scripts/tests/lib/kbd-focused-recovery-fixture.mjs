@@ -41,7 +41,10 @@ function patch(value, change) {
   return Object.assign(copy, change);
 }
 
-export async function recoveryWorld(suite, id, {healthy = false, hold = false, failCase = false} = {}) {
+export async function recoveryWorld(suite, id, {
+  healthy = false, hold = false, failCase = false, setupInputs = {}, controllerSource = controller,
+  behaviorEntry = 'runner.mjs', stepEnv = {}, toolSource = tool,
+} = {}) {
   const ctx = suite.make(id);
   function mutate(command, label, ...args) {
     suite.success(ctx.cli([...command, '--phase', ctx.phase, '--command-id', label, ...args]), label);
@@ -56,19 +59,20 @@ export async function recoveryWorld(suite, id, {healthy = false, hold = false, f
   function oracle() {
     return fs.existsSync(oracleFile) ? read(oracleFile).trim().split('\n').map(JSON.parse) : [];
   }
-  const current = suite.hash(tool);
+  const current = suite.hash(toolSource);
   const old = healthy ? current : suite.hash('obsolete tool');
   const corrected = current + '\n';
-  const inputs = {'runner.mjs':controller, 'tool.mjs':tool, 'tool.sha256':old};
-  for (const [name, bytes] of Object.entries(inputs)) fs.writeFileSync(path.join(root,name),bytes);
   const scenarios = [ctx.scenario(focus,'C1/T1','control'),ctx.scenario(sibling,'C2/T2','sibling-control')];
   const commands = [['prepare','run',focus],['case','scenario',focus],['control','negativeControl',focus],
     ['sibling-case','scenario',sibling],['sibling-control','negativeControl',sibling]].map(([name,kind,target]) =>
-    ({id:name,kind,argv:[path.basename(suite.node),'runner.mjs',name],scenarioIds:[target]}));
+    ({id:name,kind,argv:[path.basename(suite.node),name === 'prepare' ? 'runner.mjs' : behaviorEntry,name],scenarioIds:[target]}));
   const contract = ctx.contract({scenarios,commands});
   await ctx.adopt(contract);
   const disposition = () => ctx.json(['phase','disposition','--id',ctx.phase,'--json']);
   const {binding} = disposition();
+  const materialized = typeof setupInputs === 'function' ? setupInputs(binding) : setupInputs;
+  const inputs = {...materialized, 'runner.mjs':controllerSource, 'tool.mjs':toolSource, 'tool.sha256':old};
+  for (const [name, bytes] of Object.entries(inputs)) fs.writeFileSync(path.join(root,name),bytes);
   const {projectId,runId,planRevision,membershipSha256} = ctx.inspect();
   const executableSha256 = suite.hash(fs.readFileSync(suite.node));
   const manifest = {kind:'kbd.focused-grant/v1', projectId,runId,phaseId:ctx.phase,planRevision,
@@ -76,7 +80,7 @@ export async function recoveryWorld(suite, id, {healthy = false, hold = false, f
     ownerChange:'C1',ownerTask:'T1',approver:suite.operator,nonce:id,preparedRoot:root,
     inputDigests:Object.fromEntries(Object.entries(inputs).map(([name,bytes]) => [name,suite.hash(bytes)])),
     steps:commands.slice(0,3).map(c => ({commandRef:c.id,argv:c.argv,cwd:'.',executablePath:suite.node,
-      executableSha256,env:{ORACLE:oracleFile,...(hold ? {RELEASE:release} : {}),...(failCase ? {FAIL_CASE:'1'} : {})}}))};
+      executableSha256,env:{...stepEnv,ORACLE:oracleFile,...(hold ? {RELEASE:release} : {}),...(failCase ? {FAIL_CASE:'1'} : {})}}))};
   const flags = signed => ['--authorization',signed.authorization,'--signature',signed.signature];
   const originalGrantSha256 = ctx.json(['validation','authorize-focus',...flags(ctx.sign(manifest,'original'))]).grantSha256;
   const adapter = (op,...args) => ctx.command(suite.node,[path.join(suite.root,'shared/scripts/kbd-item-run.mjs'),
@@ -123,7 +127,7 @@ export async function recoveryWorld(suite, id, {healthy = false, hold = false, f
   fs.writeFileSync(path.join(ctx.project,reviewPath),review);
   const statement = {kind:'kbd.focused-recovery-attestation/v1',verifier,originalGrantSha256,failedGateId,
     terminalReceiptSha256:suite.hash(canonical(receipt)),tracePath,traceSha256,traceProvenance:'Original item runner captured prerequisite stdout',
-    controllerPath:'runner.mjs',controllerSha256:suite.hash(controller),controllerInput:'runner.mjs',controllerInputSha256:suite.hash(controller),
+    controllerPath:'runner.mjs',controllerSha256:suite.hash(controllerSource),controllerInput:'runner.mjs',controllerInputSha256:suite.hash(controllerSource),
     failurePoint:'Checksum comparison prior to spawnSync',reviewPath,reviewSha256:suite.hash(review),
     launchRoutes:['spawnSync(process.execPath, tool.mjs)'],allRoutesAfterFailure:true,physicalStarts:0,runnerSettled:true,
     corrections:{'tool.sha256':{beforeSha256:manifest.inputDigests['tool.sha256'],afterSha256:correctedGrant.inputDigests['tool.sha256']}}};
