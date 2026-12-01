@@ -18,7 +18,11 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+mod case_setup;
 mod native_build;
+#[cfg(unix)]
+mod patch_provenance;
+use case_setup::{CaseSetupRetry, CASE_SETUP_KIND};
 use native_build::{NativeBuildContinuation, NATIVE_BUILD_KIND};
 
 const SETUP_RETRY_KIND: &str = "kbd.focused-setup-retry/v1";
@@ -161,6 +165,8 @@ pub struct RecoveryManifest {
     compile_repair: Option<CompileRepair>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     native_build_continuation: Option<NativeBuildContinuation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    case_setup_recovery: Option<CaseSetupRetry>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,7 +193,30 @@ impl RecoveryManifest {
         self.native_build_continuation.as_ref().map(|resume| resume.approval(review))
     }
 
+    pub(crate) fn case_setup_approval(&self, review: &OwnerReview) -> Option<serde_json::Value> {
+        self.case_setup_recovery.as_ref().map(|resume| resume.approval(review))
+    }
+
     fn basis(&self) -> Result<AuthorityBasis<'_>> {
+        if let Some(resume) = &self.case_setup_recovery {
+            if self.kind != CASE_SETUP_KIND
+                || self.attestation.is_some()
+                || self.attestation_sha256.is_some()
+                || self.setup_retry.is_some()
+                || self.compile_repair.is_some()
+                || self.native_build_continuation.is_some()
+            {
+                return Err(refused("invalid or mixed case setup recovery authority"));
+            }
+            let review = self.owner_review.as_ref()
+                .ok_or_else(|| refused("missing case setup owner review"))?;
+            let mut code = vec![review.controller_path.as_str()];
+            code.extend(review.corrections.keys().map(String::as_str)
+                .filter(|path| resume.permits_support_change(path)));
+            review.validate(&code)?;
+            resume.validate(review)?;
+            return Ok(AuthorityBasis::Owner(review));
+        }
         if let Some(resume) = &self.native_build_continuation {
             return match (
                 self.kind.as_str(),
@@ -198,7 +227,7 @@ impl RecoveryManifest {
                 &self.compile_repair,
             ) {
                 (NATIVE_BUILD_KIND, None, None, Some(review), None, None) => {
-                    review.validate(Some(&review.controller_path))?;
+                    review.validate(&[&review.controller_path])?;
                     resume.validate(review)?;
                     Ok(AuthorityBasis::Owner(review))
                 }
@@ -219,11 +248,11 @@ impl RecoveryManifest {
                 Ok(AuthorityBasis::Independent(attestation, digest))
             }
             (solo_recovery::KIND, None, None, Some(review), None, None) => {
-                review.validate(None)?;
+                review.validate(&[])?;
                 Ok(AuthorityBasis::Owner(review))
             }
             (SETUP_RETRY_KIND | OFFLINE_SETUP_RETRY_KIND, None, None, Some(review), Some(retry), None) => {
-                review.validate(None)?;
+                review.validate(&[])?;
                 if !is_digest(&retry.root_grant_sha256)
                     || retry.root_grant_sha256 == self.original_grant_sha256
                     || !retry.cache_inventory_input.ends_with(".json")
@@ -239,7 +268,7 @@ impl RecoveryManifest {
                 Ok(AuthorityBasis::Owner(review))
             }
             (COMPILE_REPAIR_KIND, None, None, Some(review), None, Some(repair)) => {
-                review.validate(None)?;
+                review.validate(&[])?;
                 repair.validate(review)?;
                 Ok(AuthorityBasis::Owner(review))
             }
@@ -255,12 +284,14 @@ pub fn parse_manifest(raw: &str) -> Result<RecoveryManifest> {
     let has_setup_retry = value.get("setupRetry").is_some();
     let has_compile_repair = value.get("compileRepair").is_some();
     let has_native_build = value.get("nativeBuildContinuation").is_some();
+    let has_case_setup = value.get("caseSetupRecovery").is_some();
     let has_offline_receipts = value
         .get("setupRetry")
         .is_some_and(|retry| retry.get("offlineCacheReceipts").is_some());
     let manifest: RecoveryManifest =
         serde_json::from_value(value).map_err(|_| refused("invalid recovery manifest shape"))?;
-    if manifest.failed_position != 0
+    let expected_position = if manifest.kind == CASE_SETUP_KIND { 1 } else { 0 };
+    if manifest.failed_position != expected_position
         || manifest.binding_revision == 0
         || !is_digest(&manifest.original_grant_sha256)
         || !is_digest(&manifest.failed_gate_id)
@@ -270,6 +301,7 @@ pub fn parse_manifest(raw: &str) -> Result<RecoveryManifest> {
         || (has_offline_receipts != (manifest.kind == OFFLINE_SETUP_RETRY_KIND))
         || (has_compile_repair != (manifest.kind == COMPILE_REPAIR_KIND))
         || (has_native_build != (manifest.kind == NATIVE_BUILD_KIND))
+        || (has_case_setup != (manifest.kind == CASE_SETUP_KIND))
     {
         return Err(refused("invalid recovery identity, position or mixed authority"));
     }
@@ -367,9 +399,9 @@ fn validate_correction(
     original: &FocusedGrant,
     updated: &FocusedGrant,
     witness: &ReviewedEvidence<'_>,
-    native_continuation: bool,
+    permits_controller_change: bool,
 ) -> Result<()> {
-    let corrected_controller = native_continuation.then_some(witness.artifacts.controller.0);
+    let corrected_controller = permits_controller_change.then_some(witness.artifacts.controller.0);
     // All execution coordinates are identical, including cwd, arguments,
     // environment, executable hashes and the complete input path set.
     let mut expected = original.clone();
@@ -452,6 +484,26 @@ fn validate_lineage(
         "native continuation requires the exact settled compile-repair lineage"
     };
     match (manifest.kind.as_str(), &manifest.setup_retry, original.recovered_from.as_deref()) {
+        (CASE_SETUP_KIND, None, Some(_)) => {
+            let proof = parse_manifest(&original.authority.manifest_raw)?;
+            if !matches!(proof.kind.as_str(), NATIVE_BUILD_KIND | CASE_SETUP_KIND) {
+                return Err(refused("case setup recovery requires an admitted native prerequisite lineage"));
+            }
+            // All ancestors were admitted and verified earlier in journal order.
+            let mut link = original.recovered_from.as_deref();
+            while let Some(id) = link {
+                if id == manifest.original_grant_sha256 || ancestors.contains(&id) {
+                    return Err(refused("cyclic focused recovery lineage"));
+                }
+                ancestors.push(id);
+                link = state.focused_validation_grants.get(id)
+                    .ok_or_else(|| refused("focused recovery ancestor is missing"))?
+                    .recovered_from.as_deref();
+            }
+        }
+        (CASE_SETUP_KIND, _, _) => {
+            return Err(refused("case setup recovery requires an admitted native prerequisite lineage"));
+        }
         (COMPILE_REPAIR_KIND | NATIVE_BUILD_KIND, None, Some(_)) => {
             let mut child = original;
             let lineage = [COMPILE_REPAIR_KIND, OFFLINE_SETUP_RETRY_KIND, SETUP_RETRY_KIND, solo_recovery::KIND];
@@ -547,15 +599,19 @@ fn validate_lineage(
     check_ordinary_receipts(state, &original.manifest)?;
     // Parent snapshot admission establishes that the final pair is case +
     // control. An earlier position exists only when a prerequisite was bound.
+    let failed_position = manifest.failed_position;
     if original.manifest.steps.len() < 3
-        || original.starts.len() != 1
-        || original.starts.get(&0) != Some(&manifest.failed_gate_id)
+        || (failed_position == 1 && original.manifest.steps.len() != 3)
+        || original.starts.len() != failed_position as usize + 1
+        || original.starts.get(&failed_position) != Some(&manifest.failed_gate_id)
     {
-        return Err(refused(
-            "only a consumed first prerequisite without downstream starts is eligible",
-        ));
+        return Err(refused(if failed_position == 0 {
+            "only a consumed first prerequisite without downstream starts is eligible"
+        } else {
+            "only the exact settled case launcher without downstream starts is eligible"
+        }));
     }
-    let scope = format!("focused:{}:0", manifest.original_grant_sha256);
+    let scope = format!("focused:{}:{failed_position}", manifest.original_grant_sha256);
     let receipt = state
         .latest_gate_receipts
         .get(&format!("integration:{scope}"))
@@ -591,7 +647,47 @@ fn validate_lineage(
     if witness.terminal_receipt_sha256 != format!("{:x}", Sha256::digest(receipt_bytes)) {
         return Err(refused("reviewed evidence does not identify this settled attempt"));
     }
-    validate_correction(&original.manifest, &manifest.corrected_grant, witness, manifest.kind == NATIVE_BUILD_KIND)
+    if let Some(resume) = &manifest.case_setup_recovery {
+        let passed = settled_prerequisite(state, manifest, original, receipt)?;
+        if receipt_digest(passed)? != resume.passed_prerequisite_receipt_sha256 {
+            return Err(refused("the passed prerequisite receipt does not match the signed case recovery"));
+        }
+    }
+    validate_correction(
+        &original.manifest,
+        &manifest.corrected_grant,
+        witness,
+        matches!(manifest.kind.as_str(), NATIVE_BUILD_KIND | CASE_SETUP_KIND),
+    )
+}
+
+fn receipt_digest(receipt: &crate::GateReceipt) -> Result<String> {
+    let raw = serde_jcs::to_vec(receipt).map_err(|_| refused("cannot canonicalize gate receipt"))?;
+    Ok(format!("{:x}", Sha256::digest(raw)))
+}
+
+fn settled_prerequisite<'a>(
+    state: &'a RuntimeState,
+    manifest: &RecoveryManifest,
+    original: &FocusedGrantRecord,
+    failed: &crate::GateReceipt,
+) -> Result<&'a crate::GateReceipt> {
+    let scope = format!("focused:{}:0", manifest.original_grant_sha256);
+    let receipt = state.latest_gate_receipts.get(&format!("integration:{scope}"))
+        .ok_or_else(|| refused("missing passed prerequisite receipt"))?;
+    if original.starts.get(&0) != Some(&receipt.gate_id)
+        || receipt.kind != GateKind::Integration
+        || receipt.scope != scope
+        || receipt.phase_id != failed.phase_id
+        || receipt.source_revision >= failed.source_revision
+        || receipt.outcome != GateOutcome::Passed
+        || receipt.exit_code != Some(0)
+        || state.active_gates.contains_key(&receipt.gate_id)
+        || state.focused_gate_workers.contains_key(&receipt.gate_id)
+    {
+        return Err(refused("case recovery requires an exact passed and settled prerequisite"));
+    }
+    Ok(receipt)
 }
 
 // Stream the exact signed inputs through anchored no-follow descriptors before
@@ -659,7 +755,10 @@ fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
             .as_ref()
             .filter(|review| {
                 review.corrections.contains_key(name)
-                    && !(manifest.kind == NATIVE_BUILD_KIND && name == &review.controller_path)
+                    && !(matches!(manifest.kind.as_str(), NATIVE_BUILD_KIND | CASE_SETUP_KIND)
+                        && name == &review.controller_path)
+                    && !manifest.case_setup_recovery.as_ref()
+                        .is_some_and(|resume| resume.permits_support_change(name))
             })
             .map(|_| {
                 if manifest.compile_repair.as_ref().is_some_and(|repair| repair.source_inventory_input == *name) {
@@ -838,20 +937,9 @@ fn verify_compile_repair(
     }
     let patch = read_pinned(root, &repair.reviewed_patch.path, &repair.reviewed_patch.sha256)?;
     let patch = std::str::from_utf8(&patch).map_err(|_| refused("compile repair patch is not UTF-8"))?;
-    if patch.lines().any(|line| {
-        !line.starts_with([' ', '+', '-'])
-            && !line.starts_with("@@ ")
-            && line != r"\ No newline at end of file"
-    }) {
-        return Err(refused("compile repair patch contains unsupported metadata"));
-    }
-    for prefix in ["--- a/", "+++ b/"] {
-        let mut paths = patch.lines().filter_map(|line| line.strip_prefix(prefix)).collect::<Vec<_>>();
-        paths.sort_unstable();
-        if !repair.source_changes.keys().map(String::as_str).eq(paths) {
-            return Err(refused("compile repair patch scope differs from the named source files"));
-        }
-    }
+    let patch = patch_provenance::ReviewedPatch::parse(
+        patch, repair.source_changes.keys().map(String::as_str),
+    )?;
     let change = &review.corrections[&repair.source_inventory_input];
     let read_inventory = |base: &Path, name: &str, digest: &str| -> Result<serde_json::Value> {
         let bytes = read_pinned(base, name, digest)?;
@@ -876,13 +964,14 @@ fn verify_compile_repair(
         if file.metadata()?.permissions().mode() & 0o111 != 0 {
             return Err(refused("compile repair source became executable"));
         }
-        let mut hash = Sha256::new();
-        let count = std::io::copy(&mut file.take(MAX_SOURCE_INVENTORY_BYTES + 1), &mut hash)?;
-        if count == 0 || count > MAX_SOURCE_INVENTORY_BYTES
-            || format!("{:x}", hash.finalize()) != change.after_sha256
+        let mut source = Vec::new();
+        file.take(MAX_SOURCE_INVENTORY_BYTES + 1).read_to_end(&mut source)?;
+        if source.is_empty() || source.len() as u64 > MAX_SOURCE_INVENTORY_BYTES
+            || format!("{:x}", Sha256::digest(&source)) != change.after_sha256
         {
             return Err(refused("compile repair corrected source bytes changed or exceeded the limit"));
         }
+        patch.verify_preimage(path, &source, &change.before_sha256)?;
     }
     if expected != updated {
         return Err(refused("compile repair inventory changes more than the reviewed source hashes"));
@@ -955,6 +1044,13 @@ pub(crate) fn prepare(
                 let receipt = state.latest_gate_receipts.get(&scope)
                     .ok_or_else(|| refused("missing native build predecessor receipt"))?;
                 resume.verify(&manifest, review, receipt, root, prepared_root)?;
+            } else if let Some(resume) = &manifest.case_setup_recovery {
+                let original = &state.focused_validation_grants[&manifest.original_grant_sha256];
+                let scope = format!("integration:focused:{}:1", manifest.original_grant_sha256);
+                let failed = state.latest_gate_receipts.get(&scope)
+                    .ok_or_else(|| refused("missing case launcher receipt"))?;
+                let passed = settled_prerequisite(state, &manifest, original, failed)?;
+                resume.verify(&manifest, review, root, prepared_root, passed, failed)?;
             } else {
                 recovery_attestation::verify_artifacts(root, prepared_root, &evidence.artifacts)?;
             }

@@ -177,7 +177,7 @@ KBD SHALL admit at most one separately signed v2 setup recovery after a settled 
 
 #### Scenario: Recover with two effective offline cache receipts
 
-- **GIVEN** an original failed prerequisite, its failed direct owner recovery and v1 setup retry settled failed at position zero on a reviewed missing offline cache input, with no behavior starts, and matching evidence of the complete pinned inventory at the effective build paths and UID on Mac and isolated Linux
+- **GIVEN** an original failed prerequisite, its failed direct owner recovery and v1 setup retry settled failed at position zero on a reviewed missing offline cache input, with no behavior starts, and matching signed evidence for the complete pinned Mac and Linux cache mirrors. Effective build paths, UID and Linux isolation are checked by the separate venue preflight
 - **WHEN** an enrolled operator signs the exact v2 recovery and the ordinary owner review, setup correction, cache evidence and source pins verify
 - **THEN** KBD admits a single recovery, preserves the authorized position order, and replays the lineage without a policy file or child dispatch. Qualification observes the native gate order in a disposable signed journal. Actual UAR dispatch requires a separate verified operator signature and fresh inventory readback
 
@@ -192,7 +192,7 @@ KBD SHALL admit at most one signed compile repair after a settled failed
 position-zero v2 offline setup recovery. The repair SHALL preserve the
 current binding, owner, scoped commands and frozen membership. It SHALL
 bind the failed receipt and compiler log, the old and new inventory and
-the exact reviewed Rust source changes. Older recovery rules SHALL remain
+the exact reviewed Rust source changes. Fresh intake SHALL verify that the reviewed patch and staged source rederive the pinned preimage. Older recovery rules SHALL remain
 in force for their existing requests.
 
 #### Scenario: Retain the failed history and admit the corrected candidate
@@ -221,3 +221,18 @@ KBD SHALL admit at most one signed continuation of a settled position-zero compi
 - **GIVEN** a missing or changed receipt, changed command scope, downstream start or consumed continuation edge
 - **WHEN** an operator submits the continuation
 - **THEN** KBD refuses it before a new grant or command start
+
+### Requirement: Recover a focused case only after a zero-start launcher failure
+
+KBD SHALL admit a single signed successor per independently read-back failed edge after a passed prerequisite and a settled failed case launcher with zero starts. It SHALL preserve the existing binding, command coordinates and frozen membership. The successor SHALL verify the original passing prerequisite evidence and its unchanged candidate before the case and dependent control.
+
+#### Scenario: Resume the original case with the same binaries
+
+- **GIVEN** a passed prerequisite, a settled failed case launcher with a zero-start guard and no control start
+- **WHEN** the operator signs a recovery binding those exact receipts and a reviewed setup correction
+- **THEN** an ordered prerequisite readback, case and dependent control can settle once and historical receipts replay unchanged
+
+#### Scenario: Refuse further effect on changed or used scope
+
+- **WHEN** a changed prerequisite, nonzero case start, altered command scope, or duplicate recovery is submitted
+- **THEN** KBD refuses it before a new run starts

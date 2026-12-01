@@ -42,7 +42,7 @@ impl OwnerReview {
         }
     }
 
-    pub(crate) fn validate(&self, corrected_controller: Option<&str>) -> Result<()> {
+    pub(crate) fn validate(&self, allowed_code_inputs: &[&str]) -> Result<()> {
         use recovery_attestation::{description, is_digest, relative};
 
         if ![
@@ -85,7 +85,7 @@ impl OwnerReview {
         if self.corrections.is_empty()
             || self.corrections.iter().any(|(path, change)| {
                 !relative(path)
-                    || (Some(path.as_str()) != corrected_controller
+                    || (!allowed_code_inputs.contains(&path.as_str())
                         && !matches!(
                             Path::new(path).extension().and_then(|ext| ext.to_str()),
                             Some("json" | "sha256")
@@ -112,6 +112,8 @@ struct OwnerPolicy {
     allowed_input_paths: Vec<String>,
     #[serde(default)]
     native_build_approval: Option<serde_json::Value>,
+    #[serde(default)]
+    case_setup_approval: Option<serde_json::Value>,
 }
 
 fn refused(message: &str) -> RuntimeError {
@@ -142,6 +144,7 @@ pub(crate) fn validate_policy(
         || allowed.len() != policy.allowed_input_paths.len()
         || allowed != corrected
         || policy.native_build_approval != manifest.native_build_approval(review)
+        || policy.case_setup_approval != manifest.case_setup_approval(review)
     {
         return Err(refused("owner policy does not match this grant, gate or exact correction set"));
     }

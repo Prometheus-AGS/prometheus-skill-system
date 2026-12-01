@@ -43,7 +43,7 @@ function patch(value, change) {
 
 export async function recoveryWorld(suite, id, {
   healthy = false, hold = false, failCase = false, setupInputs = {}, controllerSource = controller,
-  behaviorEntry = 'runner.mjs', stepEnv = {},
+  behaviorEntry = 'runner.mjs', stepEnv = {}, toolSource = tool,
 } = {}) {
   const ctx = suite.make(id);
   function mutate(command, label, ...args) {
@@ -59,7 +59,7 @@ export async function recoveryWorld(suite, id, {
   function oracle() {
     return fs.existsSync(oracleFile) ? read(oracleFile).trim().split('\n').map(JSON.parse) : [];
   }
-  const current = suite.hash(tool);
+  const current = suite.hash(toolSource);
   const old = healthy ? current : suite.hash('obsolete tool');
   const corrected = current + '\n';
   const scenarios = [ctx.scenario(focus,'C1/T1','control'),ctx.scenario(sibling,'C2/T2','sibling-control')];
@@ -71,7 +71,7 @@ export async function recoveryWorld(suite, id, {
   const disposition = () => ctx.json(['phase','disposition','--id',ctx.phase,'--json']);
   const {binding} = disposition();
   const materialized = typeof setupInputs === 'function' ? setupInputs(binding) : setupInputs;
-  const inputs = {...materialized, 'runner.mjs':controllerSource, 'tool.mjs':tool, 'tool.sha256':old};
+  const inputs = {...materialized, 'runner.mjs':controllerSource, 'tool.mjs':toolSource, 'tool.sha256':old};
   for (const [name, bytes] of Object.entries(inputs)) fs.writeFileSync(path.join(root,name),bytes);
   const {projectId,runId,planRevision,membershipSha256} = ctx.inspect();
   const executableSha256 = suite.hash(fs.readFileSync(suite.node));

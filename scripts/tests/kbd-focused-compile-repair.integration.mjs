@@ -10,9 +10,12 @@ import { canonical } from './lib/kbd-phase-closure-adapter.mjs';
 import { recoveryWorld } from './lib/kbd-focused-recovery-fixture.mjs';
 import { proofSuite } from './lib/kbd-validation-proof-fixture.mjs';
 
-const { values: { binary: supplied, mode, 'native-continuation': nativeMode } } = parseArgs({ options: {
-  binary: { type: 'string' }, mode: { type: 'string' }, 'native-continuation': { type: 'boolean' },
-} });
+const { values: { binary: supplied, mode, 'native-continuation': nativeMode, 'case-setup-recovery': caseMode } }
+  = parseArgs({ options: {
+    binary: { type: 'string' }, mode: { type: 'string' }, 'native-continuation': { type: 'boolean' },
+    'case-setup-recovery': { type: 'boolean' },
+  } });
+assert.ok(!(nativeMode && caseMode), 'select only one recovery mode');
 assert.ok(supplied && ['accepted', 'denied'].includes(mode), 'requires --mode accepted|denied --binary PATH');
 const binary = fs.realpathSync(supplied);
 assert.equal(path.basename(binary), 'prometheus', 'the item runner must discover this binary through PATH');
@@ -24,6 +27,7 @@ const ownerV1 = 'kbd.focused-owner-recovery/v1';
 const retryV1 = 'kbd.focused-setup-retry/v1';
 const retryV2 = 'kbd.focused-setup-retry/v2';
 const compileRepair = 'kbd.focused-compile-repair/v1';
+const caseSetupKind = 'kbd.focused-case-setup-recovery/v1';
 const toolPin = 'tool.sha256';
 const cacheInput = 'offline-cache-inventory.json';
 const sourceInput = 'source-inventory.json';
@@ -85,11 +89,13 @@ function issue(w, predecessor, corrections, label, kind, extend) {
   const { ctx } = w;
   const before = ctx.inspect();
   const original = before.focusedGrants[predecessor];
-  const failedGateId = original.starts[0];
-  const terminal = before.latestGateReceipts[focused(predecessor)];
+  const failedPosition = kind === caseSetupKind ? 1 : 0;
+  const failedGateId = original.starts[failedPosition];
+  const terminal = before.latestGateReceipts[focused(predecessor, failedPosition)];
   assert.equal(terminal.gateId, failedGateId);
-  const [first] = w.attempt(predecessor).commands;
-  const traceFile = path.join(ctx.phaseDir, 'evidence/items/RECOVERY-001', `focused-${predecessor}`, first.stdout.path);
+  const failed = w.attempt(predecessor).commands[failedPosition];
+  const stream = failedPosition === 1 ? failed.stderr : failed.stdout;
+  const traceFile = path.join(ctx.phaseDir, 'evidence/items/RECOVERY-001', `focused-${predecessor}`, stream.path);
   const trace = fs.readFileSync(traceFile);
   const correctedGrant = structuredClone(original.manifest);
   correctedGrant.nonce += `-${label}`;
@@ -109,12 +115,13 @@ function issue(w, predecessor, corrections, label, kind, extend) {
     changes[file] = { beforeSha256, afterSha256 };
   }
   const packet = {
-    kind, originalGrantSha256: predecessor, failedGateId, failedPosition: 0,
+    kind, originalGrantSha256: predecessor, failedGateId, failedPosition,
     bindingRevision: w.binding.bindingRevision, correctedGrant,
     ownerReview: {
       terminalReceiptSha256: suite.hash(canonical(terminal)),
       tracePath: path.relative(ctx.project, traceFile), traceSha256: suite.hash(trace),
-      traceProvenance: 'Captured stdout from the exact prerequisite gate.',
+      traceProvenance: failedPosition === 1 ? 'Captured stderr from the exact failed case gate.'
+        : 'Captured stdout from the exact prerequisite gate.',
       controllerPath: w.statement.controllerPath, controllerSha256: w.statement.controllerSha256,
       controllerInput: w.statement.controllerInput, controllerInputSha256: w.statement.controllerInputSha256,
       reviewPath: w.statement.reviewPath, reviewSha256: w.statement.reviewSha256,
@@ -144,6 +151,15 @@ function issue(w, predecessor, corrections, label, kind, extend) {
       macFailureSha256: macFailure.sha256,
       linuxReceiptSha256: linuxReceipt.sha256,
       linuxContainerEventsSha256: linuxContainerEvents.sha256,
+    };
+  }
+  if (packet.caseSetupRecovery) {
+    policyFields.caseSetupApproval = {
+      corrections: changes,
+      traceSha256: packet.ownerReview.traceSha256,
+      predecessorAttemptSha256: packet.caseSetupRecovery.predecessorAttempt.sha256,
+      passedPrerequisiteReceiptSha256: packet.caseSetupRecovery.passedPrerequisiteReceiptSha256,
+      terminalReceiptSha256: packet.ownerReview.terminalReceiptSha256,
     };
   }
   const policyRaw = bytes(policyFields);
@@ -494,16 +510,18 @@ function nativeInputs(binding, sourceSha256) {
   };
 }
 
-async function nativeHistory(label) {
+async function nativeHistory(label, { setup = {}, beforeCompile } = {}) {
   const world = await history(label, {
     setup: {
       controllerSource: nativeController,
       behaviorEntry: 'tool.mjs',
       stepEnv: { UAR_B4_FIXTURE_SET: nativeFixture },
       setupInputs: nativeInputs,
+      ...setup,
     },
   });
   const { w } = world;
+  beforeCompile?.(world);
   const request = repair(world, 'prior-compile-repair', { deriveSetup: sourceSha256 => {
     const oldPlan = fs.readFileSync(prepared(w, nativePlan));
     const oldFixture = fs.readFileSync(prepared(w, nativeFixture));
@@ -538,7 +556,7 @@ async function nativeHistory(label) {
   };
 }
 
-function continuation(world, label, { editPlan, editPacket } = {}) {
+function continuation(world, label, { editPlan, editPacket, nextController = continuedController } = {}) {
   const { w, priorPlan, priorFixture, retained } = world;
   const plan = JSON.parse(priorPlan);
   plan.build.macos.buildEnvironment.RUSTC_WRAPPER = '';
@@ -546,7 +564,7 @@ function continuation(world, label, { editPlan, editPacket } = {}) {
   editPlan?.(plan);
   const fixture = JSON.parse(priorFixture);
   fixture.packetStartedMonotonicNs = '3';
-  return issue(w, world.compilerGrant, { 'runner.mjs': continuedController,
+  return issue(w, world.compilerGrant, { 'runner.mjs': nextController,
     [nativePlan]: bytes(plan), [nativeFixture]: bytes(fixture) }, label, nativeKind, (packet, trace) => {
     assert.match(trace.toString('utf8'), /sccache rustc -vV.*shorter than SUN_LEN/);
     packet.ownerReview.controllerInput = nativePlan;
@@ -675,15 +693,258 @@ async function nativeDenied() {
   return { refused, successor, failedBuildBehaviorStarts: 0 };
 }
 
+const caseSupport = 'case-support.mjs';
+const caseSetupTool = `import fs from 'node:fs';
+import { ready } from './case-support.mjs';
+const operation = process.argv[2];
+if (operation === 'case' && !ready) {
+  const {attempt, contractDigest, candidateSourceSha256} = JSON.parse(fs.readFileSync(process.env.UAR_B4_FIXTURE_SET));
+  console.error(JSON.stringify({kind:'uar.b4-guarded-command/v1', commandId:'case',
+    disposition:'BLOCKED', cucumberStarts:0, reason:'disposable launcher export missing',
+    attempt, contractDigest, candidateSourceSha256}));
+  process.exit(51);
+}
+fs.appendFileSync(process.env.ORACLE, JSON.stringify({operation, pid:process.pid})+'\\n');
+`;
+const passedCasePrerequisite = continuedController.replace(
+  "    const result = spawnSync(process.execPath, ['tool.mjs',operation], {stdio:'inherit'});",
+  "    const result = spawnSync(process.execPath, ['tool.mjs',operation], {stdio:'ignore'});",
+).replace(
+  '  }\n  process.exit(0);',
+  `  }
+  const {attemptId, contractDigest, candidateSourceSha256} = plan;
+  console.log(JSON.stringify({kind:'uar.graph06-build-prerequisite/v1', attemptId, contractDigest,
+    candidateSourceSha256, settled:${JSON.stringify([linuxRow, ...remainingBuilds])}}));
+  process.exit(0);`,
+);
+const retainedCasePrerequisite = controller.replace("  console.log('COMPILE_FIXTURE_OK');", `
+  const {build} = JSON.parse(fs.readFileSync(${JSON.stringify(nativePlan)}));
+  const actual = createHash('sha256').update(fs.readFileSync(${JSON.stringify(linuxReceipt)})).digest('hex');
+  if (actual !== build.linux.retainedServerFull.receiptSha256) process.exit(66);
+  console.log(JSON.stringify(build.retainedPrerequisite.result));`);
+
+function refuseWithoutEffects(w, request, reason, label) {
+  const state = w.ctx.inspect();
+  const audit = w.ctx.audit();
+  const physical = w.oracle();
+  suite.refuse(w.recover(request.signed), reason, label);
+  assert.deepEqual(w.ctx.inspect(), state);
+  assert.deepEqual(w.ctx.audit(), audit);
+  assert.deepEqual(w.oracle(), physical);
+}
+
+function refuseUnrelatedReviewedHunk(world) {
+  const label = 'reviewed-hunks-differ';
+  const request = repair(world, label, { editPacket: packet => {
+    const patch = packet.compileRepair.reviewedPatch;
+    const file = path.join(world.w.ctx.project, patch.path);
+    const original = fs.readFileSync(file, 'utf8');
+    const changed = original.replace('let answer: u8 = 7;', 'let answer: u8 = 42;');
+    assert.notEqual(changed, original);
+    fs.writeFileSync(file, changed);
+    patch.sha256 = suite.hash(changed);
+  } });
+  refuseWithoutEffects(world.w, request, /compile repair patch does not match the pinned source bytes/, label);
+}
+
+async function caseSetupHistory(label, { beforeCompile } = {}) {
+  const world = await nativeHistory(label, {
+    beforeCompile,
+    setup: {
+      toolSource: caseSetupTool,
+      setupInputs: (binding, sourceSha256) => {
+        const inputs = nativeInputs(binding, sourceSha256);
+        const fixture = { ...JSON.parse(inputs[nativeFixture]), attempt: 1 };
+        return { ...inputs, [nativeFixture]: bytes(fixture), [caseSupport]: 'export const ready = false;\n' };
+      },
+    },
+  });
+  const { w } = world;
+  const predecessor = admit(w, continuation(world, 'prior-native-continuation', {
+    nextController: passedCasePrerequisite,
+  }), 'admit the native continuation before the blocked case');
+  suite.success(w.runItem(predecessor), 'run the native prerequisite and blocked case');
+  const attempt = w.attempt(predecessor);
+  const [passed, failed] = attempt.commands;
+  assert.deepEqual(attempt.commands.map(step => [step.commandId, step.outcome, step.exitCode]), [
+    ['prepare', 'passed', 0], ['case', 'failed', 51],
+  ]);
+  assert.deepEqual(operations(w), ['prepare', 'prepare', linuxRow, 'prepare', ...remainingBuilds]);
+  w.record(predecessor, 'NOT_EXERCISED', 'The signed native prerequisite passed and the case never started.');
+  assert.equal(w.observation(predecessor).entry.status, 'NOT_EXERCISED');
+
+  const attemptDir = path.join(w.ctx.phaseDir, 'evidence/items', w.manifest.scenarioId, `focused-${predecessor}`);
+  const priorResult = JSON.parse(fs.readFileSync(path.join(attemptDir, passed.stdout.path)));
+  const guard = JSON.parse(fs.readFileSync(path.join(attemptDir, failed.stderr.path), 'utf8').split('\n')[0]);
+  assert.equal(guard.cucumberStarts, 0);
+  assert.deepEqual(priorResult.settled, [linuxRow, ...remainingBuilds]);
+  return {
+    ...world, predecessor, attemptDir, priorResult, passed, failed, guard,
+    priorCasePlan: fs.readFileSync(prepared(w, nativePlan)),
+    priorCaseFixture: fs.readFileSync(prepared(w, nativeFixture)),
+    lineage: [...world.lineage, predecessor],
+  };
+}
+
+function issueCaseSetup(world, label, { editPlan, editPacket } = {}) {
+  const { w, predecessor, priorResult, priorCasePlan, priorCaseFixture, attemptDir, passed } = world;
+  const result = { gateId: passed.gateId, stdoutSha256: passed.stdout.sha256, result: priorResult };
+  const plan = JSON.parse(priorCasePlan);
+  plan.build.retainedPrerequisite = structuredClone(result);
+  editPlan?.(plan);
+  const fixture = JSON.parse(priorCaseFixture);
+  fixture.packetStartedMonotonicNs = '4';
+  const predecessorAttempt = path.join(attemptDir, 'attempt.json');
+  const receipt = w.ctx.inspect().latestGateReceipts[focused(predecessor)];
+  return issue(w, predecessor, {
+    'runner.mjs': retainedCasePrerequisite,
+    [nativePlan]: bytes(plan),
+    [nativeFixture]: bytes(fixture),
+    [caseSupport]: 'export const ready = true;\n',
+  }, label, caseSetupKind, packet => {
+    packet.ownerReview.controllerInput = nativePlan;
+    packet.ownerReview.controllerInputSha256 = suite.hash(priorCasePlan);
+    packet.ownerReview.controllerSha256 = suite.hash(passedCasePrerequisite);
+    packet.ownerReview.failurePoint = 'The case launcher reported zero scenario starts.';
+    packet.ownerReview.localEffects = 'Verify retained receipts before the same case and control.';
+    packet.caseSetupRecovery = {
+      previousPlanPath: anchor(w, `${label}-prior-plan.json`, priorCasePlan).path,
+      previousControllerPath: anchor(w, `${label}-prior-runner.mjs`, passedCasePrerequisite).path,
+      fixture: { input: nativeFixture, previousPath: anchor(w, `${label}-prior-fixture.json`, priorCaseFixture).path },
+      supportInputs: [caseSupport],
+      predecessorAttempt: {
+        path: path.relative(w.ctx.project, predecessorAttempt),
+        sha256: suite.hash(fs.readFileSync(predecessorAttempt)),
+      },
+      passedPrerequisiteReceiptSha256: suite.hash(canonical(receipt)),
+    };
+    editPacket?.(packet);
+  });
+}
+
+async function caseSetupAccepted() {
+  const world = await caseSetupHistory('case-setup-accepted');
+  const { w, predecessor, priorResult, lineage, retained, observation } = world;
+  const before = w.ctx.inspect();
+  const auditBefore = w.ctx.audit();
+  const evidenceBefore = lineage.map(digest => [w.attempt(digest), w.observation(digest)]);
+  const physicalBefore = operations(w);
+  const request = issueCaseSetup(world, 'case-recovery');
+  const successor = admit(w, request, 'admit the verified zero-start case recovery');
+  assert.deepEqual(request.packet.correctedGrant.steps, before.focusedGrants[predecessor].manifest.steps);
+  const admitted = w.ctx.inspect();
+  const admittedAudit = w.ctx.audit();
+  const proof = request.packet.caseSetupRecovery;
+  for (const file of [proof.previousPlanPath, proof.previousControllerPath, proof.fixture.previousPath,
+    request.packet.ownerReview.reviewPath]) {
+    fs.unlinkSync(path.join(w.ctx.project, file));
+  }
+  for (const file of [request.policy, request.signed.authorization, request.signed.signature]) fs.unlinkSync(file);
+  assert.deepEqual(w.ctx.inspect(), admitted);
+  assert.deepEqual(w.ctx.audit(), admittedAudit);
+  assert.deepEqual(operations(w), physicalBefore);
+
+  suite.success(w.runItem(successor), 'run retained prerequisite readback, case and control');
+  const attempt = w.attempt(successor);
+  assert.deepEqual(attempt.commands.map(step => [step.commandId, step.outcome, step.exitCode]),
+    operationOrder.map(id => [id, 'passed', 0]));
+  const successorDir = path.join(path.dirname(world.attemptDir), `focused-${successor}`);
+  const prepOutput = fs.readFileSync(path.join(successorDir, attempt.commands[0].stdout.path));
+  assert.deepEqual(JSON.parse(prepOutput), priorResult);
+  assert.equal(suite.hash(fs.readFileSync(path.join(world.attemptDir, world.passed.stdout.path))),
+    world.passed.stdout.sha256);
+  assert.deepEqual(operations(w), [...physicalBefore, ...operationOrder]);
+  const physical = operations(w);
+  assert.equal(physical.filter(event => event === 'case').length, 1);
+  assert.equal(physical.filter(event => event === 'control').length, 1);
+  for (const row of priorResult.settled) assert.equal(physical.filter(event => event === row).length, 1, row);
+  assert.equal(suite.hash(fs.readFileSync(prepared(w, linuxReceipt))), retained.receiptSha256);
+  assert.equal(suite.hash(fs.readFileSync(prepared(w, linuxBinary))), observation.artifactSha256);
+
+  w.record(successor, 'PASS', 'The same retained build result preceded one case and one dependent control.');
+  assert.equal(w.observation(successor).entry.status, 'PASS');
+  const after = w.ctx.inspect();
+  for (const [index, digest] of lineage.entries()) {
+    assert.deepEqual(after.focusedGrants[digest], before.focusedGrants[digest]);
+    assert.deepEqual(after.latestGateReceipts[focused(digest)], before.latestGateReceipts[focused(digest)]);
+    assert.deepEqual([w.attempt(digest), w.observation(digest)], evidenceBefore[index]);
+  }
+  assert.deepEqual(after.latestGateReceipts[focused(predecessor, 1)], before.latestGateReceipts[focused(predecessor, 1)]);
+  const gates = attempt.commands.map(command => command.gateId);
+  for (const [position, gateId] of gates.entries()) {
+    const receipt = after.latestGateReceipts[focused(successor, position)];
+    assert.equal(receipt.gateId, gateId);
+    assert.equal(receipt.outcome, 'passed');
+  }
+  assert.deepEqual(w.ctx.audit().slice(0, auditBefore.length), auditBefore);
+  assert.equal(recoveries(w.ctx.audit()).length, 6);
+  assert.deepEqual(after.activeGates, {});
+  assert.equal(after.membershipSha256, w.membershipSha256);
+  assert.deepEqual(w.disposition().binding, w.binding);
+  assert.equal(w.ctx.status().phases[w.ctx.phase].changes.C2.tasks.T2.status, 'pending');
+  return {
+    lineage, successor, gates, operations: operationOrder, replayWithoutProofOrPolicy: true,
+    priorBuildGate: world.passed.gateId, priorCaseGate: world.failed.gateId,
+    priorCaseStarts: world.guard.cucumberStarts, retainedBuilds: priorResult.settled, rebuilt: 0,
+    membershipSha256: after.membershipSha256,
+  };
+}
+
+async function caseSetupDenied() {
+  const world = await caseSetupHistory('case-setup-denied', { beforeCompile: refuseUnrelatedReviewedHunk });
+  const { w, attemptDir, failed } = world;
+  const refused = ['reviewed-hunks-differ'];
+  function deny(label, request, reason) {
+    refuseWithoutEffects(w, request, reason, label);
+    refused.push(label);
+  }
+  deny('wrong-passed-prerequisite', issueCaseSetup(world, 'wrong-passed-prerequisite', {
+    editPacket: packet => { packet.caseSetupRecovery.passedPrerequisiteReceiptSha256 = suite.hash('other receipt'); },
+  }), /passed prerequisite receipt does not match/);
+  deny('changed-retained-result', issueCaseSetup(world, 'changed-retained-result', {
+    editPlan: plan => { plan.build.retainedPrerequisite.result.settled.pop(); },
+  }), /outside the retained prerequisite/);
+
+  // The exact gate receipts still match when the archived launcher's guard reports a start.
+  // Re-sign that different witness in the disposable project to reach the zero-start check.
+  const failedStderr = path.join(attemptDir, failed.stderr.path);
+  const predecessorAttempt = path.join(attemptDir, 'attempt.json');
+  const savedTrace = fs.readFileSync(failedStderr);
+  const savedAttempt = fs.readFileSync(predecessorAttempt);
+  try {
+    const [first, ...rest] = savedTrace.toString('utf8').split('\n');
+    const trace = [JSON.stringify({ ...JSON.parse(first), cucumberStarts: 1 }), ...rest].join('\n');
+    const attempt = JSON.parse(savedAttempt);
+    attempt.commands[1].stderr.sha256 = suite.hash(trace);
+    fs.writeFileSync(failedStderr, trace);
+    fs.writeFileSync(predecessorAttempt, bytes(attempt));
+    deny('reported-case-start', issueCaseSetup(world, 'reported-case-start'), /exact blocked zero-start guard/);
+  } finally {
+    fs.writeFileSync(failedStderr, savedTrace);
+    fs.writeFileSync(predecessorAttempt, savedAttempt);
+  }
+  deny('changed-case-command', issueCaseSetup(world, 'changed-case-command', {
+    editPacket: packet => { packet.correctedGrant.steps[1].argv[2] = 'different-case'; },
+  }), /ordered commands differ/);
+
+  const request = issueCaseSetup(world, 'spend-case-recovery');
+  const successor = admit(w, request, 'consume the case recovery edge');
+  deny('duplicate-case-recovery', issueCaseSetup(world, 'duplicate-case-recovery'), /recovery edge is already spent/);
+  assert.deepEqual(operations(w), ['prepare', 'prepare', linuxRow, 'prepare', ...remainingBuilds]);
+  return { refused, successor, behaviorStarts: 0 };
+}
+
 let evidence;
 try {
-  const checks = nativeMode ? { accepted: nativeAccepted, denied: nativeDenied } : { accepted, denied };
+  const checks = caseMode ? { accepted: caseSetupAccepted, denied: caseSetupDenied }
+    : nativeMode ? { accepted: nativeAccepted, denied: nativeDenied } : { accepted, denied };
   evidence = await checks[mode]();
 } finally {
   await suite.cleanup();
   fs.rmSync(scratch, { recursive: true });
 }
+const schema = caseMode ? 'kbd.focused-case-setup-recovery-proof/v1'
+  : nativeMode ? 'kbd.focused-native-build-continuation-proof/v1' : 'kbd.focused-compile-repair-proof/v1';
 console.log(JSON.stringify({
-  schema: nativeMode ? 'kbd.focused-native-build-continuation-proof/v1' : 'kbd.focused-compile-repair-proof/v1',
-  scenarioId: nativeMode ? 'NATIVE-001' : 'COMPILE-001',
+  schema, scenarioId: caseMode ? 'CASE-SETUP-001' : nativeMode ? 'NATIVE-001' : 'COMPILE-001',
   mode, candidateSha256, status: 'PASS', evidence }));
