@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.23.0] - 2026-12-01
+
+- Native CLI 1.19.0 isolates the receipt-identity and closure eligibility predicates for Rust-to-Lean verification. The record adapter no longer runs a phase-wide readiness check before admitting a specific receipt. No inference or Lean runtime dependency is introduced.
+
 ## [1.22.0] - 2026-11-30
 
 - The native CLI 1.18.0 adds `prometheus kbd validation recover-focus`. An operator can authorize one corrected prerequisite after a setup failure when an independent verifier confirms no physical work started and the runner settled. The journal preserves both attempts. [Operator guide](docs/guide/kbd-focused-prerequisite-recovery.md) · [#275](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/275)

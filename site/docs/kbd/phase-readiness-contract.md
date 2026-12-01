@@ -70,6 +70,33 @@ any phase that is already closed.
 5. Collect scenario evidence keyed to the adopted contract digest and current
    run.
 
+## Record one result without closing the phase
+
+In Full 1.23.0 (native CLI 1.19.0), recording a signed scenario receipt
+and deciding whether the phase can close are separate operations. The
+receipt is checked against the named phase, scenario, and latest attempt.
+The writer still checks the expected journal revision, the evidence and
+the applicable authorization. Whole-phase readiness is evaluated after
+admission, not as a prerequisite for recording that individual result.
+
+If A and B both block closure, read the current worklist with
+`prometheus kbd phase readiness --id phase-id --json`. Run the adopted check
+for A and record its current signed receipt. B can still block closure
+without preventing A from being recorded. Work on B next; do not rerun A
+unless its own evidence is invalidated. Once the blocking items are
+resolved, use the normal authorized close path. Never infer closure from
+a successful item record.
+
+### What Lean 4 adds
+
+Lean checks two pure predicates extracted from the same Rust source used by
+the CLI: a receipt must match the current item and attempt, and readiness
+cannot recommend closure with unresolved items or another hard gate. Lean is
+not an installation dependency. The proof does not certify the journal,
+signatures, permissions or deployed behavior. VLBV exercises the actual
+release surfaces and supplies evidence for the Outcome Story. KnowDecision
+is separate and not required.
+
 ## Evidence-bound closure
 
 Closure has **one authority**: the typed canonical runtime (issue #192).

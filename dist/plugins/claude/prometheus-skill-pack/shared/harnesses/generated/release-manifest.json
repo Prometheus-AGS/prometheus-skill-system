@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "sourceVersion": "1.22.0",
+  "sourceVersion": "1.23.0",
   "contractSchemaVersion": "hook-contract-v1",
   "dispatcherAbi": "hook-runtime-v1",
   "dispatcherInterpreter": "bash",
@@ -228,7 +228,7 @@
     },
     {
       "path": "shared/scripts/kbd-item-run.mjs",
-      "sha256": "56a3849cb938311da1c8d9bc5b659511414bc1c882fb48782af17b34c0af9edc",
+      "sha256": "6cbc39afcd5dbf03cc45a918301ddb47f237e69c70048fb4bc83ae10893f71a7",
       "executable": true
     },
     {
@@ -592,5 +592,5 @@
       "executable": true
     }
   ],
-  "bundleId": "8bf270adaa56ac38a285b62556a1e82806b2911dea44411bdf008e5ecde54bd9"
+  "bundleId": "5e234e08fcdde66b66101f9e002544e70f8d794db6bb5daaec6c2cb8eeba1b59"
 }
