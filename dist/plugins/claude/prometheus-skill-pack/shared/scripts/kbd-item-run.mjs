@@ -25,7 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
-  ATTEMPT_SCHEMA, CLOSURE_INPUT, LEDGER_DIR, OBSERVATION_SCHEMA, VERDICTS, composeEvidence, deriveWorklist, gateId,
+  ATTEMPT_SCHEMA, CLOSURE_INPUT, LEDGER_DIR, OBSERVATION_SCHEMA, VERDICTS, composeEvidence, candidateDispatchBlocked, deriveWorklist, gateId,
   focusedAttemptSelection, focusedBindingBlocker, focusedCommands, focusedGrantFor, focusedInputBlocker,
   focusedPassBlocker, focusedReceiptFor, focusedRecoveryBlocker, focusedSourceDigestMatches, frozenRepairApproval,
   hashFile, isDigest, isSafeId, prerequisiteMarker, readJson, readLedger, receiptFor, renderLines, repairAttemptCount, selectCommands,
@@ -466,6 +466,10 @@ function runItem() {
   } else {
     const item = worklistOf(context).open.find(entry => entry.id === scenarioId);
     if (!item) refuse(`${scenarioId} is not an open item of phase ${phase}`);
+    if (item.candidateGrant && candidateDispatchBlocked(item.reason)) refuse(`${scenarioId}: ${item.reason}; ${item.nextAction}`);
+    if (item.candidateGrant && grant !== item.candidateGrant) {
+      refuse(`${scenarioId}: use the admitted candidate-specific grant; ${item.nextAction}`);
+    }
     if (item.reason.startsWith('unsettled')) refuse(`${scenarioId}: ${item.reason}; ${item.nextAction}`);
   }
   if (grant) return runFocused(context, scenarioId, grant);

@@ -20,6 +20,7 @@ use std::path::Path;
 
 mod case_setup;
 mod native_build;
+mod requalification;
 #[cfg(unix)]
 mod patch_provenance;
 use case_setup::{CaseSetupRetry, CASE_REPAIR_KIND, CASE_SETUP_KIND};
@@ -318,7 +319,13 @@ pub(crate) fn check_recovery_binding(
     state: &RuntimeState,
     grant: &FocusedGrantRecord,
 ) -> Result<()> {
-    let manifest = parse_manifest(&grant.authority.manifest_raw)?;
+    let raw = &grant.authority.manifest_raw;
+    let revision = if let Some(positive) = requalification::parse(raw)? {
+        positive.validate_membership(state)?;
+        positive.binding_revision
+    } else {
+        parse_manifest(raw)?.binding_revision
+    };
     let phase = &grant.manifest.phase_id;
     if state
         .phase_closure
@@ -326,7 +333,7 @@ pub(crate) fn check_recovery_binding(
         .get(phase)
         .and_then(|p| p.binding.as_ref())
         .map(|binding| binding.binding_revision)
-        != Some(manifest.binding_revision)
+        != Some(revision)
     {
         return Err(refused("parent binding revision has changed"));
     }
@@ -697,8 +704,7 @@ fn settled_prerequisite<'a>(
 // Stream the exact signed inputs through anchored no-follow descriptors before
 // consuming the single recovery. Each focused start still rechecks its bytes.
 #[cfg(unix)]
-fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
-    let grant = &manifest.corrected_grant;
+fn verify_candidate(grant: &FocusedGrant, manifest: Option<&RecoveryManifest>) -> Result<()> {
     use std::io::Read;
     use std::os::unix::fs::PermissionsExt;
     let origin = crate::ProjectionDirectory::open(Path::new("/"))?;
@@ -754,7 +760,7 @@ fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
         Ok(())
     };
     for (name, expected) in &grant.input_digests {
-        let setup_limit = manifest
+        let setup_limit = manifest.and_then(|manifest| manifest
             .owner_review
             .as_ref()
             .filter(|review| {
@@ -774,7 +780,7 @@ fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
                 } else {
                     MAX_SETUP_BYTES
                 }
-            });
+            }));
         verify(&prepared, Path::new(name), expected, setup_limit)?;
     }
     let mut checked = BTreeSet::new();
@@ -790,7 +796,7 @@ fn verify_candidate(manifest: &RecoveryManifest) -> Result<()> {
 }
 
 #[cfg(not(unix))]
-fn verify_candidate(_: &RecoveryManifest) -> Result<()> {
+fn verify_candidate(_: &FocusedGrant, _: Option<&RecoveryManifest>) -> Result<()> {
     Err(refused("unsupported focused candidate isolation"))
 }
 
@@ -1048,6 +1054,9 @@ pub(crate) fn prepare(
     snapshot: &str,
     root: &Path,
 ) -> Result<RecoveryRecord> {
+    if let Some(positive) = requalification::parse(&authority.manifest_raw)? {
+        return positive.prepare(state, authority, snapshot, root);
+    }
     let manifest = parse_manifest(&authority.manifest_raw)?;
     let authority = scope_authority::verify_payload(authority, &manifest.corrected_grant.approver)?;
     let prepared_root = Path::new(&manifest.corrected_grant.prepared_root);
@@ -1084,7 +1093,7 @@ pub(crate) fn prepare(
         }
     };
     focused_validation::verify_snapshot(&manifest.corrected_grant, snapshot)?;
-    verify_candidate(&manifest)?;
+    verify_candidate(&manifest.corrected_grant, Some(&manifest))?;
     verify_offline_cache_receipts(&manifest, root, prepared_root)?;
     #[cfg(unix)]
     verify_compile_repair(&manifest, root, prepared_root)?;
@@ -1096,6 +1105,9 @@ pub(crate) fn prepare(
 }
 
 pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result<()> {
+    if let Some(positive) = requalification::parse(&record.authority.manifest_raw)? {
+        return positive.apply(state, record);
+    }
     let manifest = parse_manifest(&record.authority.manifest_raw)?;
     scope_authority::validate_detached_record(
         &record.authority,
@@ -1128,5 +1140,24 @@ pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result
             starts: BTreeMap::new(),
         },
     );
+    Ok(())
+}
+
+
+/// Resolve the real contract digest for exact command/event audit matching.
+pub fn contract_digest(raw: &str) -> Result<String> {
+    match requalification::parse(raw)? {
+        Some(positive) => Ok(positive.corrected_grant.contract_digest),
+        None => Ok(parse_manifest(raw)?.corrected_grant.contract_digest),
+    }
+}
+
+/// Verify the immutable candidate before spending each of its three positions.
+pub fn verify_requalification_start(project: &Path, record: &FocusedGrantRecord, position: u32) -> Result<()> {
+    if record.recovered_from.is_some() {
+        if let Some(positive) = requalification::parse(&record.authority.manifest_raw)? {
+            positive.verify_start(project, position)?;
+        }
+    }
     Ok(())
 }
