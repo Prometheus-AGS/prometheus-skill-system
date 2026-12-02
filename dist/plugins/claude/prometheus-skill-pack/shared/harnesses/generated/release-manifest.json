@@ -228,7 +228,7 @@
     },
     {
       "path": "shared/scripts/kbd-item-run.mjs",
-      "sha256": "6cbc39afcd5dbf03cc45a918301ddb47f237e69c70048fb4bc83ae10893f71a7",
+      "sha256": "11f4c62818bc38095a0cdf0be5605c2c8e18e4f659cadfd06d1d86a9eb2e7a78",
       "executable": true
     },
     {
@@ -308,7 +308,7 @@
     },
     {
       "path": "shared/scripts/lib/kbd-worklist.mjs",
-      "sha256": "202e2ce28268a7190e60f0f95329fc285c256722dcf13be8b9e86f6c61762a18",
+      "sha256": "9fca36f3c0a18b3076f739e5e69ea9b24e36240d99d57018b2e8b244879b671e",
       "executable": false
     },
     {
@@ -592,5 +592,5 @@
       "executable": true
     }
   ],
-  "bundleId": "5e234e08fcdde66b66101f9e002544e70f8d794db6bb5daaec6c2cb8eeba1b59"
+  "bundleId": "5d9ea3dff0d96f9c9453519cc6de0f5feac322158859d95016b504efd9831bec"
 }
