@@ -1806,7 +1806,7 @@ async fn gate_run(
         return Err(anyhow!("kbd gate run requires an argv command after --"));
     }
     let state = state_or_replay(client, runtime).await?;
-    let focused = validation::focused_gate(&state, scope, kind, command)?;
+    let focused = validation::focused_gate(root, &state, scope, kind, command)?;
     let frozen_repair = if focused.is_none() && kind == GateKind::Integration {
         validation::prepare_frozen_repair(root, &state, scope, command)?
     } else {
@@ -2770,8 +2770,8 @@ fn matches_audited_command(command: &CommandKind, event: &EventKind) -> bool {
             EventKind::FocusedValidationRecovered { recovery },
         ) => recovery.authority.manifest_raw == authority.manifest_raw
             && recovery.authority.signature == authority.signature
-            && kbd_runtime::focused_recovery::parse_manifest(&authority.manifest_raw)
-                .is_ok_and(|manifest| manifest.corrected_grant.contract_digest
+            && kbd_runtime::focused_recovery::contract_digest(&authority.manifest_raw)
+                .is_ok_and(|digest| digest
                     == format!("{:x}", Sha256::digest(snapshot.as_bytes()))),
         (
             CommandKind::BlockerRecord { blocker },

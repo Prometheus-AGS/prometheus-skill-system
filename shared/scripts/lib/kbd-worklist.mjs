@@ -499,6 +499,9 @@ function classicBlocker(entries) {
   return null;
 }
 
+export const candidateDispatchBlocked = reason =>
+  reason.startsWith('unsettled') || reason.startsWith('gate-blocked') || reason === 'blocked-observation';
+
 /**
  * Derive the open and cleared items of a phase.
  * @param {{snapshot: object, status: object, binding: object, phase: string, phaseDir: string,
@@ -533,17 +536,37 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
     } else {
       reason = 'never-run';
     }
+    const priorGrant = source?.entry?.attempt?.focusedGrantSha256;
+    let candidateGrant;
+    if (priorGrant) {
+      const pending = unusedGrants.find(([, record]) => {
+        if (record.recoveredFrom !== priorGrant || record.manifest.scenarioId !== scenarioId
+          || record.manifest.ownerChange !== status.activePath?.changeId
+          || record.manifest.ownerTask !== status.activePath?.taskId) return false;
+        try {
+          const raw = record.authority.manifestRaw;
+          return sha256(raw) === record.authority.manifestSha256
+            && JSON.parse(raw).kind === 'kbd.focused-candidate-requalification/v1';
+        } catch {
+          return false;
+        }
+      });
+      if (pending) {
+        [candidateGrant] = pending;
+        reason ??= 'candidate-requalification-pending';
+      }
+    }
     if (reason) {
-      const priorGrant = source?.entry?.attempt?.focusedGrantSha256;
       const grants = unusedGrants.filter(([, record]) => record.manifest.scenarioId === scenarioId
         && (record.recoveredFrom
           ? record.recoveredFrom === priorGrant && record.manifest.ownerChange === status.activePath?.changeId
             && record.manifest.ownerTask === status.activePath?.taskId
           : reason === 'never-run'));
-      const action = grants.length === 1
+      const candidateBlocked = candidateGrant && candidateDispatchBlocked(reason);
+      const action = grants.length === 1 && !candidateBlocked
         ? `kbd-item-run.mjs run --phase ${phase} --item ${scenarioId} --grant ${grants[0][0]}`
         : nextAction(reason, phase, scenarioId, boundary, focused);
-      open.push({ id: scenarioId, reason, boundary, nextAction: action });
+      open.push({ id: scenarioId, reason, boundary, nextAction: action, ...(candidateGrant && { candidateGrant }) });
     } else cleared.push({ id: scenarioId, ...source });
   }
   return { phase, contractDigest: binding.contractDigest, open, cleared };
