@@ -97,6 +97,38 @@ signatures, permissions or deployed behavior. VLBV exercises the actual
 release surfaces and supplies evidence for the Outcome Story. KnowDecision
 is separate and not required.
 
+## Requalify a settled focused validation
+
+A focused pass belongs to the candidate that produced its evidence. To qualify a
+different Git candidate, the enrolled operator can sign one successor grant under
+the existing phase, scenario and owner. The predecessor must have three distinct,
+settled passing receipts. The authorization binds those receipts, the current
+adopted binding and frozen membership, the new commit and tree, and a fresh
+prepared root with verified candidate inputs. The successor cannot serve as
+a predecessor for another requalification. Candidate verification requires
+Unix file identity.
+
+Submit the signed authorization through the native writer and keep the
+returned `grantSha256`. Check the digest against the focused item worklist
+before dispatching. Phases that opted into scenario admission show canonical
+readiness in the worklist command. Run these commands separately with the same
+qualified `prometheus` CLI on PATH. Worklist exit code 8 means items remain open.
+
+```text
+prometheus kbd validation recover-focus --authorization candidate.json --signature candidate.json.sig
+node "<pack-root>/shared/scripts/kbd-item-run.mjs" worklist --phase <phase-id>
+node "<pack-root>/shared/scripts/kbd-item-run.mjs" run --phase <phase-id> --item <scenario-id> --grant <successor-digest>
+```
+
+Preparation settles first, followed by the same adopted case and its dependent
+negative control. The writer rejects stale, duplicate, out-of-order or broadened
+authority. The predecessor and its receipts stay in history, and the successor
+records its own receipts without changing the frozen parent scope. Use the
+normal authorized phase-close path once the current evidence is ready.
+
+See the [candidate requalification requirement](https://github.com/Prometheus-AGS/prometheus-skill-system/blob/main/openspec/specs/kbd-phase-consistency/spec.md#requirement-requalify-one-exact-git-candidate-after-a-settled-focused-pass)
+and the [focused prerequisite recovery guide](https://github.com/Prometheus-AGS/prometheus-skill-system/blob/main/docs/guide/kbd-focused-prerequisite-recovery.md).
+
 ## Evidence-bound closure
 
 Closure has **one authority**: the typed canonical runtime (issue #192).

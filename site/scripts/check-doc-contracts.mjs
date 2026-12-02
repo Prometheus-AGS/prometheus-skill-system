@@ -50,8 +50,11 @@ for (const [label, file] of [
 ]) {
   if (json(file).version !== release) failures.push(`${label} is not version ${release}`);
 }
-if (sitePackage.scripts?.['build:deploy'] !== 'npm run generate:catalog && docusaurus build') {
-  failures.push('Pages build:deploy does not generate the skills catalog before packaging');
+if (
+  sitePackage.scripts?.['build:deploy'] !==
+  'npm run generate:catalog && npm --prefix .. run docs:sync && docusaurus build'
+) {
+  failures.push('Pages build:deploy must generate the skills catalog and runtime reference before packaging');
 }
 if (!sitePackage.scripts?.['docs:check']?.includes('check:mermaid')) {
   failures.push('docs:check does not validate Mermaid source');
