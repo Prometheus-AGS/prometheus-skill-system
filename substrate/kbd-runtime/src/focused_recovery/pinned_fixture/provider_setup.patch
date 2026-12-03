@@ -1,0 +1,83 @@
+--- a/peer
++++ b/peer
+@@ -86,7 +86,21 @@
+       const promptDigest = typeof system === 'string' ? sha(system) : null;
+       let text = null;
+       let toolCall = null;
+-      if (promptDigest === claimPrompt || promptDigest === skillPrompt) {
++      if (active.variant === 'verification') {
++        assert.equal(active.rows.length, 1);
++        assert.equal(messages.length, 1);
++        assert.equal(messages[0].role, 'user');
++        if (Array.isArray(user)) {
++          assert.equal(user.length, 1);
++          assert.equal(user[0].type, 'text');
++          assert.equal(user[0].text, 'Reply with OK.');
++        } else {
++          assert.equal(user, 'Reply with OK.');
++        }
++        assert.deepEqual(body.tools ?? [], []);
++        row.role = 'verification';
++        text = 'OK';
++      } else if (promptDigest === claimPrompt || promptDigest === skillPrompt) {
+         assert.equal(messages.length, 2);
+         assert.equal(messages[1].role, 'user');
+         assert.equal((body.tools ?? []).length, 0);
+@@ -166,6 +180,9 @@
+   }
+   return {
+     baseUrl: 'http://127.0.0.1:' + server.address().port + '/v1',
++    armVerification(wireModel) {
++      reset({ variant: 'verification', wireModel });
++    },
+     arm({ fixture, wireModel, variant, routingSkills, checkpointTool }) {
+       assert.match(fixture.id, /^K(0[1-9]|1[0-2])$/);
+       assert.ok(typeof fixture.candidateAnswer === 'string');
+--- a/error-capture
++++ b/error-capture
+@@ -34,8 +34,13 @@
+     const response = await fetch(url, { method, headers: { Accept: 'application/json', 'x-uar-workspace-id': workspaceId,
+       ...(!multipart && payload !== undefined && { 'Content-Type': 'application/json' }), ...extraHeaders },
+     body: multipart ? payload : JSON.stringify(payload), redirect: 'error', credentials: 'omit', cache: 'no-store', signal });
+-    assert.ok([status].flat().includes(response.status), `Knowledge fixture ${method} ${url.pathname} returned ${response.status}`);
+     const raw = await response.text();
++    if (![status].flat().includes(response.status)) {
++      if (method === 'POST' && url.pathname === '/v1/chat/completions' && response.status === 422) {
++        console.error('Knowledge chat HTTP 422 response body: ' + JSON.stringify(raw));
++      }
++      assert.fail(`Knowledge fixture ${method} ${url.pathname} returned ${response.status}`);
++    }
+     let body = raw;
+     if (!raw) body = null;
+     else if (response.headers.get('content-type')?.includes('json')) body = JSON.parse(raw);
+--- a/verification
++++ b/verification
+@@ -27,6 +27,20 @@
+   const { identities } = runtime.knowledgeBindings;
+   assert.notEqual(identities.A.ownerKey, identities.B.ownerKey);
+   const api = knowledgeRequests(identities.A, workspaceId, signal);
++  const model = '@MODEL@';
++  const providerPath = '/api/uar/providers/@PROVIDER@';
++  const provider = (await api(providerPath)).body;
++  assert.equal(provider.id, '@PROVIDER@');
++  assert.equal(provider.base_url, peer.baseUrl);
++  const priorProof = provider.model_verifications[model];
++  let verification = priorProof;
++  if (!priorProof) {
++    peer.armVerification(model);
++    const { body } = await api(providerPath + '/test', 'POST', { model, output_token_cap: 128 });
++    assert.deepEqual([body.ok, body.provider_id, body.model_id, body.received_text], [true, '@PROVIDER@', model, true]);
++    verification = (await api(providerPath)).body.model_verifications[model];
++  }
++  assert.match(verification?.configuration_digest ?? '', /^[a-f0-9]{64}$/);
+   const provenance = (await api('/api/uar/settings/embedding/provenance')).body;
+   assert.deepEqual(provenance.space, embeddingSpace);
+   assert.ok(provenance.status === 'serving' && provenance.provenance?.asset_manifest_sha256 === assetsSha256
+@@ -42,5 +56,6 @@
+     rows.push(await collectKnowledgeRun({ runtime, workspaceId, fixture: entries[0], variant: restored ? 'restored' : 'fresh',
+       peer, toolPeer, signal: rowSignal }));
+   }
+-  return { owners: { A: identities.A.ownerKey, B: identities.B.ownerKey }, provenance, rows };
++  return { owners: { A: identities.A.ownerKey, B: identities.B.ownerKey }, provenance, rows,
++    providerVerification: { provider: '@PROVIDER@', model, reused: Boolean(priorProof), proof: verification } };
+ }
