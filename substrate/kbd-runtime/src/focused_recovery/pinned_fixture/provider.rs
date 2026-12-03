@@ -134,27 +134,7 @@ impl ProviderSetup {
         {
             return Err(refused("provider review does not approve the exact failed grant, patch and three helper edits"));
         }
-        let observation = Path::new(&retry.predecessor_attempt.path).with_file_name("observation.json");
-        let observation = super::super::case_setup::read_json(project,
-            observation.to_str().ok_or_else(|| refused("invalid predecessor observation path"))?, observation_digest)?;
-        let attempt = super::super::case_setup::read_json(project, &retry.predecessor_attempt.path, &retry.predecessor_attempt.sha256)?;
-        let case = &attempt["commands"][0];
-        let captures = [&case["stdout"], &case["stderr"]];
-        let outputs = observation["evidenceFiles"].as_array().map(Vec::as_slice).unwrap_or_default();
-        if observation["schema"] != "kbd.item-observation/v1" || observation["attemptId"] != retry.original_grant_sha256
-            || observation["entry"]["id"] != retry.corrected_grant.scenario_id || observation["entry"]["status"] != "BLOCKED"
-            || outputs.len() != captures.len()
-            || !captures.iter().all(|c| outputs.iter().any(|f| c["path"] == f["path"] && c["sha256"] == f["sha256"]))
-        {
-            return Err(refused("carried observation must identify this blocked attempt and its exact output"));
-        }
-        let sources = observation["sourceDigests"].as_object().filter(|m| !m.is_empty())
-            .ok_or_else(|| refused("carried observation needs its original source evidence"))?;
-        for (path, digest) in sources {
-            let digest = digest.as_str().filter(|s| is_digest(s)).ok_or_else(|| refused("invalid carried source digest"))?;
-            if !relative(path) { return Err(refused("invalid carried source path")); }
-            crate::recovery_attestation::verify_artifact(project, path, digest)?;
-        }
+        retry.verify_observation(project, observation_digest)?;
         let bytes = read_pinned(project, &self.patch.path, &self.patch.sha256)?;
         let patch = std::str::from_utf8(&bytes).map_err(|_| refused("provider patch must be UTF-8"))?;
         let patch = ReviewedPatch::parse(patch, changes.keys().copied())?;

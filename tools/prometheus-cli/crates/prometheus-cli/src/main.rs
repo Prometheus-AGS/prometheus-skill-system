@@ -650,6 +650,17 @@ enum KbdGateAction {
 enum KbdValidationAction {
     /// Read validation mode, focused grants, and the exact current membership digest
     Inspect,
+    /// Read one focused grant, its current binding and receipts for one prepared root
+    InspectFocus {
+        #[arg(long)]
+        phase: String,
+        #[arg(long)]
+        scenario: String,
+        #[arg(long)]
+        prepared_root: PathBuf,
+        #[arg(long)]
+        position: u32,
+    },
     /// Freeze the current run inventory under operator authority
     Freeze {
         #[arg(long)]
@@ -1487,6 +1498,8 @@ async fn run() -> Result<()> {
                     use commands::kbd::ValidationAction;
                     commands::kbd::Action::Validation(match action {
                         KbdValidationAction::Inspect => ValidationAction::Inspect,
+                        KbdValidationAction::InspectFocus { phase, scenario, prepared_root, position } =>
+                            ValidationAction::InspectFocus { phase, scenario, prepared_root, position },
                         KbdValidationAction::Freeze { membership_sha256, reason } =>
                             ValidationAction::Freeze { membership_sha256, reason },
                         KbdValidationAction::AuthorizeFocus { authorization, signature } =>

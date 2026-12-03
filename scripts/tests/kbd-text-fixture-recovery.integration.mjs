@@ -191,6 +191,7 @@ function retainFailure(ctx, directory, id, gate, start, expected) {
 
 async function qualify(extension) {
   const textReader = extension?.textReader ?? current;
+  const makeReader = extension?.readerSource ?? readerSource;
   const boundSupport = extension?.support ?? support;
   const boundLauncher = extension?.launcher ?? launcher;
   const boundReader = extension?.reader ?? reader;
@@ -308,7 +309,7 @@ async function qualify(extension) {
       ...extension?.fixture,
     }),
     [boundSupport]: extension?.initial ?? initial,
-    [boundReader]: readerSource(suite.hash(forward)),
+    [boundReader]: makeReader(suite.hash(forward)),
   };
   function stage(name, files) {
     const preparedRoot = fs.realpathSync(fs.mkdtempSync(path.join(ctx.project, name + '-')));
@@ -365,7 +366,7 @@ async function qualify(extension) {
   }
   const originalId = ctx.json(['validation', 'authorize-focus', ...flags(ctx.sign(grant, 'original'))]).grantSha256;
   const first = spend(originalId, 1, message);
-  const diagFiles = { ...baseFiles, [boundSupport]: extension?.diagnosed ?? diagnosed, [boundReader]: readerSource(sha(previous)) };
+  const diagFiles = { ...baseFiles, [boundSupport]: extension?.diagnosed ?? diagnosed, [boundReader]: makeReader(sha(previous)) };
   const diag = { ...grant, ...stage('diagnostic', diagFiles) };
   const fromFailed = (parentId, evidence, next, prior) => ({
     originalGrantSha256: parentId,
@@ -457,7 +458,7 @@ async function qualify(extension) {
   const second = spend(diagId, 2, message + '; ' + fixtureId + ': content');
   checkArchive();
   const before = ctx.inspect();
-  const finalFiles = { ...diagFiles, [boundSupport]: extension?.corrected ?? corrected, [boundReader]: readerSource(sha(textReader)) };
+  const finalFiles = { ...diagFiles, [boundSupport]: extension?.corrected ?? corrected, [boundReader]: makeReader(sha(textReader)) };
   const fixed = { ...diag, ...stage('corrected', finalFiles) };
   const recovery = {
     kind: 'kbd.focused-text-fixture-recovery/v1',
@@ -481,8 +482,8 @@ async function qualify(extension) {
       mode, ctx, suite, current, textReader, fixed, finalFiles, originalId, diagId, textId: id,
       first, second, third, membershipSha256, binding, support: boundSupport, reader: boundReader, fixture, sha, stage,
       edit, spend, ledger, dispatch, deny, recover, launches, checkArchive, summary,
-      selectCandidate: () => { bindLink(cli, current); bindLink(workerReader, current); },
-      readerSource, retain: write,
+      selectCandidate: (binary = current) => { bindLink(cli, binary); bindLink(workerReader, binary); },
+      readerSource: makeReader, retain: write,
     });
   }
   if (mode === 'denied') {
