@@ -418,7 +418,7 @@ fn capture<'a>(record: &'a Value, stream: &str, dir: &Path) -> Result<(&'a str, 
 }
 
 #[cfg(unix)]
-fn read_pinned(root: &Path, path: &str, digest: &str) -> Result<Vec<u8>> {
+pub(super) fn read_pinned(root: &Path, path: &str, digest: &str) -> Result<Vec<u8>> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
 

@@ -67,62 +67,49 @@ pub(super) fn parse(raw: &str) -> Result<Option<Continuation>> {
     Ok(Some(manifest))
 }
 
-impl Continuation {
-    fn validate_support_inputs(&self, launcher: &str) -> Result<()> {
-        let launcher = Path::new(launcher);
-        let directory = launcher.parent().ok_or_else(|| refused("partial case launcher has no parent"))?
-            .join("support");
-        let stem = launcher.file_stem().and_then(|part| part.to_str())
-            .ok_or_else(|| refused("partial case launcher has no filename stem"))?;
-        let prefix = format!("{stem}-");
-        let mut seen = BTreeSet::new();
-        for input in &self.support_inputs {
-            let path = Path::new(input);
-            let named_support = path.file_stem().and_then(|part| part.to_str())
-                .and_then(|part| part.strip_prefix(prefix.as_str()))
-                .is_some_and(|suffix| !suffix.is_empty());
-            if !relative(input) || path.parent() != Some(directory.as_path())
-                || path.extension().and_then(|part| part.to_str()) != Some("mjs")
-                || !named_support || !seen.insert(input) || !self.setup_changes.contains_key(input)
-            {
-                return Err(refused("partial case support corrections must name distinct launcher support modules"));
-            }
-        }
-        Ok(())
-    }
+pub(super) struct CaseLineage<'a> {
+    pub(super) original_grant_sha256: &'a str,
+    pub(super) root_grant_sha256: Option<&'a str>,
+    pub(super) membership_sha256: &'a str,
+    pub(super) failed_gate_id: &'a str,
+    pub(super) failed_receipt_sha256: &'a str,
+    pub(super) binding_revision: u32,
+    pub(super) corrected_grant: &'a FocusedGrant,
+}
 
-    pub(super) fn validate_membership(&self, state: &RuntimeState) -> Result<()> {
-        if state.validation_freeze.as_ref().is_none_or(|frozen| {
-            frozen.run_id != state.run_id || frozen.membership_sha256 != self.membership_sha256
-        }) || crate::validation_freeze::membership_sha256(state)? != self.membership_sha256
-        {
-            return Err(refused("partial case continuation needs the same signed validation freeze"));
-        }
-        Ok(())
+pub(super) fn validate_membership(state: &RuntimeState, membership_sha256: &str) -> Result<()> {
+    if state.validation_freeze.as_ref().is_none_or(|frozen| {
+        frozen.run_id != state.run_id || frozen.membership_sha256 != membership_sha256
+    }) || crate::validation_freeze::membership_sha256(state)? != membership_sha256
+    {
+        return Err(refused("partial case continuation needs the same signed validation freeze"));
     }
+    Ok(())
+}
 
-    fn predecessor<'a>(&self, state: &'a RuntimeState) -> Result<&'a FocusedGrantRecord> {
-        self.validate_membership(state)?;
+impl CaseLineage<'_> {
+    pub(super) fn predecessor<'a>(&self, state: &'a RuntimeState) -> Result<&'a FocusedGrantRecord> {
+        validate_membership(state, self.membership_sha256)?;
         let original = state
             .focused_validation_grants
-            .get(&self.original_grant_sha256)
+            .get(self.original_grant_sha256)
             .ok_or_else(|| refused("partial case continuation has no original grant"))?;
         focused_validation::validate_current(state, original)?;
         focused_validation::check_ordinary_receipts(state, &original.manifest)?;
         let prior = &original.manifest;
-        let corrected = &self.corrected_grant;
+        let corrected = self.corrected_grant;
         let phase = &state.phase_closure.phases[&prior.phase_id];
-        let root_id = self.root_grant_sha256.as_deref();
+        let root_id = self.root_grant_sha256;
         if original.recovered_from.as_deref() != root_id
             || prior.steps.len() != 2
             || original.starts.len() != 1
-            || original.starts.get(&0) != Some(&self.failed_gate_id)
+            || original.starts.get(&0).map(String::as_str) != Some(self.failed_gate_id)
             || phase.binding.as_ref().map(|b| b.binding_revision) != Some(self.binding_revision)
             || state.focused_validation_grants.iter().any(|(id, record)| {
                 let other = &record.manifest;
                 other.prepared_root == corrected.prepared_root
                     || other.nonce == corrected.nonce
-                    || (id != &self.original_grant_sha256
+                    || (id != self.original_grant_sha256
                         && Some(id.as_str()) != root_id
                         && other.run_id == prior.run_id
                         && other.phase_id == prior.phase_id
@@ -163,6 +150,50 @@ impl Continuation {
             return Err(refused("partial case does not match the signed settled failure"));
         }
 
+        Ok(original)
+    }
+}
+
+impl Continuation {
+    fn validate_support_inputs(&self, launcher: &str) -> Result<()> {
+        let launcher = Path::new(launcher);
+        let directory = launcher.parent().ok_or_else(|| refused("partial case launcher has no parent"))?
+            .join("support");
+        let stem = launcher.file_stem().and_then(|part| part.to_str())
+            .ok_or_else(|| refused("partial case launcher has no filename stem"))?;
+        let prefix = format!("{stem}-");
+        let mut seen = BTreeSet::new();
+        for input in &self.support_inputs {
+            let path = Path::new(input);
+            let named_support = path.file_stem().and_then(|part| part.to_str())
+                .and_then(|part| part.strip_prefix(prefix.as_str()))
+                .is_some_and(|suffix| !suffix.is_empty());
+            if !relative(input) || path.parent() != Some(directory.as_path())
+                || path.extension().and_then(|part| part.to_str()) != Some("mjs")
+                || !named_support || !seen.insert(input) || !self.setup_changes.contains_key(input)
+            {
+                return Err(refused("partial case support corrections must name distinct launcher support modules"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_membership(&self, state: &RuntimeState) -> Result<()> {
+        validate_membership(state, &self.membership_sha256)
+    }
+
+    fn predecessor<'a>(&self, state: &'a RuntimeState) -> Result<&'a FocusedGrantRecord> {
+        let original = CaseLineage {
+            original_grant_sha256: &self.original_grant_sha256,
+            root_grant_sha256: self.root_grant_sha256.as_deref(),
+            membership_sha256: &self.membership_sha256,
+            failed_gate_id: &self.failed_gate_id,
+            failed_receipt_sha256: &self.failed_receipt_sha256,
+            binding_revision: self.binding_revision,
+            corrected_grant: &self.corrected_grant,
+        }.predecessor(state)?;
+        let prior = &original.manifest;
+        let corrected = &self.corrected_grant;
         let launcher = prior.steps[0].argv.get(1)
             .filter(|p| relative(p) && p.ends_with(".mjs"))
             .ok_or_else(|| refused("partial case requires a pinned JavaScript launcher argument"))?;
