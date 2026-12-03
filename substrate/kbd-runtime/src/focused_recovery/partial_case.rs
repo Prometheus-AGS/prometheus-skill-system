@@ -103,34 +103,10 @@ impl CaseLineage<'_> {
     pub(super) fn predecessor_with<'a>(&self, state: &'a RuntimeState,
         first_gate: impl FnOnce(&FocusedGrantRecord, &str) -> Result<String>,
     ) -> Result<&'a FocusedGrantRecord> {
-        validate_membership(state, self.membership_sha256)?;
-        let original = state
-            .focused_validation_grants
-            .get(self.original_grant_sha256)
-            .ok_or_else(|| refused("partial case continuation has no original grant"))?;
-        focused_validation::validate_current(state, original)?;
-        focused_validation::check_ordinary_receipts(state, &original.manifest)?;
-        let prior = &original.manifest;
-        let corrected = self.corrected_grant;
-        let phase = &state.phase_closure.phases[&prior.phase_id];
         let root_id = self.root_grant_sha256;
-        if original.recovered_from.as_deref() != root_id
-            || prior.steps.len() != 2
-            || original.starts.len() != 1
-            || original.starts.get(&0).map(String::as_str) != Some(self.failed_gate_id)
-            || phase.binding.as_ref().map(|b| b.binding_revision) != Some(self.binding_revision)
-            || state.focused_validation_grants.iter().any(|(id, record)| {
-                let other = &record.manifest;
-                other.prepared_root == corrected.prepared_root
-                    || other.nonce == corrected.nonce
-                    || (id != self.original_grant_sha256
-                        && Some(id.as_str()) != root_id
-                        && other.run_id == prior.run_id
-                        && other.phase_id == prior.phase_id
-                        && other.scenario_id == prior.scenario_id)
-            })
-        {
-            return Err(refused("partial case predecessor, binding or continuation identity is spent or incompatible"));
+        let original = self.settled_leaf(state, root_id.as_slice())?;
+        if original.recovered_from.as_deref() != root_id {
+            return Err(refused("partial case predecessor does not descend from its signed parent"));
         }
         if let Some(root_id) = root_id {
             let root = state.focused_validation_grants.get(root_id)
@@ -142,6 +118,38 @@ impl CaseLineage<'_> {
             {
                 return Err(refused("partial case retry needs the exact first continuation and its original root"));
             }
+        }
+        Ok(original)
+    }
+
+    /// The caller must authenticate each permitted ancestor and its link to this leaf.
+    pub(super) fn settled_leaf<'a>(&self, state: &'a RuntimeState, ancestors: &[&str]) -> Result<&'a FocusedGrantRecord> {
+        validate_membership(state, self.membership_sha256)?;
+        let original = state
+            .focused_validation_grants
+            .get(self.original_grant_sha256)
+            .ok_or_else(|| refused("partial case continuation has no original grant"))?;
+        focused_validation::validate_current(state, original)?;
+        focused_validation::check_ordinary_receipts(state, &original.manifest)?;
+        let prior = &original.manifest;
+        let corrected = self.corrected_grant;
+        let phase = &state.phase_closure.phases[&prior.phase_id];
+        if prior.steps.len() != 2
+            || original.starts.len() != 1
+            || original.starts.get(&0).map(String::as_str) != Some(self.failed_gate_id)
+            || phase.binding.as_ref().map(|b| b.binding_revision) != Some(self.binding_revision)
+            || state.focused_validation_grants.iter().any(|(id, record)| {
+                let other = &record.manifest;
+                other.prepared_root == corrected.prepared_root
+                    || other.nonce == corrected.nonce
+                    || (id != self.original_grant_sha256
+                        && !ancestors.contains(&id.as_str())
+                        && other.run_id == prior.run_id
+                        && other.phase_id == prior.phase_id
+                        && other.scenario_id == prior.scenario_id)
+            })
+        {
+            return Err(refused("partial case predecessor, binding or continuation identity is spent or incompatible"));
         }
         verify_failed_case(state, prior, self.original_grant_sha256, self.failed_gate_id, self.failed_receipt_sha256)?;
         Ok(original)

@@ -36,6 +36,39 @@ impl<'a> ReviewedPatch<'a> {
         Ok(Self { files })
     }
 
+    /// Apply only the policy's literal changes at unique whole-line source anchors.
+    /// The file and line numbers in a project's review may differ from the template.
+    pub(super) fn verify_at_anchors(&self, role: &str, old: &[u8], new: &[u8]) -> Result<()> {
+        let old = std::str::from_utf8(old).map_err(|_| source_mismatch())?;
+        let mut remaining = *self.files.get(role).ok_or_else(invalid_file_scope)?;
+        let mut expected = Vec::new();
+        let mut cursor = 0;
+        while !remaining.is_empty() {
+            let mut rows = take_hunk(&mut remaining)?.rows;
+            let mut before = Vec::new();
+            let mut after = Vec::new();
+            while !rows.is_empty() {
+                let row = take_row(&mut rows)?;
+                if let Some(bytes) = row.before { before.extend_from_slice(bytes); }
+                if let Some(bytes) = row.after { after.extend_from_slice(bytes); }
+            }
+            if before.is_empty() { return Err(invalid_hunk()); }
+            let needle = std::str::from_utf8(&before).map_err(|_| invalid_hunk())?;
+            let mut matches = old.match_indices(needle).map(|(at, _)| at)
+                .filter(|at| *at == 0 || old.as_bytes()[at - 1] == b'\n');
+            let at = matches.next().ok_or_else(source_mismatch)?;
+            if at < cursor || matches.next().is_some() { return Err(source_mismatch()); }
+            expected.extend_from_slice(&old.as_bytes()[cursor..at]);
+            expected.extend_from_slice(&after);
+            cursor = at + before.len();
+        }
+        expected.extend_from_slice(&old.as_bytes()[cursor..]);
+        if expected != new {
+            return Err(refused("provider fixture correction changed bytes outside its approved setup transformation"));
+        }
+        Ok(())
+    }
+
     pub(super) fn verify_preimage(
         &self,
         path: &str,

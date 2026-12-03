@@ -189,7 +189,11 @@ function retainFailure(ctx, directory, id, gate, start, expected) {
   return { attempt, settlement };
 }
 
-async function qualify() {
+async function qualify(extension) {
+  const textReader = extension?.textReader ?? current;
+  const boundSupport = extension?.support ?? support;
+  const boundLauncher = extension?.launcher ?? launcher;
+  const boundReader = extension?.reader ?? reader;
   assert.equal(sha(previous), '51a6384981d78671949c3b6a90360f036f085da3277d3f92082514ee84b0d268');
   fs.mkdirSync(bin, { mode: 0o700 });
   fs.symlinkSync(suite.node, path.join(bin, 'node'));
@@ -207,7 +211,7 @@ async function qualify() {
     scenarioIds: [scenario],
     argv: [
       suite.node,
-      launcher,
+      boundLauncher,
       id,
       '--format',
       'json:reports/' + id + '.json',
@@ -295,14 +299,16 @@ async function qualify() {
     ORIGINAL_READER: previous,
   };
   const baseFiles = {
-    [launcher]: worker,
+    ...extension?.files,
+    [boundLauncher]: extension?.worker ?? worker,
     [fixture]: JSON.stringify({
       membershipSha256,
       source: { fixtureId, text, job: { generation: 7 } },
-      index: mode === 'accepted' ? 0 : 1,
+      index: extension || mode === 'accepted' ? 0 : 1,
+      ...extension?.fixture,
     }),
-    [support]: initial,
-    [reader]: readerSource(suite.hash(forward)),
+    [boundSupport]: extension?.initial ?? initial,
+    [boundReader]: readerSource(suite.hash(forward)),
   };
   function stage(name, files) {
     const preparedRoot = fs.realpathSync(fs.mkdtempSync(path.join(ctx.project, name + '-')));
@@ -359,7 +365,7 @@ async function qualify() {
   }
   const originalId = ctx.json(['validation', 'authorize-focus', ...flags(ctx.sign(grant, 'original'))]).grantSha256;
   const first = spend(originalId, 1, message);
-  const diagFiles = { ...baseFiles, [support]: diagnosed, [reader]: readerSource(sha(previous)) };
+  const diagFiles = { ...baseFiles, [boundSupport]: extension?.diagnosed ?? diagnosed, [boundReader]: readerSource(sha(previous)) };
   const diag = { ...grant, ...stage('diagnostic', diagFiles) };
   const fromFailed = (parentId, evidence, next, prior) => ({
     originalGrantSha256: parentId,
@@ -368,7 +374,7 @@ async function qualify() {
     membershipSha256,
     bindingRevision: binding.bindingRevision,
     fixtureEnv: 'FIXTURE_SET',
-    diagnostic: { ...edit(prior, next, support), fixtureIdIdentifier: 'fixtureId' },
+    diagnostic: { ...edit(prior, next, boundSupport), fixtureIdIdentifier: 'fixtureId' },
     predecessorAttempt: evidence.attempt,
     settlement: evidence.settlement,
     correctedGrant: next,
@@ -377,7 +383,7 @@ async function qualify() {
     kind: 'kbd.focused-pinned-fixture-continuation/v1',
     ...fromFailed(originalId, first, diag, grant),
     reader: {
-      ...edit(grant, diag, reader),
+      ...edit(grant, diag, boundReader),
       previousCliSha256: suite.hash(forward),
       qualifiedCliSha256: sha(previous),
     },
@@ -411,7 +417,7 @@ async function qualify() {
     }) + '\n',
   );
   const firstInvocation = load(path.join(dir, 'attempt.json'));
-  const sources = [path.join(dir, 'attempt.json'), reportProof, path.join(diag.preparedRoot, launcher)];
+  const sources = [path.join(dir, 'attempt.json'), reportProof, path.join(diag.preparedRoot, boundLauncher)];
   const entryPath = path.join(ctx.base, 'blocked.json');
   write(
     ctx.base,
@@ -451,23 +457,34 @@ async function qualify() {
   const second = spend(diagId, 2, message + '; ' + fixtureId + ': content');
   checkArchive();
   const before = ctx.inspect();
-  const finalFiles = { ...diagFiles, [support]: corrected, [reader]: readerSource(sha(current)) };
+  const finalFiles = { ...diagFiles, [boundSupport]: extension?.corrected ?? corrected, [boundReader]: readerSource(sha(textReader)) };
   const fixed = { ...diag, ...stage('corrected', finalFiles) };
   const recovery = {
     kind: 'kbd.focused-text-fixture-recovery/v1',
     rootGrantSha256: originalId,
     diagnosedFixtureId: fixtureId,
     ...fromFailed(diagId, second, fixed, diag),
-    reader: { ...edit(diag, fixed, reader), previousCliSha256: sha(previous), qualifiedCliSha256: sha(current) },
+    reader: { ...edit(diag, fixed, boundReader), previousCliSha256: sha(previous), qualifiedCliSha256: sha(textReader) },
   };
-  bindLink(cli, current);
-  bindLink(workerReader, current);
+  bindLink(cli, textReader);
+  bindLink(workerReader, textReader);
   assert.deepEqual(ctx.inspect().latestGateReceipts, before.latestGateReceipts);
   const deny = (name, result, pattern) => {
     summary.operation = name;
     suite.refuse(result, pattern, name);
     summary.refusals.push(name);
   };
+  if (extension) {
+    const id = JSON.parse(suite.success(recover(recovery, 'text-recovery'), 'admit text recovery')).grantSha256;
+    const third = spend(id, 3, extension.failure);
+    return extension.continue({
+      mode, ctx, suite, current, textReader, fixed, finalFiles, originalId, diagId, textId: id,
+      first, second, third, membershipSha256, binding, support: boundSupport, reader: boundReader, fixture, sha, stage,
+      edit, spend, ledger, dispatch, deny, recover, launches, checkArchive, summary,
+      selectCandidate: () => { bindLink(cli, current); bindLink(workerReader, current); },
+      readerSource, retain: write,
+    });
+  }
   if (mode === 'denied') {
     const reject = (label, mutate, pattern) => {
       const changed = structuredClone(recovery);
@@ -630,45 +647,49 @@ async function qualify() {
   );
 }
 
-try {
-  await qualify();
-} catch (error) {
-  const marks = path.join(scratch, mode, 'starts.ndjson');
-  if (fs.existsSync(marks)) {
-    summary.starts = fs
-      .readFileSync(marks, 'utf8')
-      .trim()
+export async function runTextFixtureLineage(extension) {
+  try {
+    await qualify(extension);
+  } catch (error) {
+    const marks = path.join(scratch, mode, 'starts.ndjson');
+    if (fs.existsSync(marks)) {
+      summary.starts = fs
+        .readFileSync(marks, 'utf8')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .flatMap((line) => {
+          try {
+            const { step, pid } = JSON.parse(line);
+            return [{ step, pid }];
+          } catch {
+            return [];
+          }
+        });
+    }
+    const bounded = String(error.message)
       .split('\n')
-      .filter(Boolean)
-      .flatMap((line) => {
-        try {
-          const { step, pid } = JSON.parse(line);
-          return [{ step, pid }];
-        } catch {
-          return [];
-        }
-      });
+      .filter((line) => line.startsWith('Error:') || line.startsWith('REFUSED') || line.startsWith('AssertionError'))
+      .slice(0, 4)
+      .map((line) => line.slice(0, 240));
+    const first = String(error.message).split('\n')[0].slice(0, 300);
+    console.error(
+      JSON.stringify({
+        ...summary,
+        verdict: 'FAIL',
+        message: first,
+        details: bounded,
+        location: error.stack
+          ?.split('\n')
+          .find((line) => line.includes('at ') && line.includes('kbd-text-fixture-recovery.integration.mjs'))
+          ?.trim(),
+      }),
+    );
+    process.exitCode = 1;
+  } finally {
+    await suite.cleanup();
+    fs.rmSync(scratch, { recursive: true, force: true });
   }
-  const bounded = String(error.message)
-    .split('\n')
-    .filter((line) => line.startsWith('Error:') || line.startsWith('REFUSED') || line.startsWith('AssertionError'))
-    .slice(0, 4)
-    .map((line) => line.slice(0, 240));
-  const first = String(error.message).split('\n')[0].slice(0, 300);
-  console.error(
-    JSON.stringify({
-      ...summary,
-      verdict: 'FAIL',
-      message: first,
-      details: bounded,
-      location: error.stack
-        ?.split('\n')
-        .find((line) => line.includes('at ') && line.includes('kbd-text-fixture-recovery.integration.mjs'))
-        ?.trim(),
-    }),
-  );
-  process.exitCode = 1;
-} finally {
-  await suite.cleanup();
-  fs.rmSync(scratch, { recursive: true, force: true });
 }
+
+if (fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) await runTextFixtureLineage();

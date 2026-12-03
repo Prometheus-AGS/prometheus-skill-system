@@ -16,6 +16,8 @@ mod source;
 const KIND: &str = "kbd.focused-pinned-fixture-continuation/v1";
 const TEXT_FIXTURE_KIND: &str = "kbd.focused-text-fixture-recovery/v1";
 mod text_fixture;
+mod provider;
+use provider::{ProviderSetup, PROVIDER_KIND};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -29,7 +31,8 @@ pub(super) struct Retry {
     pub(super) membership_sha256: String,
     pub(super) binding_revision: u32,
     fixture_env: String,
-    diagnostic: Diagnostic,
+    diagnostic: Option<Diagnostic>,
+    provider_setup: Option<ProviderSetup>,
     reader: Option<Reader>,
     predecessor_attempt: CacheReceiptAnchor,
     settlement: CacheReceiptAnchor,
@@ -58,11 +61,15 @@ struct Reader {
 pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
     let value = scope_authority::parse_canonical_payload(raw)?;
     let text_repair = value["kind"].as_str() == Some(TEXT_FIXTURE_KIND);
-    if !text_repair && value["kind"].as_str() != Some(KIND) {
+    let provider_repair = value["kind"].as_str() == Some(PROVIDER_KIND);
+    if !text_repair && !provider_repair && value["kind"].as_str() != Some(KIND) {
         return Ok(None);
     }
-    if ["rootGrantSha256", "diagnosedFixtureId"].iter().any(|key| value.get(*key).is_some() != text_repair) {
-        return Err(refused("text fixture recovery requires its own exact parent and diagnosed fixture"));
+    if value.get("rootGrantSha256").is_some() != (text_repair || provider_repair)
+        || value.get("diagnosedFixtureId").is_some() != text_repair
+        || value.get("diagnostic").is_some() == provider_repair
+        || value.get("providerSetup").is_some() != provider_repair {
+        return Err(refused("fixture recovery must use exactly the fields of its selected kind"));
     }
     let retry: Retry = serde_json::from_value(value)
         .map_err(|_| refused("invalid pinned fixture recovery manifest"))?;
@@ -73,20 +80,30 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
             && id.split('/').all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))))) {
         return Err(refused("invalid diagnostic parent or fixture identifier"));
     }
+    if provider_repair {
+        if !retry.root_grant_sha256.as_deref().is_some_and(is_digest) {
+            return Err(refused("provider recovery needs its original root"));
+        }
+        retry.provider_setup()?.validate(&retry)?;
+    } else {
+        let diagnostic = retry.diagnostic()?;
+        if !focused_validation::valid_env_key(&diagnostic.fixture_id_identifier)
+            || !diagnostic.fixture_id_identifier.ends_with("Id")
+            || retry.reader.as_ref().is_some_and(|reader| reader.path == diagnostic.path) {
+            return Err(refused("invalid diagnostic or reader identity"));
+        }
+    }
     if retry.binding_revision == 0 || retry.corrected_grant.steps.len() != 2
         || [&retry.original_grant_sha256, &retry.failed_gate_id, &retry.failed_receipt_sha256,
             &retry.membership_sha256].iter().any(|digest| !is_digest(digest))
         || !focused_validation::valid_env_key(&retry.fixture_env)
-        || !focused_validation::valid_env_key(&retry.diagnostic.fixture_id_identifier)
-        || !retry.diagnostic.fixture_id_identifier.ends_with("Id")
         || [&retry.predecessor_attempt, &retry.settlement].iter()
             .any(|pin| !relative(&pin.path) || !is_digest(&pin.sha256))
         || attempt.file_name().and_then(|v| v.to_str()) != Some("attempt.json")
         || Path::new(&retry.settlement.path).parent() != attempt.parent()
         || retry.predecessor_attempt.path == retry.settlement.path
         || retry.reader.as_ref().is_some_and(|reader| !is_digest(&reader.previous_cli_sha256)
-            || !is_digest(&reader.qualified_cli_sha256) || reader.previous_cli_sha256 == reader.qualified_cli_sha256
-            || reader.path == retry.diagnostic.path)
+            || !is_digest(&reader.qualified_cli_sha256) || reader.previous_cli_sha256 == reader.qualified_cli_sha256)
     {
         return Err(refused("invalid pinned fixture recovery identity, edits or evidence"));
     }
@@ -94,6 +111,14 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
 }
 
 impl Retry {
+    fn diagnostic(&self) -> Result<&Diagnostic> {
+        self.diagnostic.as_ref().ok_or_else(|| refused("missing signed diagnostic operation"))
+    }
+
+    fn provider_setup(&self) -> Result<&ProviderSetup> {
+        self.provider_setup.as_ref().ok_or_else(|| refused("missing signed provider setup repair"))
+    }
+
     pub(super) fn validate_ledger_path(&self, state: &RuntimeState, grant: &FocusedGrant) -> Result<()> {
         let phase = state.phases.get(&grant.phase_id)
             .ok_or_else(|| refused("missing canonical phase for original item ledger"))?;
@@ -116,7 +141,9 @@ impl Retry {
             binding_revision: self.binding_revision,
             corrected_grant: &self.corrected_grant,
         };
-        let original = if self.kind == TEXT_FIXTURE_KIND {
+        let original = if self.kind == PROVIDER_KIND {
+            self.provider_setup()?.predecessor(self, state, &lineage)?
+        } else if self.kind == TEXT_FIXTURE_KIND {
             lineage.predecessor_with(state, |parent, root_id| {
                 let diagnostic = self.parent_diagnostic(state, parent, root_id)?;
                 Ok(diagnostic.failed_gate_id)
@@ -152,9 +179,14 @@ impl Retry {
         let mut expected = prior.clone();
         expected.prepared_root.clone_from(&self.corrected_grant.prepared_root);
         expected.nonce.clone_from(&self.corrected_grant.nonce);
-        let diagnostic = &self.diagnostic;
-        let edits = std::iter::once((&diagnostic.path, &diagnostic.before_sha256, &diagnostic.after_sha256))
-            .chain(self.reader.iter().map(|r| (&r.path, &r.before_sha256, &r.after_sha256)));
+        let mut edits = Vec::new();
+        if let Some(setup) = &self.provider_setup {
+            edits.extend(setup.edits().map(|edit| (&edit.path, &edit.before_sha256, &edit.after_sha256)));
+        } else {
+            let edit = self.diagnostic()?;
+            edits.push((&edit.path, &edit.before_sha256, &edit.after_sha256));
+        }
+        edits.extend(self.reader.iter().map(|r| (&r.path, &r.before_sha256, &r.after_sha256)));
         for (name, before, after) in edits {
             let path = Path::new(name);
             let helper = path.file_stem().and_then(|s| s.to_str()).and_then(|s| s.strip_prefix(prefix))
@@ -193,11 +225,13 @@ impl Retry {
         let new = Path::new(&self.corrected_grant.prepared_root);
         let fixture = &prior.steps[0].env[&self.fixture_env];
         super::case_setup::read_json(old, fixture, &prior.input_digests[fixture])?;
-        if let Some(fixture_id) = &self.diagnosed_fixture_id {
+        if let Some(setup) = &self.provider_setup {
+            setup.verify(self, project, state, old, new, &failure)?;
+        } else if let Some(fixture_id) = &self.diagnosed_fixture_id {
             let assertion = self.verify_original_evidence(project, state)?;
-            source::verify_text_setup(&self.diagnostic, old, new, fixture_id, &failure, &assertion)?;
+            source::verify_text_setup(self.diagnostic()?, old, new, fixture_id, &failure, &assertion)?;
         } else {
-            source::verify_diagnostic(&self.diagnostic, old, new, &failure)?;
+            source::verify_diagnostic(self.diagnostic()?, old, new, &failure)?;
         }
         if let Some(reader) = &self.reader {
             source::verify_reader(reader, old, new)?;
@@ -207,7 +241,7 @@ impl Retry {
 
     #[cfg(unix)]
     pub(super) fn verify_start(&self, project: &Path, state: &RuntimeState) -> Result<()> {
-        if self.kind == TEXT_FIXTURE_KIND {
+        if self.kind == TEXT_FIXTURE_KIND || self.kind == PROVIDER_KIND {
             let parent = state.focused_validation_grants.get(&self.original_grant_sha256)
                 .ok_or_else(|| refused("missing signed diagnostic predecessor"))?;
             return self.verify_evidence_and_edits(project, state, &parent.manifest, None);

@@ -23,9 +23,9 @@ impl Retry {
             || diagnostic.corrected_grant != parent.manifest
             || diagnostic.binding_revision != self.binding_revision
             || diagnostic.membership_sha256 != self.membership_sha256 || diagnostic.fixture_env != self.fixture_env
-            || diagnostic.diagnostic.path != self.diagnostic.path
-            || diagnostic.diagnostic.fixture_id_identifier != self.diagnostic.fixture_id_identifier
-            || diagnostic.diagnostic.after_sha256 != self.diagnostic.before_sha256
+            || diagnostic.diagnostic()?.path != self.diagnostic()?.path
+            || diagnostic.diagnostic()?.fixture_id_identifier != self.diagnostic()?.fixture_id_identifier
+            || diagnostic.diagnostic()?.after_sha256 != self.diagnostic()?.before_sha256
             || old_root.starts_with(new_root) || new_root.starts_with(old_root)
         {
             return Err(refused("text fixture recovery must preserve the original and diagnostic lineage"));
@@ -56,7 +56,7 @@ impl Retry {
         let original = &state.focused_validation_grants[root_id].manifest;
         diagnostic.validate_ledger_path(state, original)?;
         let failure = diagnostic.verify_attempt_and_settlement(project, None)?;
-        let assertion = super::source::verify_diagnostic(&diagnostic.diagnostic, Path::new(&original.prepared_root),
+        let assertion = super::source::verify_diagnostic(diagnostic.diagnostic()?, Path::new(&original.prepared_root),
             Path::new(&parent.manifest.prepared_root), &failure)?;
         if self.reader.is_none() {
             if let Some(old) = &diagnostic.reader {
