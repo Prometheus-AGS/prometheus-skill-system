@@ -434,7 +434,7 @@ fn read_pinned(root: &Path, path: &str, digest: &str) -> Result<Vec<u8>> {
 }
 
 #[cfg(unix)]
-fn read_json(root: &Path, path: &str, digest: &str) -> Result<Value> {
+pub(super) fn read_json(root: &Path, path: &str, digest: &str) -> Result<Value> {
     serde_json::from_slice(&read_pinned(root, path, digest)?)
         .map_err(|_| refused("invalid case setup evidence JSON"))
 }
