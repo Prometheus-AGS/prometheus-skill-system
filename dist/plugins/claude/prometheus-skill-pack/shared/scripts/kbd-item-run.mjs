@@ -8,7 +8,7 @@
 //
 // Usage:
 //   kbd-item-run.mjs worklist --phase <id> [--compose <file>] [--views-only]
-//   kbd-item-run.mjs run      --phase <id> --item <scenarioId> [--grant <sha256>]
+//   kbd-item-run.mjs run      --phase <id> --item <scenarioId> [--grant <sha256> [--resume-zero-start]]
 //   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --entry <file> [--attempt <attemptId>]
 //   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --receipt <checkerGateId> [--reviewer-judgment <file>] [--budget-file <file>]
 //   kbd-item-run.mjs settle   --phase <id> --item <scenarioId> --reason <text> [--gate <gateId>]
@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { preserveZeroStart } from './lib/kbd-worklist-zero-start.mjs';
 import {
   ATTEMPT_SCHEMA, CLOSURE_INPUT, LEDGER_DIR, OBSERVATION_SCHEMA, VERDICTS, composeEvidence, candidateDispatchBlocked, deriveWorklist, gateId,
   focusedAttemptSelection, focusedBindingBlocker, focusedCommands, focusedGrantFor, focusedInputBlocker,
@@ -90,7 +91,8 @@ function nativeInspection(root, status, required) {
     if (required) fail(EXIT.state, 'canonical state changed during validation inspection; read it again');
     return status;
   }
-  return { ...status, focusedGrants: inspected.focusedGrants, latestGateReceipts: inspected.latestGateReceipts, activeGates: inspected.activeGates };
+  return { ...status, focusedGrants: inspected.focusedGrants, latestGateReceipts: inspected.latestGateReceipts, activeGates: inspected.activeGates,
+    membershipSha256: inspected.membershipSha256, validationFreeze: inspected.validationFreeze };
 }
 
 const hasFocusedAttempts = ledger => Object.values(ledger.attempts).some(entries => entries.some(entry => entry.name.startsWith('focused-')));
@@ -398,15 +400,6 @@ function runFocused(context, scenarioId, digest) {
 
   const name = `focused-${digest}`;
   const attemptDir = path.join(context.phaseDir, LEDGER_DIR, scenarioId, name);
-  fs.mkdirSync(path.dirname(attemptDir), { recursive: true });
-  try {
-    fs.mkdirSync(attemptDir);
-  } catch (error) {
-    if (error.code === 'EEXIST') {
-      refuse(`${scenarioId}: focused grant ${digest} already has an attempt; preserve the stub, and any rerun requires a fresh authorized grant`);
-    }
-    throw error;
-  }
   const attempt = {
     schema: ATTEMPT_SCHEMA, attemptId: digest, sequence: (context.ledger.attempts[scenarioId] ?? []).length + 1,
     focusedGrantSha256: digest, state: 'dispatching', createdAt: new Date().toISOString(),
@@ -416,8 +409,35 @@ function runFocused(context, scenarioId, digest) {
     planned: planned.map(entry => ({ commandId: entry.id, kind: entry.kind, scope: entry.scope, argv: entry.argv })),
     commands: [],
   };
+  if (flag('--resume-zero-start')) {
+    const latest = context.ledger.attempts[scenarioId]?.at(-1);
+    if (latest?.name !== name || !Number.isSafeInteger(latest.attempt?.sequence) || latest.attempt.sequence < 1) {
+      refuse('zero-start resume needs the latest original focused attempt');
+    }
+    attempt.sequence = latest.attempt.sequence;
+    const inspected = nativeInspection(context.root, context.status, true);
+    try {
+      attempt.zeroStartResume = preserveZeroStart({ dir: attemptDir, root: context.root,
+        record: focusedGrantFor(inspected, digest), inspected, expected: { ...attempt, firstCwd: planned[0].cwd } });
+    } catch (error) {
+      refuse(error.message);
+    }
+  } else {
+    fs.mkdirSync(path.dirname(attemptDir), { recursive: true });
+    try {
+      fs.mkdirSync(attemptDir);
+    } catch (error) {
+      if (error.code === 'EEXIST') {
+        refuse(`${scenarioId}: focused grant ${digest} already has an attempt; preserve the stub, and any rerun requires a fresh authorized grant`);
+      }
+      throw error;
+    }
+  }
   const persist = () => writeAtomic(path.join(attemptDir, 'attempt.json'), stableJson(attempt));
   persist();
+  // The immutable preflight observation stays in the archive. Retire its
+  // active view only after the new attempt is visibly dispatching.
+  if (attempt.zeroStartResume) fs.unlinkSync(path.join(attemptDir, 'observation.json'));
   for (const step of planned) {
     const facts = dispatch(context, attemptDir, step);
     attempt.commands.push(facts);
@@ -716,5 +736,8 @@ function worklist() {
 }
 
 const commands = { worklist, run: runItem, record: recordObservation, settle, 'close-admitted': closeAdmitted };
+if (flag('--resume-zero-start') && (command !== 'run' || !isDigest(opt('--grant')))) {
+  fail(EXIT.usage, '--resume-zero-start requires run with an exact signed --grant');
+}
 if (!commands[command]) fail(EXIT.usage, `usage: kbd-item-run.mjs worklist|run|record|settle --phase <id> … (see the file header); default closure input is ${CLOSURE_INPUT}`);
 commands[command]();
