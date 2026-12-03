@@ -184,7 +184,7 @@ impl Requalification {
         self.predecessor(state)?;
         state.focused_validation_grants.insert(record.authority.manifest_sha256.clone(), FocusedGrantRecord {
             manifest: self.corrected_grant, authority: record.authority.clone(),
-            recovered_from: Some(self.original_grant_sha256), starts: BTreeMap::new(),
+            recovered_from: Some(self.original_grant_sha256), prerequisite_started_at: None, starts: BTreeMap::new(),
         });
         Ok(())
     }

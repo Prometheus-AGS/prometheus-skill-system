@@ -1,0 +1,115 @@
+--- a/cases
++++ b/cases
+@@ -1,5 +1,5 @@
+ import assert from 'node:assert/strict';
+-import { randomUUID } from 'node:crypto';
++import { createHash, randomUUID } from 'node:crypto';
+ import { setTimeout as delay } from 'node:timers/promises';
+ import { isDeepStrictEqual } from 'node:util';
+ import { ownerEvents } from './runtime-harness-parent-b4-stream-observer.mjs';
+@@ -97,4 +97,40 @@
+-async function startStream({ runtime, workspaceId, runId, signal, revocation = false, allowDenied = false }) {
++// Only emit RC.7 public error codes. A proxy can return arbitrary bytes or an empty denial.
++async function streamRefusal(response) {
++  const limit = 4096;
++  const buffer = Buffer.alloc(limit);
++  let size = 0;
++  let format = 'complete';
++  try {
++    for await (const chunk of response.body ?? []) {
++      const take = Math.min(chunk.length, limit - size);
++      buffer.set(chunk.subarray(0, take), size);
++      size += take;
++      if (take < chunk.length) {
++        format = 'truncated';
++        break;
++      }
++    }
++  } catch {
++    format = 'interrupted';
++  }
++  const bytes = buffer.subarray(0, size);
++  const digest = createHash('sha256').update(bytes).digest('hex');
++  if (format !== 'complete') return { bodyFormat: format, prefixBytes: size, prefixSha256: digest };
++  const receipt = { bodyFormat: size ? 'non-json' : 'empty', bodySha256: digest };
++  if (!size) return receipt;
++  let body;
++  try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
++  catch { return receipt; }
++  receipt.bodyFormat = 'json';
++  const code = body?.code ?? body?.error?.code;
++  receipt.code = ['knowledge_evidence_blocked', 'principal_mismatch', 'GOVERNANCE_DENIED'].includes(code) ? code : 'unrecognized';
++  if (code === 'knowledge_evidence_blocked' && body.error === 'Required knowledge evidence is unavailable') {
++    receipt.reason = body.error;
++  }
++  return receipt;
++}
++
++async function startStream({ runtime, workspaceId, runId, rowId, stage, snapshotPresentAtRetrieval, signal, revocation = false, allowDenied = false }) {
+   assert.match(runId, uuid);
+   const livePath = '/api/uar/runs/' + runId + '/stream?last_event_id=0';
+   const response = await fetch(new URL(livePath, runtime.base), {
+@@ -103,7 +139,11 @@
+     const body = await response.json();
+     return { livePath, liveRefusal: { path: livePath, status: 403, body }, finished: Promise.resolve([]) };
+   }
+-  assert.equal(response.status, 200, 'The candidate did not admit the independent event stream');
++  if (response.status === 403) {
++    const receipt = { rowId, stage, runId, status: response.status, snapshotPresentAtRetrieval, ...await streamRefusal(response) };
++    throw new Error('Knowledge stream refused: ' + JSON.stringify(receipt));
++  }
++  assert.equal(response.status, 200, rowId + ' ' + stage + ': the candidate did not admit the independent event stream');
+   if (revocation) return { livePath, finished: readRevocationStream(response) };
+   return { livePath, finished: (async () => {
+     const events = [];
+@@ -115,5 +155,5 @@
+-async function observeRun({ api, runtime, workspaceId, runId, signal, stream, allowDenied = false }) {
+-  const connected = stream ?? await startStream({ runtime, workspaceId, runId, signal, allowDenied });
++async function observeRun({ api, runtime, workspaceId, runId, rowId, stage, signal, stream, allowDenied = false }) {
++  const connected = stream ?? await startStream({ runtime, workspaceId, runId, rowId, stage, signal, allowDenied });
+   const liveEvents = await connected.finished;
+   const path = '/api/uar/runs/' + runId;
+   const read = async suffix => {
+@@ -176,7 +216,8 @@
+       await Promise.race([peer.waitRouting({ signal: AbortSignal.any([runSignal, AbortSignal.timeout(120_000)]) }), observedError]);
+       const pin = await bindings.readPrivateRetrieval({ conversationId, signal: runSignal });
+       row.cut.retrieval = pin;
+-      stream = await startStream({ runtime, workspaceId, runId: pin.runId, signal: runSignal, revocation: true });
++      stream = await startStream({ runtime, workspaceId, runId: pin.runId, rowId: fixture.id, stage: 'before-revocation',
++        snapshotPresentAtRetrieval: pin.snapshotPresent, signal: runSignal, revocation: true });
+       stream.finished.catch(() => {});
+       row.cut.removal = await removeBoundSource({ api, prepared, source: sources[0], pin });
+       peer.releaseRouting();
+@@ -194,7 +235,7 @@
+     if (chat.status === 200) assert.equal(bodyRunId, runId);
+     if (row.cut.retrieval) assert.equal(runId, row.cut.retrieval.runId);
+     row.chat = { ...chat, runId };
+-    observation = await observeRun({ api, runtime, workspaceId, runId, signal: runSignal, stream, allowDenied: fixture.id === 'K06' });
++    observation = await observeRun({ api, runtime, workspaceId, runId, rowId: fixture.id, stage: restore ? 'predecessor' : 'fresh', signal: runSignal, stream, allowDenied: fixture.id === 'K06' });
+   } finally {
+     operation.abort();
+     await Promise.allSettled([admit, stream?.finished]);
+@@ -221,9 +262,9 @@
+     const resume = await api(sourcePath + '/resume/' + checkpointId, 'POST', { session_id: conversationId }, [200, 403]);
+     row.cut.resume = { ...resume, startedAt };
+     if (resume.status === 200) {
+-      observation = await observeRun({ api, runtime, workspaceId, runId: resume.body.run_id, signal, allowDenied: fixture.id === 'K12' });
++      observation = await observeRun({ api, runtime, workspaceId, runId: resume.body.run_id, rowId: fixture.id, stage: 'resumed', signal, allowDenied: fixture.id === 'K12' });
+     } else {
+-      observation = await observeRun({ api, runtime, workspaceId, runId: sourceRunId, signal, allowDenied: true });
++      observation = await observeRun({ api, runtime, workspaceId, runId: sourceRunId, rowId: fixture.id, stage: 'resume-refused', signal, allowDenied: true });
+       observation.auditEvents = [];
+     }
+     row.cut.afterResumeRunIds = await bindings.readRunInventory({ conversationId, signal });
+--- a/store
++++ b/store
+@@ -42,7 +42,8 @@
+         assert.ok(record.owner_key === presentation && record.run.conversation_id === conversationId
+           && uuid.test(record.run_id) && record.run_id === record.run.run_id && Number.isSafeInteger(record.revision),
+         'The retrieved source belongs to a different run');
+-        return { runId: record.run_id, conversationId, revision: record.revision, ownerKey, sources: projectSources(record.run, ownerKey), observedAt: Date.now() };
++        return { runId: record.run_id, conversationId, revision: record.revision, ownerKey,
++          snapshotPresent: record.run.context.agent_snapshot != null, sources: projectSources(record.run, ownerKey), observedAt: Date.now() };
+       }
+       await delay(50, undefined, { signal: expires });
+     }

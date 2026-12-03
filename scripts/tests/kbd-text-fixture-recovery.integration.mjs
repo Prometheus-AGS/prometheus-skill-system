@@ -239,7 +239,7 @@ async function qualify(extension) {
       'start ' + resource,
     );
   }
-  const contract = ctx.contract({ scenarios: [ctx.scenario(scenario, 'C1/T1', 'control')], commands });
+  const contract = ctx.contract({ scenarios: [ctx.scenario(scenario, 'C1/T1', 'control')], commands: [...commands, ...(extension?.buildCommands ?? [])] });
   const contractFile = path.join(ctx.phaseDir, 'adopted-contract.json');
   fs.writeFileSync(contractFile, JSON.stringify(contract, null, 2) + '\n');
   suite.success(
@@ -299,7 +299,9 @@ async function qualify(extension) {
     READER: workerReader,
     ORIGINAL_READER: previous,
   };
+  const extra = extension?.prepare?.({ctx, binding, membershipSha256, commands}) ?? {};
   const baseFiles = {
+    ...extra.files,
     ...extension?.files,
     [boundLauncher]: extension?.worker ?? worker,
     [fixture]: JSON.stringify({
@@ -307,6 +309,7 @@ async function qualify(extension) {
       source: { fixtureId, text, job: { generation: 7 } },
       index: extension || mode === 'accepted' ? 0 : 1,
       ...extension?.fixture,
+      ...extra.fixture,
     }),
     [boundSupport]: extension?.initial ?? initial,
     [boundReader]: makeReader(suite.hash(forward)),

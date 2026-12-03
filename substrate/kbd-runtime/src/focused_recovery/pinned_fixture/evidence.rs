@@ -100,11 +100,14 @@ impl Retry {
     }
 
     pub(super) fn verify_attempt_and_settlement(&self, project: &Path, expected_exit: Option<i32>) -> Result<String> {
+        self.verify_failed_attempt(project, expected_exit, &self.corrected_grant)
+    }
+
+    pub(super) fn verify_failed_attempt(&self, project: &Path, expected_exit: Option<i32>, grant: &crate::focused_validation::FocusedGrant) -> Result<String> {
         let directory = Path::new(&self.predecessor_attempt.path).parent()
             .ok_or_else(|| refused("predecessor attempt has no evidence directory"))?;
         let evidence = AttemptDirectory { project, directory };
         let attempt: Value = evidence.json(&self.predecessor_attempt)?;
-        let grant = &self.corrected_grant;
         if attempt["schema"] != "kbd.item-attempt/v1" || attempt["state"] != "dispatched"
             || attempt["boundary"] != "B4" || attempt["attemptId"] != self.original_grant_sha256
             || attempt["focusedGrantSha256"] != self.original_grant_sha256

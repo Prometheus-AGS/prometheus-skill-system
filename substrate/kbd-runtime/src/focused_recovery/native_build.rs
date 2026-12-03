@@ -330,10 +330,17 @@ fn verify_same_mac_log(file: std::fs::File, previous: &[u8]) -> Result<()> {
 
 #[cfg(unix)]
 #[derive(Clone, Copy)]
-struct GateWindow { start: i128, end: i128 }
+pub(super) struct GateWindow { start: i128, end: i128 }
 
 #[cfg(unix)]
 impl GateWindow {
+    pub(super) fn started_at(terminal: &GateReceipt, started: chrono::DateTime<chrono::Utc>) -> Result<Self> {
+        let mut window = Self::from_receipt(terminal)?;
+        window.start = started.timestamp_nanos_opt().map(i128::from).filter(|start| *start <= window.end)
+            .ok_or_else(|| refused("invalid native prerequisite gate start"))?;
+        Ok(window)
+    }
+
     fn from_receipt(terminal: &GateReceipt) -> Result<Self> {
         let end = terminal.finished_at.timestamp_nanos_opt().map(i128::from)
             .ok_or_else(|| refused("invalid native prerequisite receipt timestamp"))?;
@@ -344,12 +351,12 @@ impl GateWindow {
         (self.start..=self.end).contains(&time)
     }
 
-    fn file_time(self, file: &std::fs::File) -> Result<i128> {
+    pub(super) fn file_time(self, file: &std::fs::File) -> Result<i128> {
         use std::time::UNIX_EPOCH;
         let timestamp = file.metadata()?.modified()?.duration_since(UNIX_EPOCH)
             .ok().and_then(|value| i128::try_from(value.as_nanos()).ok())
             .filter(|time| self.contains(*time))
-            .ok_or_else(|| refused("native build evidence timestamp lies outside the failed gate"))?;
+            .ok_or_else(|| refused("native build evidence timestamp lies outside its recorded gate"))?;
         Ok(timestamp)
     }
 }
