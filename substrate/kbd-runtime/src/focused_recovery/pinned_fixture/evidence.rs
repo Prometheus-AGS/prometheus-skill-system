@@ -140,6 +140,31 @@ impl Retry {
         String::from_utf8(failure).map_err(|_| refused("original case stderr is not UTF-8"))
     }
 
+    pub(super) fn verify_observation(&self, project: &Path, observation_digest: &str) -> Result<Value> {
+        let observation = Path::new(&self.predecessor_attempt.path).with_file_name("observation.json");
+        let observation = super::super::case_setup::read_json(project,
+            observation.to_str().ok_or_else(|| refused("invalid predecessor observation path"))?, observation_digest)?;
+        let attempt = super::super::case_setup::read_json(project, &self.predecessor_attempt.path, &self.predecessor_attempt.sha256)?;
+        let case = &attempt["commands"][0];
+        let captures = [&case["stdout"], &case["stderr"]];
+        let outputs = observation["evidenceFiles"].as_array().map(Vec::as_slice).unwrap_or_default();
+        if observation["schema"] != "kbd.item-observation/v1" || observation["attemptId"] != self.original_grant_sha256
+            || observation["entry"]["id"] != self.corrected_grant.scenario_id || observation["entry"]["status"] != "BLOCKED"
+            || outputs.len() != captures.len()
+            || !captures.iter().all(|c| outputs.iter().any(|f| c["path"] == f["path"] && c["sha256"] == f["sha256"]))
+        {
+            return Err(refused("carried observation must identify this blocked attempt and its exact output"));
+        }
+        let sources = observation["sourceDigests"].as_object().filter(|m| !m.is_empty())
+            .ok_or_else(|| refused("carried observation needs its original source evidence"))?;
+        for (path, digest) in sources {
+            let digest = digest.as_str().filter(|s| is_digest(s)).ok_or_else(|| refused("invalid carried source digest"))?;
+            if !relative(path) { return Err(refused("invalid carried source path")); }
+            crate::recovery_attestation::verify_artifact(project, path, digest)?;
+        }
+        Ok(observation)
+    }
+
     fn verify_zero_start_archive(&self, evidence: &AttemptDirectory<'_>, resume: Option<&Value>) -> Result<()> {
         let project = evidence.project.strip_prefix(Path::new("/"))
             .map_err(|_| refused("absolute project directory required for archive lookup"))?;

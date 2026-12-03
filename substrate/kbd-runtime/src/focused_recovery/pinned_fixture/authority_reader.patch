@@ -1,0 +1,25 @@
+--- a/reader
++++ b/reader
+@@ -1,12 +1,13 @@
+-  equal(hash(readFileSync(executable)), '@OLD_CLI@',
++  equal(hash(readFileSync(executable)), '@NEW_CLI@',
+     'The qualified KBD executable changed');
+   function inspect(args) {
+-    const result = spawnSync(executable, ['kbd', '--path', project, ...args], { encoding: 'utf8', timeout: 60_000,
+-      maxBuffer: 32 * 1024 * 1024, env: { PATH: '/usr/bin:/bin', PROMETHEUS_KBD_CONTROL_PLANE: '0' } });
++    const result = spawnSync(executable, ['kbd', '--path', project, ...args], { encoding: 'utf8', timeout: 90_000,
++      maxBuffer: 8 * 1024 * 1024, env: { PATH: '/usr/bin:/bin', PROMETHEUS_KBD_CONTROL_PLANE: '0' } });
+     requireBinding(result.status === 0, 'Cannot verify canonical knowledge execution authority');
+     return JSON.parse(result.stdout);
+   }
+-  const state = inspect(['validation', 'inspect']);
+   const owner = '@OWNER@';
+   const scenario = '@SCENARIO@';
++  const state = inspect(['validation', 'inspect-focus', '--phase', phaseId, '--scenario', scenario,
++    '--prepared-root', root, '--position', String(position)]);
+   equal([state.planRevision, state.activePath.phaseId, state.activePath.changeId, state.activePath.taskId,
+@@ -20,3 +21,3 @@
+   equal(grant.steps.map(row => row.commandRef), refs, 'Knowledge focus requires one case and its dependent control');
+-  const { binding } = inspect(['phase', 'disposition', '--id', phaseId, '--json']);
++  const { binding } = state;
+   equal([binding?.planRevision, binding?.contractDigest, binding?.scenarioDigests[scenario]],

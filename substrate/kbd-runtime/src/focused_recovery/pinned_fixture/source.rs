@@ -117,7 +117,7 @@ pub(super) fn verify_text_setup(edit: &Diagnostic, old: &Path, new: &Path,
     Ok(())
 }
 
-pub(super) fn verify_reader(edit: &Reader, old: &Path, new: &Path) -> Result<()> {
+pub(super) fn verify_reader_bytes(edit: &Reader, old: &Path, new: &Path) -> Result<()> {
     let original = source(old, &edit.path, &edit.before_sha256)?;
     let corrected = source(new, &edit.path, &edit.after_sha256)?;
     let before = format!("equal(hash(readFileSync(executable)), '{}',", edit.previous_cli_sha256);
@@ -125,7 +125,7 @@ pub(super) fn verify_reader(edit: &Reader, old: &Path, new: &Path) -> Result<()>
     if original.matches(&before).count() != 1 || original.replacen(&before, &after, 1) != corrected {
         return Err(refused("reader must change only the checked verifier digest literal"));
     }
-    verify_running_reader(edit)
+    Ok(())
 }
 
 pub(super) fn verify_running_reader(edit: &Reader) -> Result<()> {

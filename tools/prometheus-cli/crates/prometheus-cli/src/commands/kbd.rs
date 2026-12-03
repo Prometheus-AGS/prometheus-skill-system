@@ -345,7 +345,7 @@ pub async fn run(path: &str, action: Action) -> Result<()> {
         &action,
         Action::Status { .. }
         | Action::Audit { .. }
-        | Action::Validation(ValidationAction::Inspect)
+        | Action::Validation(ValidationAction::Inspect | ValidationAction::InspectFocus { .. })
         | Action::Conflicts { .. }
         | Action::Claims { .. }
         | Action::Watch { .. }

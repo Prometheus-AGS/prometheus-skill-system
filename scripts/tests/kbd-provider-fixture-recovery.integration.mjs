@@ -6,11 +6,14 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { canonical } from './lib/kbd-phase-closure-adapter.mjs';
 import { runTextFixtureLineage } from './kbd-text-fixture-recovery.integration.mjs';
 
 const { values: { mode } } = parseArgs({ options: { binary: { type: 'string' }, mode: { type: 'string' } } });
-const textReader = fs.realpathSync(process.env.KBD_PROVIDER_FIXTURE_PREDECESSOR ?? path.join(os.homedir(), '.local/bin/prometheus'));
+const standalone = fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1]);
+const textReader = fs.realpathSync(process.env.KBD_PROVIDER_FIXTURE_PREDECESSOR ?? path.join(os.homedir(), '.local/bin',
+  standalone ? 'prometheus' : 'prometheus.before-provider-fixture-e0707346'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const previousDigest = 'e0707346876f7d8eb48437ceea08d059788940209ef6b5c98484fd1bff4b68fe';
 assert.equal(hash(fs.readFileSync(textReader)), previousDigest);
@@ -43,7 +46,7 @@ for (const file of Object.keys(files)) {
 }
 // The KBD integration uses its own local document rows and chat endpoint. Its own
 // process reads the staged input helpers. It never loads a UAR product binary.
-const worker = String.raw`import assert from 'node:assert/strict';
+const worker = (beforeBehavior = '') => String.raw`import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -55,6 +58,7 @@ const step = process.argv[2];
 fs.appendFileSync(process.env.STARTS, JSON.stringify({ step, cwd: process.cwd(), pid: process.pid }) + '\n');
 const config = JSON.parse(fs.readFileSync(process.env.FIXTURE_SET));
 const state = inspect(process.env.READER, process.env.PROJECT);
+${beforeBehavior}
 assert.equal(state.membershipSha256, config.membershipSha256);
 const [active] = Object.values(state.activeGates);
 assert.ok(active?.scope.endsWith(step === 'case' ? ':0' : ':1'));
@@ -151,15 +155,16 @@ function reviewedPatch(before, after, names) {
   }).join('');
 }
 
-await runTextFixtureLineage({
-  textReader, failure, worker, support: errorModule, reader: prefix + 'reader.mjs',
+export async function runProviderFixtureLineage(extension) {
+  return runTextFixtureLineage({
+  textReader, failure, worker: worker(extension?.beforeBehavior), readerSource: extension?.readerSource, support: errorModule, reader: prefix + 'reader.mjs',
   launcher: 'scripts/behaviors/runtime-harness-parent-b4.launch.mjs',
   initial: staged('knowledge-01-focus', errorModule), diagnosed: staged('knowledge-01-diagnostic-retry', errorModule),
-  corrected: files[errorModule], files: { [verifiedModule]: files[verifiedModule], [peerModule]: files[peerModule], [oracle]: oracleFile },
-  fixture: { providerModel: route, reject: mode === 'denied', approvedSources: Object.fromEntries(
+  corrected: files[errorModule], files: { ...extension?.files, [verifiedModule]: files[verifiedModule], [peerModule]: files[peerModule], [oracle]: oracleFile },
+  fixture: { ...extension?.fixture, providerModel: route, reject: !extension && mode === 'denied', approvedSources: Object.fromEntries(
     Object.entries(correctedFiles).map(([k, v]) => [k, hash(v)])) },
   async continue({ ctx, suite, current, fixed, finalFiles, originalId, diagId, textId, first, second, third,
-    membershipSha256, binding, support, reader, sha, stage, edit, ledger, dispatch, deny, recover, launches,
+    membershipSha256, binding, support, reader, sha, stage, edit, spend, ledger, dispatch, deny, recover, launches,
     checkArchive, selectCandidate, readerSource, retain, summary }) {
     const imported = copyObservedInputs(ctx.project);
     const leafDir = ledger(textId);
@@ -176,7 +181,8 @@ await runTextFixtureLineage({
     }));
     suite.success(dispatch('record', textId, ['--entry', path.join(ctx.base, 'provider-blocked.json')]), 'record physical 422');
     const observation = pin(leafDir, 'observation.json');
-    const nextFiles = { ...finalFiles, ...correctedFiles, [reader]: readerSource(sha(current)) };
+    const providerReader = extension?.providerReader ?? current;
+    const nextFiles = { ...finalFiles, ...correctedFiles, [reader]: readerSource(sha(providerReader)) };
     const corrected = { ...fixed, ...stage('provider', nextFiles) };
     const roles = Object.fromEntries(Object.entries({ verification: verifiedModule, peer: peerModule, errorCapture: support })
       .map(([name, file]) => [name, edit(fixed, corrected, file)]));
@@ -191,12 +197,12 @@ await runTextFixtureLineage({
       bindingRevision: binding.bindingRevision, fixtureEnv: 'FIXTURE_SET', predecessorAttempt: third.attempt,
       settlement: third.settlement, correctedGrant: corrected,
       providerSetup: { providerId: 'openai', modelId: model, ...roles, review, patch },
-      reader: { ...edit(fixed, corrected, reader), previousCliSha256: sha(textReader), qualifiedCliSha256: sha(current) } };
-    selectCandidate();
+      reader: { ...edit(fixed, corrected, reader), previousCliSha256: sha(textReader), qualifiedCliSha256: sha(providerReader) } };
+    selectCandidate(providerReader);
     const before = ctx.inspect();
     assert.deepEqual(Object.keys(before.focusedGrants).sort(), [originalId, diagId, textId].sort());
     assert.equal(launches().length, 3);
-    if (mode === 'denied') {
+    if (!extension && mode === 'denied') {
       function reject(label, modify, pattern) {
         const bad = structuredClone(payload);
         modify(bad);
@@ -239,6 +245,13 @@ await runTextFixtureLineage({
     const admission = () => ctx.cli(['validation', 'recover-focus', '--authorization', signed.authorization, '--signature', signed.signature]);
     const id = JSON.parse(suite.success(admission(), 'admit reviewed provider repair')).grantSha256;
     assert.equal(id, hash(canonical(payload)));
+    if (extension) {
+      const fourth = spend(id, 4, extension.failure);
+      return extension.continue({ctx, suite, current, providerReader, corrected, correctedFiles: nextFiles, id,
+        originalId, diagId, textId, first, second, third, fourth, membershipSha256, binding, reader, sha, stage,
+        edit, ledger, dispatch, deny, recover, launches, checkArchive, selectCandidate, retain, summary, imported,
+        preserved: [observation, patch, review]});
+    }
     const gate = i => ctx.cli(['gate', 'run', '--kind', 'integration', '--scope', 'focused:' + id + ':' + i, '--', ...corrected.steps[i].argv]);
     deny('early-control', gate(1), /predecessor/);
     deny('spent-admission', admission(), /spent|incompatible|lineage|already/i);
@@ -291,3 +304,6 @@ await runTextFixtureLineage({
         path.join('retained-uar-observations', 'observation.json')] }));
   },
 });
+}
+
+if (standalone) await runProviderFixtureLineage();

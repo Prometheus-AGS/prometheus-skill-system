@@ -17,6 +17,8 @@ const KIND: &str = "kbd.focused-pinned-fixture-continuation/v1";
 const TEXT_FIXTURE_KIND: &str = "kbd.focused-text-fixture-recovery/v1";
 mod text_fixture;
 mod provider;
+mod authority_read;
+use authority_read::AUTHORITY_READ_KIND;
 use provider::{ProviderSetup, PROVIDER_KIND};
 
 #[derive(Deserialize)]
@@ -33,6 +35,8 @@ pub(super) struct Retry {
     fixture_env: String,
     diagnostic: Option<Diagnostic>,
     provider_setup: Option<ProviderSetup>,
+    authority_readback: Option<CacheReceiptAnchor>,
+    observation: Option<CacheReceiptAnchor>,
     reader: Option<Reader>,
     predecessor_attempt: CacheReceiptAnchor,
     settlement: CacheReceiptAnchor,
@@ -62,13 +66,16 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
     let value = scope_authority::parse_canonical_payload(raw)?;
     let text_repair = value["kind"].as_str() == Some(TEXT_FIXTURE_KIND);
     let provider_repair = value["kind"].as_str() == Some(PROVIDER_KIND);
-    if !text_repair && !provider_repair && value["kind"].as_str() != Some(KIND) {
+    let authority_read = value["kind"].as_str() == Some(AUTHORITY_READ_KIND);
+    if !text_repair && !provider_repair && !authority_read && value["kind"].as_str() != Some(KIND) {
         return Ok(None);
     }
-    if value.get("rootGrantSha256").is_some() != (text_repair || provider_repair)
+    if value.get("rootGrantSha256").is_some() != (text_repair || provider_repair || authority_read)
         || value.get("diagnosedFixtureId").is_some() != text_repair
-        || value.get("diagnostic").is_some() == provider_repair
-        || value.get("providerSetup").is_some() != provider_repair {
+        || value.get("diagnostic").is_some() == (provider_repair || authority_read)
+        || value.get("providerSetup").is_some() != provider_repair
+        || value.get("authorityReadback").is_some() != authority_read
+        || value.get("observation").is_some() != authority_read {
         return Err(refused("fixture recovery must use exactly the fields of its selected kind"));
     }
     let retry: Retry = serde_json::from_value(value)
@@ -80,7 +87,9 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
             && id.split('/').all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))))) {
         return Err(refused("invalid diagnostic parent or fixture identifier"));
     }
-    if provider_repair {
+    if authority_read {
+        retry.validate_read_fields()?;
+    } else if provider_repair {
         if !retry.root_grant_sha256.as_deref().is_some_and(is_digest) {
             return Err(refused("provider recovery needs its original root"));
         }
@@ -141,7 +150,9 @@ impl Retry {
             binding_revision: self.binding_revision,
             corrected_grant: &self.corrected_grant,
         };
-        let original = if self.kind == PROVIDER_KIND {
+        let original = if self.kind == AUTHORITY_READ_KIND {
+            self.read_predecessor(state, &lineage)?
+        } else if self.kind == PROVIDER_KIND {
             self.provider_setup()?.predecessor(self, state, &lineage)?
         } else if self.kind == TEXT_FIXTURE_KIND {
             lineage.predecessor_with(state, |parent, root_id| {
@@ -182,7 +193,7 @@ impl Retry {
         let mut edits = Vec::new();
         if let Some(setup) = &self.provider_setup {
             edits.extend(setup.edits().map(|edit| (&edit.path, &edit.before_sha256, &edit.after_sha256)));
-        } else {
+        } else if self.kind != AUTHORITY_READ_KIND {
             let edit = self.diagnostic()?;
             edits.push((&edit.path, &edit.before_sha256, &edit.after_sha256));
         }
@@ -225,6 +236,9 @@ impl Retry {
         let new = Path::new(&self.corrected_grant.prepared_root);
         let fixture = &prior.steps[0].env[&self.fixture_env];
         super::case_setup::read_json(old, fixture, &prior.input_digests[fixture])?;
+        if self.kind == AUTHORITY_READ_KIND {
+            return self.verify_authority_read(project, state, old, new, &failure);
+        }
         if let Some(setup) = &self.provider_setup {
             setup.verify(self, project, state, old, new, &failure)?;
         } else if let Some(fixture_id) = &self.diagnosed_fixture_id {
@@ -234,14 +248,15 @@ impl Retry {
             source::verify_diagnostic(self.diagnostic()?, old, new, &failure)?;
         }
         if let Some(reader) = &self.reader {
-            source::verify_reader(reader, old, new)?;
+            source::verify_reader_bytes(reader, old, new)?;
+            source::verify_running_reader(reader)?;
         }
         Ok(())
     }
 
     #[cfg(unix)]
     pub(super) fn verify_start(&self, project: &Path, state: &RuntimeState) -> Result<()> {
-        if self.kind == TEXT_FIXTURE_KIND || self.kind == PROVIDER_KIND {
+        if matches!(self.kind.as_str(), TEXT_FIXTURE_KIND | PROVIDER_KIND | AUTHORITY_READ_KIND) {
             let parent = state.focused_validation_grants.get(&self.original_grant_sha256)
                 .ok_or_else(|| refused("missing signed diagnostic predecessor"))?;
             return self.verify_evidence_and_edits(project, state, &parent.manifest, None);

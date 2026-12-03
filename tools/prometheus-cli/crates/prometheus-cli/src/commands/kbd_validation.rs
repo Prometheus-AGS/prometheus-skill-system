@@ -17,8 +17,17 @@ use std::{
     process::{Command, ExitStatus},
 };
 
+#[path = "kbd_validation_projection.rs"]
+mod projection;
+
 pub enum ValidationAction {
     Inspect,
+    InspectFocus {
+        phase: String,
+        scenario: String,
+        prepared_root: PathBuf,
+        position: u32,
+    },
     Freeze {
         membership_sha256: String,
         reason: String,
@@ -39,7 +48,13 @@ pub(super) async fn execute(
     client: &ControlClient,
     action: ValidationAction,
 ) -> Result<()> {
-    let state = state_or_replay(client, runtime).await?;
+    let state = if matches!(&action, ValidationAction::InspectFocus { .. }) {
+        // Verify the canonical signed event history for both local and Companion reads.
+        // A folded status response alone cannot establish the selected grant's authority.
+        client.read_history().await?.value.state
+    } else {
+        state_or_replay(client, runtime).await?
+    };
     let result = match action {
         ValidationAction::Inspect => json!({
             "projectId": state.project_id,
@@ -53,6 +68,9 @@ pub(super) async fn execute(
             "latestGateReceipts": state.latest_gate_receipts,
             "activeGates": state.active_gates,
         }),
+        ValidationAction::InspectFocus { phase, scenario, prepared_root, position } => {
+            return projection::print(&state, &phase, &scenario, &prepared_root, position);
+        }
         ValidationAction::Freeze {
             membership_sha256,
             reason,
