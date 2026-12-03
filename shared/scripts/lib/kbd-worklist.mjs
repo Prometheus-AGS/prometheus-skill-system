@@ -139,10 +139,65 @@ export function focusedAttemptSelection({ status, phaseDir, attempt }) {
   }
   const original = focusedSnapshot(phaseDir, manifest.contractDigest);
   const planned = focusedCommands(phaseDir, attempt.focusedGrantSha256, record, original);
-  return { record, planned, original };
+  return { record, planned, original, planRevision: status.planRevision };
 }
 
-export function focusedBindingBlocker(binding, snapshot, { record, planned, original }) {
+function signedLegacySelectorAmendment(binding, grant, planRevision) {
+  const authority = binding.authority;
+  const raw = authority?.manifestRaw;
+  if (binding.scenarioAdmission != null || binding.planRevision !== grant.planRevision
+    || planRevision !== grant.planRevision
+    || authority?.namespace !== 'prometheus-kbd-scope-amendment'
+    || typeof raw !== 'string' || sha256(raw) !== authority.manifestSha256) return false;
+  let manifest;
+  try {
+    manifest = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  return manifest?.action === 'amend-contract'
+    && manifest.projectId === grant.projectId && manifest.runId === grant.runId && manifest.phaseId === grant.phaseId
+    && manifest.approver === authority.approver && manifest.contractPath === binding.contractPath
+    && manifest.newContractDigest === binding.contractDigest && isDigest(manifest.previousContractDigest)
+    && manifest.previousContractDigest !== binding.contractDigest
+    && manifest.scenarioChanges?.added?.length === 0 && manifest.scenarioChanges?.removed?.length === 0;
+}
+
+// A signed change may narrow an unscoped prerequisite to known scenarios.
+// Every other command, its position among applicable commands, and the
+// prerequisite execution definition must match the original attempt.
+function retainAfterSelectorCorrection(binding, snapshot, { record, original, planRevision }, before, current) {
+  const grant = record.manifest;
+  if (!signedLegacySelectorAmendment(binding, grant, planRevision)
+    || stableJson(before.controlScenarios) !== stableJson(current.controlScenarios)) return false;
+  const inventory = stableJson(Object.keys(binding.scenarioDigests).sort());
+  const scenarioIds = contract => stableJson(contract.scenarioMatrix.map(scenario => scenario.id).sort());
+  const scenario = contract => stableJson(contract.scenarioMatrix.find(row => row.id === grant.scenarioId));
+  if (inventory !== scenarioIds(original) || inventory !== scenarioIds(snapshot)
+    || scenario(original) !== scenario(snapshot)) return false;
+  const commands = snapshot.boundaryPacket.commands;
+  const byId = new Map(commands.map(command => [command.id, command]));
+  if (byId.size !== commands.length) return false;
+  const retained = [];
+  for (const command of before.commands) {
+    const adopted = byId.get(command.id);
+    if (!adopted) return false;
+    if (stableJson(command) === stableJson(adopted)) {
+      retained.push(command);
+      continue;
+    }
+    const { scenarioIds: originalIds, ...originalDefinition } = command;
+    const { scenarioIds: adoptedIds, ...adoptedDefinition } = adopted;
+    if (!['build', 'run'].includes(command.kind) || (originalIds ?? []).length
+      || !Array.isArray(adoptedIds) || !adoptedIds.length || new Set(adoptedIds).size !== adoptedIds.length
+      || !adoptedIds.every(id => Object.hasOwn(binding.scenarioDigests, id))
+      || stableJson(originalDefinition) !== stableJson(adoptedDefinition)) return false;
+    if (adoptedIds.includes(grant.scenarioId)) retained.push(adopted);
+  }
+  return stableJson(retained) === stableJson(current.commands);
+}
+
+export function focusedBindingBlocker(binding, snapshot, { record, planned, original, planRevision }) {
   const { scenarioId, scenarioDigest, contractDigest } = record.manifest;
   if (binding.scenarioDigests?.[scenarioId] !== scenarioDigest) return 'amended-scenario';
   if (binding.contractDigest === contractDigest) return null;
@@ -161,8 +216,9 @@ export function focusedBindingBlocker(binding, snapshot, { record, planned, orig
   };
   const current = effectiveCommands(snapshot);
   const before = effectiveCommands(original);
-  if (planned.some(step => !current.commands.some(command => command.id === step.id))
-    || stableJson(current) !== stableJson(before)) return 'amended-scenario-commands';
+  if (planned.some(step => !current.commands.some(command => command.id === step.id))) return 'amended-scenario-commands';
+  if (stableJson(current) !== stableJson(before)
+    && !retainAfterSelectorCorrection(binding, snapshot, { record, original, planRevision }, before, current)) return 'amended-scenario-commands';
   return null;
 }
 
