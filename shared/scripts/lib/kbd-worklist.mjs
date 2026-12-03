@@ -404,7 +404,7 @@ export const receiptFor = (status, scope, phase) => Object.values(status.latestG
 const activeGatesFor = (status, scopes) => Object.values(status.activeGates ?? {})
   .filter(gate => scopes.includes(gate.scope));
 
-function nextAction(reason, phase, id, boundary, focused) {
+function nextAction(reason, phase, id, boundary, focused, entry) {
   const run = `kbd-item-run.mjs run --phase ${phase} --item ${id}`;
   const authorize = `record the owner's B5 authorization (kbd-boundary-authorize.mjs --boundary B5 --item ${id})`;
   if (reason === 'awaiting-observation') {
@@ -416,6 +416,10 @@ function nextAction(reason, phase, id, boundary, focused) {
     }
     if (reason === 'focused-dispatch-interrupted') {
       return `reconcile the captured dispatch: kbd-item-run.mjs settle --phase ${phase} --item ${id} --reason <text>`;
+    }
+    if (reason.startsWith('focused-pre-start-absence') && entry?.observation?.entry?.status === 'BLOCKED'
+      && isDigest(entry.attempt?.focusedGrantSha256) && !fs.existsSync(path.join(entry.dir, '.zero-start-resume-claim'))) {
+      return `for a recorded missing report directory, restore it and use: ${run} --grant ${entry.attempt.focusedGrantSha256} --resume-zero-start`;
     }
     if (reason.startsWith('focused-') || reason.startsWith('gate-blocked')) {
       return 'preserve this attempt and its evidence; any rerun requires a fresh authorized grant';
@@ -621,7 +625,7 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
       const candidateBlocked = candidateGrant && candidateDispatchBlocked(reason);
       const action = grants.length === 1 && !candidateBlocked
         ? `kbd-item-run.mjs run --phase ${phase} --item ${scenarioId} --grant ${grants[0][0]}`
-        : nextAction(reason, phase, scenarioId, boundary, focused);
+        : nextAction(reason, phase, scenarioId, boundary, focused, source?.entry);
       open.push({ id: scenarioId, reason, boundary, nextAction: action, ...(candidateGrant && { candidateGrant }) });
     } else cleared.push({ id: scenarioId, ...source });
   }
