@@ -21,6 +21,7 @@ use std::path::Path;
 mod case_setup;
 mod native_build;
 mod partial_case;
+mod pinned_fixture;
 mod requalification;
 #[cfg(unix)]
 mod patch_provenance;
@@ -321,7 +322,11 @@ pub(crate) fn check_recovery_binding(
     grant: &FocusedGrantRecord,
 ) -> Result<()> {
     let raw = &grant.authority.manifest_raw;
-    let revision = if let Some(continuation) = partial_case::parse(raw)? {
+    let revision = if let Some(retry) = pinned_fixture::parse(raw)? {
+        retry.validate_ledger_path(state, &grant.manifest)?;
+        partial_case::validate_membership(state, &retry.membership_sha256)?;
+        retry.binding_revision
+    } else if let Some(continuation) = partial_case::parse(raw)? {
         continuation.validate_membership(state)?;
         continuation.binding_revision
     } else if let Some(positive) = requalification::parse(raw)? {
@@ -1058,6 +1063,9 @@ pub(crate) fn prepare(
     snapshot: &str,
     root: &Path,
 ) -> Result<RecoveryRecord> {
+    if let Some(retry) = pinned_fixture::parse(&authority.manifest_raw)? {
+        return retry.prepare(state, authority, snapshot, root);
+    }
     if let Some(continuation) = partial_case::parse(&authority.manifest_raw)? {
         return continuation.prepare(state, authority, snapshot);
     }
@@ -1112,6 +1120,9 @@ pub(crate) fn prepare(
 }
 
 pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result<()> {
+    if let Some(retry) = pinned_fixture::parse(&record.authority.manifest_raw)? {
+        return retry.apply(state, record);
+    }
     if let Some(continuation) = partial_case::parse(&record.authority.manifest_raw)? {
         return continuation.apply(state, record);
     }
@@ -1156,6 +1167,9 @@ pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result
 
 /// Resolve the real contract digest for exact command/event audit matching.
 pub fn contract_digest(raw: &str) -> Result<String> {
+    if let Some(retry) = pinned_fixture::parse(raw)? {
+        return Ok(retry.corrected_grant.contract_digest);
+    }
     if let Some(continuation) = partial_case::parse(raw)? {
         return Ok(continuation.corrected_grant.contract_digest);
     }
@@ -1168,6 +1182,9 @@ pub fn contract_digest(raw: &str) -> Result<String> {
 /// Verify the immutable candidate before spending each of its three positions.
 pub fn verify_requalification_start(project: &Path, record: &FocusedGrantRecord, position: u32) -> Result<()> {
     if record.recovered_from.is_some() {
+        if let Some(retry) = pinned_fixture::parse(&record.authority.manifest_raw)? {
+            return retry.verify_start(project);
+        }
         if let Some(positive) = requalification::parse(&record.authority.manifest_raw)? {
             positive.verify_start(project, position)?;
         }
