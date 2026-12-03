@@ -1,0 +1,4 @@
+# Design
+Extend the installed two-position manifest with an explicit optional root-grant digest. Existing manifests keep first-use rules. A manifest naming the root must name the exact first continuation as its predecessor. The historical predecessor must have exactly one case start and no control start. Both receipts and preserved inputs remain under the original binding, Plan, owner and frozen membership. Exclude only the bound ancestor from the otherwise exclusive grant check. Validate current input bytes and replace only the signed continuation lineage in the fixture JSON. A third continuation is refused.
+
+Exercise the native CLI with a disposable signed project. Settle the original and first continuation with deterministic failed case receipts. Exercise the second case and control and check that tampering and replay start nothing. Read existing UAR grant state with the qualified binary before installation.

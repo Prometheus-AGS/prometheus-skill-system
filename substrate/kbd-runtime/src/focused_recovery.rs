@@ -20,6 +20,7 @@ use std::path::Path;
 
 mod case_setup;
 mod native_build;
+mod partial_case;
 mod requalification;
 #[cfg(unix)]
 mod patch_provenance;
@@ -320,7 +321,10 @@ pub(crate) fn check_recovery_binding(
     grant: &FocusedGrantRecord,
 ) -> Result<()> {
     let raw = &grant.authority.manifest_raw;
-    let revision = if let Some(positive) = requalification::parse(raw)? {
+    let revision = if let Some(continuation) = partial_case::parse(raw)? {
+        continuation.validate_membership(state)?;
+        continuation.binding_revision
+    } else if let Some(positive) = requalification::parse(raw)? {
         positive.validate_membership(state)?;
         positive.binding_revision
     } else {
@@ -1054,6 +1058,9 @@ pub(crate) fn prepare(
     snapshot: &str,
     root: &Path,
 ) -> Result<RecoveryRecord> {
+    if let Some(continuation) = partial_case::parse(&authority.manifest_raw)? {
+        return continuation.prepare(state, authority, snapshot);
+    }
     if let Some(positive) = requalification::parse(&authority.manifest_raw)? {
         return positive.prepare(state, authority, snapshot, root);
     }
@@ -1105,6 +1112,9 @@ pub(crate) fn prepare(
 }
 
 pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result<()> {
+    if let Some(continuation) = partial_case::parse(&record.authority.manifest_raw)? {
+        return continuation.apply(state, record);
+    }
     if let Some(positive) = requalification::parse(&record.authority.manifest_raw)? {
         return positive.apply(state, record);
     }
@@ -1146,6 +1156,9 @@ pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result
 
 /// Resolve the real contract digest for exact command/event audit matching.
 pub fn contract_digest(raw: &str) -> Result<String> {
+    if let Some(continuation) = partial_case::parse(raw)? {
+        return Ok(continuation.corrected_grant.contract_digest);
+    }
     match requalification::parse(raw)? {
         Some(positive) => Ok(positive.corrected_grant.contract_digest),
         None => Ok(parse_manifest(raw)?.corrected_grant.contract_digest),
