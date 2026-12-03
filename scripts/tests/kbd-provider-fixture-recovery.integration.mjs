@@ -157,6 +157,7 @@ function reviewedPatch(before, after, names) {
 
 export async function runProviderFixtureLineage(extension) {
   return runTextFixtureLineage({
+  buildCommands: extension?.buildCommands, prepare: extension?.prepare,
   textReader, failure, worker: worker(extension?.beforeBehavior), readerSource: extension?.readerSource, support: errorModule, reader: prefix + 'reader.mjs',
   launcher: 'scripts/behaviors/runtime-harness-parent-b4.launch.mjs',
   initial: staged('knowledge-01-focus', errorModule), diagnosed: staged('knowledge-01-diagnostic-retry', errorModule),
@@ -249,7 +250,7 @@ export async function runProviderFixtureLineage(extension) {
       const fourth = spend(id, 4, extension.failure);
       return extension.continue({ctx, suite, current, providerReader, corrected, correctedFiles: nextFiles, id,
         originalId, diagId, textId, first, second, third, fourth, membershipSha256, binding, reader, sha, stage,
-        edit, ledger, dispatch, deny, recover, launches, checkArchive, selectCandidate, retain, summary, imported,
+        edit, ledger, dispatch, deny, recover, launches, checkArchive, selectCandidate, retain, spend, summary, imported,
         preserved: [observation, patch, review]});
     }
     const gate = i => ctx.cli(['gate', 'run', '--kind', 'integration', '--scope', 'focused:' + id + ':' + i, '--', ...corrected.steps[i].argv]);

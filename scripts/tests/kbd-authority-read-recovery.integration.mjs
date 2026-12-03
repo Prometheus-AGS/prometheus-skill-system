@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {parseArgs} from 'node:util';
+import {fileURLToPath} from 'node:url';
 import {canonical} from './lib/kbd-phase-closure-adapter.mjs';
 import {runProviderFixtureLineage} from './kbd-provider-fixture-recovery.integration.mjs';
 
@@ -26,7 +27,10 @@ const stamps = read(path.join(item,'authority-readback-diagnostic.json'));
 const scopeRoot = name => path.join(source,'target',phase,'preflight',name);
 const stage = scopeRoot('knowledge-01-scoped-authority');
 const sourceReader = 'scripts/behaviors/support/runtime-harness-parent-b4-admission.mjs';
-const baseReader = fs.realpathSync(process.env.KBD_AUTHORITY_READ_PREDECESSOR ?? path.join(os.homedir(),'.local/bin/prometheus'));
+const standalone = fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+const historicalReader = path.join(os.homedir(),'.local/bin/prometheus.before-scoped-authority-001eecdb');
+const baseReader = fs.realpathSync(process.env.KBD_AUTHORITY_READ_PREDECESSOR ??
+  (fs.existsSync(historicalReader) ? historicalReader : path.join(os.homedir(),'.local/bin/prometheus')));
 const baseDigest = '001eecdbfeff4a5989e0d551647d5bed479a39a7f1655604f232f5945c2961ac';
 assert.equal(sha(fs.readFileSync(baseReader)),baseDigest);
 const signedFunc = 'export function focusedKnowledgeSource(';
@@ -88,8 +92,11 @@ export function inspect(executable, project) {
 `;
 function readerSource(digest, scoped=false) {
   const original = scoped ? newBody : oldBody;
-  assert.equal(original.split(baseDigest).length,2);
-  return imports + original.replace(baseDigest,digest) + workerReader;
+  // After deployment the staged adapter pins the published reader instead of the build-time baseline.
+  const pin = original.match(/equal\(hash\(readFileSync\(executable\)\), '([a-f0-9]{64})',/)?.[1];
+  assert.ok(pin === baseDigest || (scoped && pin === '3313620801907aeaefcbf4f30e64d35360d2e28b5a66cd619888529ee1738a04'));
+  assert.equal(original.split(pin).length,2);
+  return imports + original.replace(pin,digest) + workerReader;
 }
 const hook = String.raw`
 const selected = Object.values(state.focusedGrants).find(row => row.manifest.preparedRoot === process.cwd());
@@ -159,12 +166,14 @@ function fullLedgerProbes() {
   console.log(JSON.stringify({kind:'kbd.qualification-full-journal-read/v1',...result}));
   return result;
 }
-const liveRead = mode==='accepted' ? fullLedgerProbes() : null;
-await runProviderFixtureLineage({
-  providerReader:baseReader,readerSource,beforeBehavior:hook,failure,
-  fixture:{authorityBytes:stamps.completeRead.bytes,authorityGuard:guard},
+export async function runAuthorityReadLineage(extension) {
+const liveRead = !extension && mode==='accepted' ? fullLedgerProbes() : null;
+return runProviderFixtureLineage({
+  files: extension?.files, prepare: extension?.prepare, buildCommands: extension?.buildCommands,
+  providerReader:baseReader,readerSource,beforeBehavior:hook + (extension?.worker ?? ''),failure,
+  fixture:{...extension?.fixture,authorityBytes:stamps.completeRead.bytes,authorityGuard:guard},
   async continue({ctx,suite,current,corrected,correctedFiles,id:providerId,originalId,diagId,textId,first,second,third,fourth,
-    membershipSha256,binding,reader,sha:hashFile,stage:prepare,edit,ledger,dispatch,deny,recover,launches,checkArchive,selectCandidate,retain,summary,preserved,imported}) {
+    membershipSha256,binding,reader,sha:hashFile,stage:prepare,edit,ledger,dispatch,deny,recover,launches,checkArchive,selectCandidate,retain,spend,summary,preserved,imported}) {
     const leaf=ledger(providerId);
     const pin=file=>({path:path.relative(ctx.project,file),sha256:hashFile(file)});
     const keep=(name,content)=>{retain(leaf,name,content);return pin(path.join(leaf,name));};
@@ -182,17 +191,18 @@ await runProviderFixtureLineage({
       evidence:[cmd.stdout.path,cmd.stderr.path],sourceDigests:{[diagnosis.path]:diagnosis.sha256,[terminal.path]:terminal.sha256}}));
     suite.success(dispatch('record',providerId,['--entry',path.join(ctx.base,'authority-observation.json')]),'record bounded read refusal');
     const observation=pin(path.join(leaf,'observation.json'));
-    const files={...correctedFiles,[reader]:readerSource(hashFile(current),true)};
+    const authorityReader = extension?.authorityReader ?? current;
+    const files={...correctedFiles,[reader]:readerSource(hashFile(authorityReader),true)};
     const fixed={...corrected,...prepare('authority',files)};
     const payload={kind:'kbd.focused-authority-read-recovery/v1',rootGrantSha256:originalId,originalGrantSha256:providerId,
       failedGateId:fourth.gate.gateId,failedReceiptSha256:sha(canonical(fourth.gate)),membershipSha256,bindingRevision:binding.bindingRevision,
       fixtureEnv:'FIXTURE_SET',predecessorAttempt:fourth.attempt,settlement:fourth.settlement,authorityReadback:diagnosis,observation,
-      correctedGrant:fixed,reader:{...edit(corrected,fixed,reader),previousCliSha256:baseDigest,qualifiedCliSha256:hashFile(current)}};
-    selectCandidate();
+      correctedGrant:fixed,reader:{...edit(corrected,fixed,reader),previousCliSha256:baseDigest,qualifiedCliSha256:hashFile(authorityReader)}};
+    selectCandidate(authorityReader);
     const before=ctx.inspect();
     const receipt=(state,id,index)=>state.latestGateReceipts['integration:focused:'+id+':'+index];
     assert.equal(launches().length,4);
-    if(mode==='denied'){
+    if(!extension && mode==='denied'){
       const reject=(label,modify,pattern)=>{const bad=structuredClone(payload);modify(bad);deny(label,recover(bad,label),pattern);};
       reject('unrelated-frozen-input',p=>{p.correctedGrant.inputDigests['target/packets/fixture-set.json']='f'.repeat(64);},/immutable|input/);
       reject('stale-predecessor-receipt',p=>{p.failedReceiptSha256=fourth.attempt.sha256;},/settled failure|receipt/);
@@ -214,10 +224,16 @@ await runProviderFixtureLineage({
     const id=JSON.parse(suite.success(admit(),'admit exact reader recovery')).grantSha256;
     assert.equal(id,sha(canonical(payload)));
     retain(fixed.preparedRoot,'reports/signed-expected.json',JSON.stringify({id,manifestSha256:sha(canonical(payload.correctedGrant))}));
-    if(mode==='denied'){
+    if(!extension && mode==='denied'){
       const args=['validation','inspect-focus','--phase',ctx.phase,'--scenario',fixed.scenarioId,'--prepared-root'];
       deny('wrong-prepared-root',ctx.cli([...args,ctx.project,'--position','0']),/no focused grant matches/i);
       deny('wrong-position',ctx.cli([...args,fixed.preparedRoot,'--position','8']),/position/i);
+    }
+    if (extension) {
+      const fifth = spend(id,5,extension.failure);
+      return extension.continue({ctx,suite,current,fixed,files,originalId,diagId,textId,providerId,id,first,second,third,fourth,fifth,
+        membershipSha256,binding,reader,readerSource,sha:hashFile,stage:prepare,edit,ledger,dispatch,deny,recover,launches,
+        checkArchive,selectCandidate,retain,summary,imported,preserved:[...preserved,observation,diagnosis,terminal]});
     }
     const gate=i=>ctx.cli(['gate','run','--kind','integration','--scope','focused:'+id+':'+i,'--',...fixed.steps[i].argv]);
     deny('early-control',gate(1),/predecessor/);
@@ -259,3 +275,6 @@ await runProviderFixtureLineage({
       starts:ended.map(({step,pid})=>({step,pid})),priorZeroBehavior:providerId}));
   },
 });
+}
+
+if (standalone) await runAuthorityReadLineage();

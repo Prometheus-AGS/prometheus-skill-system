@@ -330,7 +330,7 @@ impl Continuation {
             manifest: self.corrected_grant,
             authority: record.authority.clone(),
             recovered_from: Some(self.original_grant_sha256),
-            starts: BTreeMap::new(),
+            prerequisite_started_at: None, starts: BTreeMap::new(),
         });
         Ok(())
     }

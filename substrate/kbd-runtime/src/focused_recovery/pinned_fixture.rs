@@ -18,6 +18,8 @@ const TEXT_FIXTURE_KIND: &str = "kbd.focused-text-fixture-recovery/v1";
 mod text_fixture;
 mod provider;
 mod authority_read;
+mod stream;
+use stream::{StreamBuild, StreamRepair, BUILD_KIND, STREAM_KIND};
 use authority_read::AUTHORITY_READ_KIND;
 use provider::{ProviderSetup, PROVIDER_KIND};
 
@@ -38,6 +40,8 @@ pub(super) struct Retry {
     authority_readback: Option<CacheReceiptAnchor>,
     observation: Option<CacheReceiptAnchor>,
     reader: Option<Reader>,
+    stream_build: Option<StreamBuild>,
+    stream_repair: Option<StreamRepair>,
     predecessor_attempt: CacheReceiptAnchor,
     settlement: CacheReceiptAnchor,
     pub(super) corrected_grant: FocusedGrant,
@@ -67,27 +71,34 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
     let text_repair = value["kind"].as_str() == Some(TEXT_FIXTURE_KIND);
     let provider_repair = value["kind"].as_str() == Some(PROVIDER_KIND);
     let authority_read = value["kind"].as_str() == Some(AUTHORITY_READ_KIND);
-    if !text_repair && !provider_repair && !authority_read && value["kind"].as_str() != Some(KIND) {
+    let build = value["kind"].as_str() == Some(BUILD_KIND);
+    let stream = value["kind"].as_str() == Some(STREAM_KIND);
+    if !build && !stream && !text_repair && !provider_repair && !authority_read && value["kind"].as_str() != Some(KIND) {
         return Ok(None);
     }
-    if value.get("rootGrantSha256").is_some() != (text_repair || provider_repair || authority_read)
+    if value.get("rootGrantSha256").is_some() != (text_repair || provider_repair || authority_read || build || stream)
         || value.get("diagnosedFixtureId").is_some() != text_repair
-        || value.get("diagnostic").is_some() == (provider_repair || authority_read)
+        || value.get("diagnostic").is_some() == (provider_repair || authority_read || build || stream)
         || value.get("providerSetup").is_some() != provider_repair
         || value.get("authorityReadback").is_some() != authority_read
-        || value.get("observation").is_some() != authority_read {
+        || value.get("observation").is_some() != (authority_read || build || stream)
+        || value.get("streamBuild").is_some() != build || value.get("streamRepair").is_some() != stream
+        || (build && value.get("reader").is_some()) {
         return Err(refused("fixture recovery must use exactly the fields of its selected kind"));
     }
     let retry: Retry = serde_json::from_value(value)
         .map_err(|_| refused("invalid pinned fixture recovery manifest"))?;
-    focused_validation::validate_manifest(&retry.corrected_grant)?;
+    if build { focused_validation::validate_steps(&retry.corrected_grant, 1)?; }
+    else { focused_validation::validate_manifest(&retry.corrected_grant)?; }
     let attempt = Path::new(&retry.predecessor_attempt.path);
     if text_repair && (!retry.root_grant_sha256.as_deref().is_some_and(is_digest)
         || !retry.diagnosed_fixture_id.as_deref().is_some_and(|id| !id.is_empty() && id.len() <= 128
             && id.split('/').all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))))) {
         return Err(refused("invalid diagnostic parent or fixture identifier"));
     }
-    if authority_read {
+    if build || stream {
+        retry.validate_stream_shape()?;
+    } else if authority_read {
         retry.validate_read_fields()?;
     } else if provider_repair {
         if !retry.root_grant_sha256.as_deref().is_some_and(is_digest) {
@@ -102,7 +113,7 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
             return Err(refused("invalid diagnostic or reader identity"));
         }
     }
-    if retry.binding_revision == 0 || retry.corrected_grant.steps.len() != 2
+    if retry.binding_revision == 0 || retry.corrected_grant.steps.len() != if build { 1 } else { 2 }
         || [&retry.original_grant_sha256, &retry.failed_gate_id, &retry.failed_receipt_sha256,
             &retry.membership_sha256].iter().any(|digest| !is_digest(digest))
         || !focused_validation::valid_env_key(&retry.fixture_env)
@@ -150,6 +161,7 @@ impl Retry {
             binding_revision: self.binding_revision,
             corrected_grant: &self.corrected_grant,
         };
+        if self.is_stream() { return self.stream_predecessor(state, &lineage); }
         let original = if self.kind == AUTHORITY_READ_KIND {
             self.read_predecessor(state, &lineage)?
         } else if self.kind == PROVIDER_KIND {
@@ -220,7 +232,12 @@ impl Retry {
         snapshot: &str, project: &Path) -> Result<RecoveryRecord> {
         let authority = scope_authority::verify_payload(input, &self.corrected_grant.approver)?;
         let original = self.predecessor(state)?;
-        focused_validation::verify_snapshot(&self.corrected_grant, snapshot)?;
+        if let Some(build) = &self.stream_build {
+            focused_validation::verify_snapshot(&original.manifest, snapshot)?;
+            build.verify_recipes(snapshot)?;
+        } else {
+            focused_validation::verify_snapshot(&self.corrected_grant, snapshot)?;
+        }
         let scope = format!("integration:focused:{}:0", self.original_grant_sha256);
         let exit = state.latest_gate_receipts[&scope].exit_code;
         self.verify_evidence_and_edits(project, state, &original.manifest, exit)?;
@@ -231,6 +248,7 @@ impl Retry {
 
     #[cfg(unix)]
     fn verify_evidence_and_edits(&self, project: &Path, state: &RuntimeState, prior: &FocusedGrant, exit: Option<i32>) -> Result<()> {
+        if self.is_stream() { return self.verify_stream_artifacts(project, state, prior, exit); }
         let failure = self.verify_attempt_and_settlement(project, exit)?;
         let old = Path::new(&prior.prepared_root);
         let new = Path::new(&self.corrected_grant.prepared_root);
@@ -256,7 +274,7 @@ impl Retry {
 
     #[cfg(unix)]
     pub(super) fn verify_start(&self, project: &Path, state: &RuntimeState) -> Result<()> {
-        if matches!(self.kind.as_str(), TEXT_FIXTURE_KIND | PROVIDER_KIND | AUTHORITY_READ_KIND) {
+        if matches!(self.kind.as_str(), TEXT_FIXTURE_KIND | PROVIDER_KIND | AUTHORITY_READ_KIND | BUILD_KIND | STREAM_KIND) {
             let parent = state.focused_validation_grants.get(&self.original_grant_sha256)
                 .ok_or_else(|| refused("missing signed diagnostic predecessor"))?;
             return self.verify_evidence_and_edits(project, state, &parent.manifest, None);
@@ -287,8 +305,8 @@ impl Retry {
         state.focused_validation_grants.insert(record.authority.manifest_sha256.clone(), FocusedGrantRecord {
             manifest: self.corrected_grant,
             authority: record.authority.clone(),
-            recovered_from: Some(self.original_grant_sha256),
-            starts: BTreeMap::new(),
+            recovered_from: Some(self.stream_repair.map_or(self.original_grant_sha256, |repair| repair.build_grant_sha256)),
+            prerequisite_started_at: None, starts: BTreeMap::new(),
         });
         Ok(())
     }

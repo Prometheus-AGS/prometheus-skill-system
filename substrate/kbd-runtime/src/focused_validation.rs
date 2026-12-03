@@ -56,6 +56,9 @@ pub struct FocusedGrantRecord {
     /// Digest of the immediate predecessor, which may be the first recovery.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovered_from: Option<String>,
+    /// Recorded only for a build-only prerequisite so its native files can be joined to the real gate window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prerequisite_started_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Every position remains consumed, including when the gate has no finish.
     pub starts: BTreeMap<u32, String>,
 }
@@ -171,6 +174,11 @@ fn validate_env_wrapper(manifest: &FocusedGrant, step: &FocusedStep) -> Result<(
 }
 
 pub(crate) fn validate_manifest(manifest: &FocusedGrant) -> Result<()> {
+    validate_steps(manifest, 2)
+}
+
+// A recovered prerequisite is the only signed operation with a single build position.
+pub(crate) fn validate_steps(manifest: &FocusedGrant, minimum: usize) -> Result<()> {
     let root = Path::new(&manifest.prepared_root);
     if manifest.kind != GRANT_KIND
         || !is_id(&manifest.nonce)
@@ -183,7 +191,7 @@ pub(crate) fn validate_manifest(manifest: &FocusedGrant) -> Result<()> {
         || root.parent().is_none()
         || manifest.prepared_root.contains('\0')
         || manifest.input_digests.is_empty()
-        || manifest.steps.len() < 2
+        || manifest.steps.len() < minimum
         || u32::try_from(manifest.steps.len()).is_err()
     {
         return Err(refused(
@@ -550,6 +558,7 @@ pub fn prepare_grant(
         manifest,
         authority,
         recovered_from: None,
+        prerequisite_started_at: None,
         starts: BTreeMap::new(),
     })
 }
@@ -560,6 +569,7 @@ pub fn apply_grant(state: &mut RuntimeState, record: &FocusedGrantRecord) -> Res
     if manifest != record.manifest
         || manifest.approver != record.authority.approver
         || record.recovered_from.is_some()
+        || record.prerequisite_started_at.is_some()
         || !record.starts.is_empty()
     {
         return Err(refused(
@@ -702,6 +712,9 @@ pub fn admit_start(state: &mut RuntimeState, gate: &GateRun) -> Result<()> {
         .focused_validation_grants
         .get_mut(digest)
         .ok_or_else(|| refused("focused grant has not been admitted"))?;
+    if record.manifest.steps.len() == 1 {
+        record.prerequisite_started_at = Some(gate.started_at);
+    }
     record.starts.insert(position, gate.id.clone());
     Ok(())
 }

@@ -1158,7 +1158,7 @@ pub(crate) fn apply(state: &mut RuntimeState, record: &RecoveryRecord) -> Result
             manifest: manifest.corrected_grant,
             authority: record.authority.clone(),
             recovered_from: Some(manifest.original_grant_sha256),
-            starts: BTreeMap::new(),
+            prerequisite_started_at: None, starts: BTreeMap::new(),
         },
     );
     Ok(())
@@ -1182,6 +1182,9 @@ pub fn contract_digest(raw: &str) -> Result<String> {
 /// Verify the immutable candidate before spending each of its three positions.
 pub fn verify_requalification_start(project: &Path, state: &RuntimeState, record: &FocusedGrantRecord, position: u32) -> Result<()> {
     if record.recovered_from.is_some() {
+        if record.starts.contains_key(&position) {
+            return Err(refused("focused position is already spent"));
+        }
         if let Some(retry) = pinned_fixture::parse(&record.authority.manifest_raw)? {
             return retry.verify_start(project, state);
         }
