@@ -10,6 +10,9 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
+const ZERO_START_ARCHIVE: &str = "zero-start-original";
+const ZERO_START_CLAIM: &str = ".zero-start-resume-claim";
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Settlement {
@@ -112,6 +115,9 @@ impl Retry {
         {
             return Err(refused("settlement evidence identifies another original attempt"));
         }
+        if self.kind == super::TEXT_FIXTURE_KIND {
+            self.verify_zero_start_archive(&evidence, attempt.get("zeroStartResume"))?;
+        }
         let [case] = attempt["commands"].as_array().map(Vec::as_slice).unwrap_or_default() else {
             return Err(refused("original attempt must contain one failed case only"));
         };
@@ -132,6 +138,49 @@ impl Retry {
         }
         self.verify_resource_decisions(&evidence, &stdout, &stderr)?;
         String::from_utf8(failure).map_err(|_| refused("original case stderr is not UTF-8"))
+    }
+
+    fn verify_zero_start_archive(&self, evidence: &AttemptDirectory<'_>, resume: Option<&Value>) -> Result<()> {
+        let project = evidence.project.strip_prefix(Path::new("/"))
+            .map_err(|_| refused("absolute project directory required for archive lookup"))?;
+        let directory = crate::ProjectionDirectory::open(Path::new("/"))?.directory(project, false)?
+            .directory(evidence.directory, false)?;
+        let has_claim = directory.file(ZERO_START_CLAIM, false)?.is_some();
+        let archive = directory.optional_directory(Path::new(ZERO_START_ARCHIVE))?;
+        if directory.optional_directory(Path::new(".zero-start-original-preparing"))?.is_some()
+            || has_claim != resume.is_some() || archive.is_some() != resume.is_some()
+        {
+            return Err(refused("failed attempt's zero-start declaration and retained archive disagree"));
+        }
+        let (Some(resume), Some(archive)) = (resume, archive) else { return Ok(()) };
+        let digest = resume["inventorySha256"].as_str().filter(|s| is_digest(s))
+            .ok_or_else(|| refused("missing zero-start archive inventory digest"))?;
+        if resume["directory"] != ZERO_START_ARCHIVE || resume["inventory"] != ZERO_START_CLAIM {
+            return Err(refused("zero-start evidence must use its original archive"));
+        }
+        let claim = evidence.directory.join(ZERO_START_CLAIM);
+        let claim: Value = evidence.json(&CacheReceiptAnchor {
+            path: claim.to_str().ok_or_else(|| refused("invalid archive inventory path"))?.to_owned(),
+            sha256: digest.to_owned(),
+        })?;
+        let files = claim["files"].as_object().ok_or_else(|| refused("missing archived files"))?;
+        if claim["directory"] != ZERO_START_ARCHIVE || claim["grantSha256"] != self.original_grant_sha256
+            || claim["membershipSha256"] != self.membership_sha256 || claim["journalRevision"].as_u64().is_none()
+            || !["attempt.json", "observation.json"].iter().all(|name| files.contains_key(*name))
+            || archive.names()?.len() != files.len()
+        {
+            return Err(refused("zero-start archive must identify its original attempt and observation"));
+        }
+        for (name, hash) in files {
+            if !relative(name) || name.contains('/') {
+                return Err(refused("invalid archived filename"));
+            }
+            let hash = hash.as_str().filter(|s| is_digest(s)).ok_or_else(|| refused("invalid archived file hash"))?;
+            let path = evidence.directory.join(ZERO_START_ARCHIVE).join(name);
+            super::super::case_setup::read_pinned(evidence.project,
+                path.to_str().ok_or_else(|| refused("invalid archived file path"))?, hash)?;
+        }
+        Ok(())
     }
 
     fn verify_resource_decisions(&self, files: &AttemptDirectory<'_>, stdout: &CacheReceiptAnchor,

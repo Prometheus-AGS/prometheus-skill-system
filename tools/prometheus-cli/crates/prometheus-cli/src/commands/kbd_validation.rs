@@ -134,7 +134,7 @@ pub(super) fn focused_gate(
         argv == step.argv,
         "argv differs from the signed focused step"
     );
-    kbd_runtime::focused_recovery::verify_requalification_start(project, grant, position)?;
+    kbd_runtime::focused_recovery::verify_requalification_start(project, state, grant, position)?;
     let gate = PreparedGate {
         manifest: grant.manifest.clone(),
         step: step.clone(),

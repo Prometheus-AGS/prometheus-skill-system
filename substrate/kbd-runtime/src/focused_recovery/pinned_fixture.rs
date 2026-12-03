@@ -14,12 +14,16 @@ mod evidence;
 mod source;
 
 const KIND: &str = "kbd.focused-pinned-fixture-continuation/v1";
+const TEXT_FIXTURE_KIND: &str = "kbd.focused-text-fixture-recovery/v1";
+mod text_fixture;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Retry {
     kind: String,
     original_grant_sha256: String,
+    root_grant_sha256: Option<String>,
+    diagnosed_fixture_id: Option<String>,
     failed_gate_id: String,
     failed_receipt_sha256: String,
     pub(super) membership_sha256: String,
@@ -53,14 +57,23 @@ struct Reader {
 
 pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
     let value = scope_authority::parse_canonical_payload(raw)?;
-    if value["kind"].as_str() != Some(KIND) {
+    let text_repair = value["kind"].as_str() == Some(TEXT_FIXTURE_KIND);
+    if !text_repair && value["kind"].as_str() != Some(KIND) {
         return Ok(None);
+    }
+    if ["rootGrantSha256", "diagnosedFixtureId"].iter().any(|key| value.get(*key).is_some() != text_repair) {
+        return Err(refused("text fixture recovery requires its own exact parent and diagnosed fixture"));
     }
     let retry: Retry = serde_json::from_value(value)
         .map_err(|_| refused("invalid pinned fixture recovery manifest"))?;
     focused_validation::validate_manifest(&retry.corrected_grant)?;
     let attempt = Path::new(&retry.predecessor_attempt.path);
-    if retry.kind != KIND || retry.binding_revision == 0 || retry.corrected_grant.steps.len() != 2
+    if text_repair && (!retry.root_grant_sha256.as_deref().is_some_and(is_digest)
+        || !retry.diagnosed_fixture_id.as_deref().is_some_and(|id| !id.is_empty() && id.len() <= 128
+            && id.split('/').all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))))) {
+        return Err(refused("invalid diagnostic parent or fixture identifier"));
+    }
+    if retry.binding_revision == 0 || retry.corrected_grant.steps.len() != 2
         || [&retry.original_grant_sha256, &retry.failed_gate_id, &retry.failed_receipt_sha256,
             &retry.membership_sha256].iter().any(|digest| !is_digest(digest))
         || !focused_validation::valid_env_key(&retry.fixture_env)
@@ -94,15 +107,23 @@ impl Retry {
     }
 
     fn predecessor<'a>(&self, state: &'a RuntimeState) -> Result<&'a FocusedGrantRecord> {
-        let original = CaseLineage {
+        let lineage = CaseLineage {
             original_grant_sha256: &self.original_grant_sha256,
-            root_grant_sha256: None,
+            root_grant_sha256: self.root_grant_sha256.as_deref(),
             membership_sha256: &self.membership_sha256,
             failed_gate_id: &self.failed_gate_id,
             failed_receipt_sha256: &self.failed_receipt_sha256,
             binding_revision: self.binding_revision,
             corrected_grant: &self.corrected_grant,
-        }.predecessor(state)?;
+        };
+        let original = if self.kind == TEXT_FIXTURE_KIND {
+            lineage.predecessor_with(state, |parent, root_id| {
+                let diagnostic = self.parent_diagnostic(state, parent, root_id)?;
+                Ok(diagnostic.failed_gate_id)
+            })?
+        } else {
+            lineage.predecessor(state)?
+        };
         let prior = &original.manifest;
         self.validate_ledger_path(state, prior)?;
         let steps = &prior.steps;
@@ -159,20 +180,25 @@ impl Retry {
         focused_validation::verify_snapshot(&self.corrected_grant, snapshot)?;
         let scope = format!("integration:focused:{}:0", self.original_grant_sha256);
         let exit = state.latest_gate_receipts[&scope].exit_code;
-        self.verify_evidence_and_edits(project, &original.manifest, exit)?;
+        self.verify_evidence_and_edits(project, state, &original.manifest, exit)?;
         verify_candidate(&original.manifest, None)?;
         verify_candidate(&self.corrected_grant, None)?;
         Ok(RecoveryRecord { authority, verifier: None, owner_policy: None })
     }
 
     #[cfg(unix)]
-    fn verify_evidence_and_edits(&self, project: &Path, prior: &FocusedGrant, exit: Option<i32>) -> Result<()> {
+    fn verify_evidence_and_edits(&self, project: &Path, state: &RuntimeState, prior: &FocusedGrant, exit: Option<i32>) -> Result<()> {
         let failure = self.verify_attempt_and_settlement(project, exit)?;
         let old = Path::new(&prior.prepared_root);
         let new = Path::new(&self.corrected_grant.prepared_root);
         let fixture = &prior.steps[0].env[&self.fixture_env];
         super::case_setup::read_json(old, fixture, &prior.input_digests[fixture])?;
-        source::verify_diagnostic(&self.diagnostic, old, new, &failure)?;
+        if let Some(fixture_id) = &self.diagnosed_fixture_id {
+            let assertion = self.verify_original_evidence(project, state)?;
+            source::verify_text_setup(&self.diagnostic, old, new, fixture_id, &failure, &assertion)?;
+        } else {
+            source::verify_diagnostic(&self.diagnostic, old, new, &failure)?;
+        }
         if let Some(reader) = &self.reader {
             source::verify_reader(reader, old, new)?;
         }
@@ -180,7 +206,12 @@ impl Retry {
     }
 
     #[cfg(unix)]
-    pub(super) fn verify_start(&self, project: &Path) -> Result<()> {
+    pub(super) fn verify_start(&self, project: &Path, state: &RuntimeState) -> Result<()> {
+        if self.kind == TEXT_FIXTURE_KIND {
+            let parent = state.focused_validation_grants.get(&self.original_grant_sha256)
+                .ok_or_else(|| refused("missing signed diagnostic predecessor"))?;
+            return self.verify_evidence_and_edits(project, state, &parent.manifest, None);
+        }
         self.verify_attempt_and_settlement(project, None)?;
         if let Some(reader) = &self.reader {
             source::verify_running_reader(reader)?;
@@ -189,12 +220,12 @@ impl Retry {
     }
 
     #[cfg(not(unix))]
-    fn verify_evidence_and_edits(&self, _: &Path, _: &FocusedGrant, _: Option<i32>) -> Result<()> {
+    fn verify_evidence_and_edits(&self, _: &Path, _: &RuntimeState, _: &FocusedGrant, _: Option<i32>) -> Result<()> {
         Err(refused("pinned fixture recovery requires anchored evidence reads"))
     }
 
     #[cfg(not(unix))]
-    pub(super) fn verify_start(&self, _: &Path) -> Result<()> {
+    pub(super) fn verify_start(&self, _: &Path, _: &RuntimeState) -> Result<()> {
         Err(refused("pinned fixture recovery requires anchored evidence reads"))
     }
 
