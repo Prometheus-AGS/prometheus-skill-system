@@ -40,10 +40,15 @@ fn diagnostic_message(predicate: &str, message: &str, fixture: &str) -> Option<S
     Some(format!("`{message}; ${{{fixture}}}: ${{{} : ''}}`", fields.join(" : ")))
 }
 
-pub(super) fn verify_diagnostic(edit: &Diagnostic, old: &Path, new: &Path, stderr: &str) -> Result<()> {
+pub(super) struct VerifiedAssertion {
+    predicate: String,
+    message: String,
+}
+
+pub(super) fn verify_diagnostic(edit: &Diagnostic, old: &Path, new: &Path, stderr: &str) -> Result<VerifiedAssertion> {
     let original = source(old, &edit.path, &edit.before_sha256)?;
     let corrected = source(new, &edit.path, &edit.after_sha256)?;
-    let mut matches = 0;
+    let mut matched = None;
     for (offset, assertion) in original.match_indices("assert.ok(") {
         let prior_tokens = original[..offset].split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'));
         if !prior_tokens.into_iter().any(|token| token == edit.fixture_id_identifier) {
@@ -63,11 +68,51 @@ pub(super) fn verify_diagnostic(edit: &Diagnostic, old: &Path, new: &Path, stder
         if corrected.strip_prefix(&original[..start]).and_then(|s| s.strip_prefix(&replacement))
             == Some(&original[end..])
         {
-            matches += 1;
+            if matched.is_some() {
+                return Err(refused("diagnostic must change only the error message of the original failed equality assertion"));
+            }
+            matched = Some(VerifiedAssertion { predicate: predicate.to_owned(), message: message.to_owned() });
         }
     }
-    if matches != 1 {
-        return Err(refused("diagnostic must change only the error message of the original failed equality assertion"));
+    matched.ok_or_else(|| refused("diagnostic must change only the error message of the original failed equality assertion"))
+}
+
+pub(super) fn verify_text_setup(edit: &Diagnostic, old: &Path, new: &Path,
+    fixture_id: &str, stderr: &str, assertion: &VerifiedAssertion,
+) -> Result<()> {
+    let original = source(old, &edit.path, &edit.before_sha256)?;
+    let corrected = source(new, &edit.path, &edit.after_sha256)?;
+    let anchor = "config: { chunk_strategy: 'fixed', chunk_size: 512,";
+    let mut settings = original.match_indices(anchor);
+    let Some((offset, _)) = settings.next() else {
+        return Err(refused("missing plain-text fixture configuration"));
+    };
+    let before = &original[..offset];
+    let in_create = before.rsplit_once('\n').is_some_and(|(lines, indent)| {
+        indent.bytes().all(|c| c == b' ' || c == b'\t')
+            && lines.lines().next_back().is_some_and(|line|
+                line.trim_start().starts_with("const created = await api('/api/knowledge', 'POST', { name: "))
+    });
+    if settings.next().is_some() || !in_create
+        || !original.contains("new Blob([text], { type: 'text/plain' })")
+        || original.replacen(anchor, "config: { file_processor: 'local', chunk_strategy: 'fixed', chunk_size: 512,", 1) != corrected
+    {
+        return Err(refused("text fixture correction must only select the local processor in the fixed-chunk KB create request"));
+    }
+    // The parent diagnostic constrained its own edit to a message derived from
+    // the protected equality. Require that very message to report the first
+    // (content) comparison for the signed fixture in the physical failure.
+    let content_first = assertion.predicate.split("&&").next().and_then(|term| term.split_once("==="))
+        .is_some_and(|(left, right)| left.trim().ends_with(".content") && right.trim() == "text");
+    let prefix = format!("{}; ${{", assertion.message);
+    let observed = format!("{}; {fixture_id}: content", assertion.message);
+    let matched = stderr.lines().any(|line| {
+        let diagnostic = ["B4 native graph worker failed: ", "AssertionError [ERR_ASSERTION]: ", "Error: "]
+            .iter().find_map(|prefix| line.strip_prefix(*prefix)).unwrap_or(line);
+        diagnostic == observed
+    });
+    if !content_first || original.matches(&prefix).count() != 1 || !matched {
+        return Err(refused("terminal diagnostic does not report this fixture's protected content comparison"));
     }
     Ok(())
 }

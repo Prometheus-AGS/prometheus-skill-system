@@ -89,6 +89,20 @@ pub(super) fn validate_membership(state: &RuntimeState, membership_sha256: &str)
 
 impl CaseLineage<'_> {
     pub(super) fn predecessor<'a>(&self, state: &'a RuntimeState) -> Result<&'a FocusedGrantRecord> {
+        self.predecessor_with(state, |parent, root_id| {
+            let first = parse(&parent.authority.manifest_raw)?
+                .ok_or_else(|| refused("partial case retry requires the original two-position continuation"))?;
+            if first.root_grant_sha256.is_some() || first.original_grant_sha256 != root_id
+                || first.corrected_grant != parent.manifest {
+                return Err(refused("partial case retry needs the exact first continuation and its original root"));
+            }
+            Ok(first.failed_gate_id)
+        })
+    }
+
+    pub(super) fn predecessor_with<'a>(&self, state: &'a RuntimeState,
+        first_gate: impl FnOnce(&FocusedGrantRecord, &str) -> Result<String>,
+    ) -> Result<&'a FocusedGrantRecord> {
         validate_membership(state, self.membership_sha256)?;
         let original = state
             .focused_validation_grants
@@ -121,37 +135,36 @@ impl CaseLineage<'_> {
         if let Some(root_id) = root_id {
             let root = state.focused_validation_grants.get(root_id)
                 .ok_or_else(|| refused("partial case continuation root is missing"))?;
-            let first = parse(&original.authority.manifest_raw)?
-                .ok_or_else(|| refused("partial case retry requires the original two-position continuation"))?;
+            let gate_id = first_gate(original, root_id)?;
             if root.recovered_from.is_some()
-                || first.root_grant_sha256.is_some()
-                || first.original_grant_sha256 != root_id
-                || first.corrected_grant != *prior
                 || root.starts.len() != 1
-                || root.starts.get(&0) != Some(&first.failed_gate_id)
+                || root.starts.get(&0) != Some(&gate_id)
             {
                 return Err(refused("partial case retry needs the exact first continuation and its original root"));
             }
         }
-        let scope = format!("focused:{}:0", self.original_grant_sha256);
-        let failed = state.latest_gate_receipts.get(&format!("integration:{scope}"))
-            .ok_or_else(|| refused("partial case has no terminal receipt"))?;
-        if failed.gate_id != self.failed_gate_id
-            || failed.kind != GateKind::Integration
-            || failed.scope != scope
-            || failed.phase_id.as_deref() != Some(prior.phase_id.as_str())
-            || failed.outcome != GateOutcome::Failed
-            || !failed.exit_code.is_some_and(|code| code > 0)
-            || failed.source_revision < phase.bound_at_revision
-            || state.active_gates.contains_key(&failed.gate_id)
-            || state.focused_gate_workers.contains_key(&failed.gate_id)
-            || receipt_digest(failed)? != self.failed_receipt_sha256
-        {
-            return Err(refused("partial case does not match the signed settled failure"));
-        }
-
+        verify_failed_case(state, prior, self.original_grant_sha256, self.failed_gate_id, self.failed_receipt_sha256)?;
         Ok(original)
     }
+}
+
+pub(super) fn verify_failed_case(state: &RuntimeState, grant: &FocusedGrant,
+    grant_id: &str, gate_id: &str, receipt_sha256: &str,
+) -> Result<()> {
+    let phase = state.phase_closure.phases.get(&grant.phase_id)
+        .ok_or_else(|| refused("missing signed case phase"))?;
+    let scope = format!("focused:{grant_id}:0");
+    let failed = state.latest_gate_receipts.get(&format!("integration:{scope}"))
+        .ok_or_else(|| refused("partial case has no terminal receipt"))?;
+    if failed.gate_id != gate_id || failed.kind != GateKind::Integration
+        || failed.scope != scope || failed.phase_id.as_deref() != Some(grant.phase_id.as_str())
+        || failed.outcome != GateOutcome::Failed || !failed.exit_code.is_some_and(|code| code > 0)
+        || failed.source_revision < phase.bound_at_revision || state.active_gates.contains_key(gate_id)
+        || state.focused_gate_workers.contains_key(gate_id) || receipt_digest(failed)? != receipt_sha256
+    {
+        return Err(refused("partial case does not match the signed settled failure"));
+    }
+    Ok(())
 }
 
 impl Continuation {
