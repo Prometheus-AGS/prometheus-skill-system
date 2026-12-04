@@ -565,6 +565,12 @@ function classicBlocker(entries) {
 export const candidateDispatchBlocked = reason =>
   reason.startsWith('unsettled') || reason.startsWith('gate-blocked') || reason === 'blocked-observation';
 
+// Each stream case kind and the build kind it must follow.
+const STREAM_BUILD_KINDS = Object.freeze({
+  'kbd.focused-stream-refusal-recovery/v1': 'kbd.focused-stream-refusal-build/v1',
+  'kbd.focused-stream-followup-recovery/v1': 'kbd.focused-stream-followup-build/v1',
+});
+
 // Build-only recovery has no behavior attempt in the item ledger. Its successful
 // signed gate sits between the last failed item and the signed replacement case.
 function followsFocusedAttempt(status, record, previous) {
@@ -574,9 +580,9 @@ function followsFocusedAttempt(status, record, previous) {
   try {
     const final = JSON.parse(record.authority.manifestRaw);
     const receipt = status.latestGateReceipts?.['integration:focused:' + record.recoveredFrom + ':0'];
-    return final.kind === 'kbd.focused-stream-refusal-recovery/v1' && final.originalGrantSha256 === previous
+    return STREAM_BUILD_KINDS[final.kind] !== undefined && final.originalGrantSha256 === previous
       && final.streamRepair.buildGrantSha256 === record.recoveredFrom
-      && JSON.parse(build.authority.manifestRaw).kind === 'kbd.focused-stream-refusal-build/v1'
+      && JSON.parse(build.authority.manifestRaw).kind === STREAM_BUILD_KINDS[final.kind]
       && receipt?.outcome === 'passed' && receipt.exitCode === 0
       && receipt.gateId === final.streamRepair.buildGateId && build.starts?.[0] === receipt.gateId;
   } catch { return false; }

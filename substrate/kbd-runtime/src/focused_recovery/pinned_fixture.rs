@@ -19,7 +19,7 @@ mod text_fixture;
 mod provider;
 mod authority_read;
 mod stream;
-use stream::{StreamBuild, StreamRepair, BUILD_KIND, STREAM_KIND};
+use stream::{StreamBuild, StreamRepair, BUILD_KIND, FOLLOWUP_BUILD_KIND, FOLLOWUP_KIND, STREAM_KIND};
 use authority_read::AUTHORITY_READ_KIND;
 use provider::{ProviderSetup, PROVIDER_KIND};
 
@@ -42,6 +42,8 @@ pub(super) struct Retry {
     reader: Option<Reader>,
     stream_build: Option<StreamBuild>,
     stream_repair: Option<StreamRepair>,
+    /// The exact terminal worker line a follow-up recovers from.
+    failure_line: Option<String>,
     predecessor_attempt: CacheReceiptAnchor,
     settlement: CacheReceiptAnchor,
     pub(super) corrected_grant: FocusedGrant,
@@ -71,8 +73,10 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
     let text_repair = value["kind"].as_str() == Some(TEXT_FIXTURE_KIND);
     let provider_repair = value["kind"].as_str() == Some(PROVIDER_KIND);
     let authority_read = value["kind"].as_str() == Some(AUTHORITY_READ_KIND);
-    let build = value["kind"].as_str() == Some(BUILD_KIND);
-    let stream = value["kind"].as_str() == Some(STREAM_KIND);
+    let kind = value["kind"].as_str().unwrap_or_default();
+    let followup = matches!(kind, FOLLOWUP_BUILD_KIND | FOLLOWUP_KIND);
+    let build = matches!(kind, BUILD_KIND | FOLLOWUP_BUILD_KIND);
+    let stream = matches!(kind, STREAM_KIND | FOLLOWUP_KIND);
     if !build && !stream && !text_repair && !provider_repair && !authority_read && value["kind"].as_str() != Some(KIND) {
         return Ok(None);
     }
@@ -83,6 +87,7 @@ pub(super) fn parse(raw: &str) -> Result<Option<Retry>> {
         || value.get("authorityReadback").is_some() != authority_read
         || value.get("observation").is_some() != (authority_read || build || stream)
         || value.get("streamBuild").is_some() != build || value.get("streamRepair").is_some() != stream
+        || value.get("failureLine").is_some() != followup
         || (build && value.get("reader").is_some()) {
         return Err(refused("fixture recovery must use exactly the fields of its selected kind"));
     }
@@ -274,7 +279,7 @@ impl Retry {
 
     #[cfg(unix)]
     pub(super) fn verify_start(&self, project: &Path, state: &RuntimeState) -> Result<()> {
-        if matches!(self.kind.as_str(), TEXT_FIXTURE_KIND | PROVIDER_KIND | AUTHORITY_READ_KIND | BUILD_KIND | STREAM_KIND) {
+        if self.is_stream() || matches!(self.kind.as_str(), TEXT_FIXTURE_KIND | PROVIDER_KIND | AUTHORITY_READ_KIND) {
             let parent = state.focused_validation_grants.get(&self.original_grant_sha256)
                 .ok_or_else(|| refused("missing signed diagnostic predecessor"))?;
             return self.verify_evidence_and_edits(project, state, &parent.manifest, None);

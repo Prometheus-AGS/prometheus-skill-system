@@ -36,6 +36,11 @@ impl<'a> ReviewedPatch<'a> {
         Ok(Self { files })
     }
 
+    /// Whether any line the reviewed hunks remove satisfies `check`.
+    pub(super) fn removes_any(&self, check: impl Fn(&str) -> bool) -> bool {
+        self.files.values().flat_map(|body| body.lines()).filter_map(|line| line.strip_prefix('-')).any(check)
+    }
+
     /// Apply only the policy's literal changes at unique whole-line source anchors.
     /// The file and line numbers in a project's review may differ from the template.
     pub(super) fn verify_at_anchors(&self, role: &str, old: &[u8], new: &[u8]) -> Result<()> {

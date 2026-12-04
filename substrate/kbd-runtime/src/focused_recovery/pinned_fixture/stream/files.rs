@@ -54,7 +54,9 @@ fn native_target(file: &mut fs::File) -> Result<(u8, u32)> {
 }
 
 impl StreamBuild {
-    fn verify_source(&self, retry: &Retry, project: &Path, grant: &FocusedGrant) -> Result<()> {
+    /// `base` is the tree the reviewed patch applies to: the prior commit for a
+    /// first repair, or the previous build's tree for a follow-up.
+    fn verify_source(&self, retry: &Retry, project: &Path, grant: &FocusedGrant, base: &str) -> Result<()> {
         let root = Path::new(&grant.prepared_root);
         let source = &self.source;
         let bad = || {
@@ -82,6 +84,11 @@ impl StreamBuild {
             || git(project, &["cat-file", "-t", &source.tree])? != b"tree\n"
             || git(project, &["show", "-s", "--format=%T", &source.prior_commit])?
                 == format!("{}\n", source.tree).as_bytes()
+            || base == source.tree
+            || (retry.is_followup()
+                && (git(project, &["cat-file", "-t", &source.commit])? != b"commit\n"
+                    || git(project, &["show", "-s", "--format=%T", &source.commit])?
+                        != format!("{}\n", source.tree).as_bytes()))
         {
             return Err(bad());
         }
@@ -93,7 +100,7 @@ impl StreamBuild {
                 "--no-renames",
                 "--name-only",
                 "-z",
-                &source.prior_commit,
+                base,
                 &source.tree,
                 "--",
             ],
@@ -122,7 +129,7 @@ impl StreamBuild {
                 "--abbrev=8",
                 "--src-prefix=a/",
                 "--dst-prefix=b/",
-                &source.prior_commit,
+                base,
                 &source.tree,
                 "--",
             ],
@@ -147,7 +154,7 @@ impl StreamBuild {
             return Err(bad());
         }
         for name in changed {
-            for object in [&source.prior_commit, &source.tree] {
+            for object in [base, source.tree.as_str()] {
                 if !git(project, &["ls-tree", object, "--", name])?.starts_with(b"100644 blob ") {
                     return Err(bad());
                 }
@@ -155,7 +162,7 @@ impl StreamBuild {
             let new = git(project, &["cat-file", "blob", &format!("{}:{name}", source.tree)])?;
             let old = git(
                 project,
-                &["cat-file", "blob", &format!("{}:{name}", source.prior_commit)],
+                &["cat-file", "blob", &format!("{base}:{name}")],
             )?;
             if projected["regular"][name] != json!({"sha256":format!("{:x}",Sha256::digest(old)),"execBits":0}) {
                 return Err(bad());
@@ -295,7 +302,7 @@ impl Retry {
         prior: &FocusedGrant,
         exit: Option<i32>,
     ) -> Result<()> {
-        let bad = || refused("expected one spent physical stream HTTP 403 and an unexercised control");
+        let bad = || refused("expected one spent physical stream failure and an unexercised control");
         let failure = self.verify_failed_attempt(project, exit, prior)?;
         let observation = self.verify_observation(project, &self.observation.as_ref().ok_or_else(bad)?.sha256)?;
         let guard = failure
@@ -308,10 +315,16 @@ impl Retry {
         };
         let step = &prior.steps[0];
         let selection = step.env.get("UAR_B4_SELECTION_ID").unwrap_or(&step.command_ref);
-        if !failure
-            .lines()
-            .any(|l| l == "B4 native graph worker failed: The candidate did not admit the independent event stream")
-            || !failure.lines().any(|l| l == "403 !== 200")
+        let failed = match &self.failure_line {
+            Some(line) => failure.lines().filter(|l| l == line).count() == 1,
+            None => {
+                failure
+                    .lines()
+                    .any(|l| l == "B4 native graph worker failed: The candidate did not admit the independent event stream")
+                    && failure.lines().any(|l| l == "403 !== 200")
+            }
+        };
+        if !failed
             || guard["cucumberStarts"] != 1
             || guard["commandId"] != *selection
             || guard["focusGrantId"] != self.original_grant_sha256
@@ -337,7 +350,7 @@ impl Retry {
             {
                 return Err(bad());
             }
-            b.verify_source(self, project, &self.corrected_grant)?;
+            b.verify_source(self, project, &self.corrected_grant, &self.source_base(state, &b.source)?)?;
             if fs::symlink_metadata(target.join(&b.result_path)).is_ok() {
                 return Err(refused("fresh prerequisite already has its result"));
             }
@@ -345,7 +358,7 @@ impl Retry {
         }
         let s = self.stream_repair.as_ref().ok_or_else(bad)?;
         let (record, build) = self.build_grant(state, s)?;
-        build.verify_source(self, project, &record.manifest)?;
+        build.verify_source(self, project, &record.manifest, &self.source_base(state, &build.source)?)?;
         let scope = format!("integration:focused:{}:0", s.build_grant_sha256);
         let receipt = state.latest_gate_receipts.get(&scope).ok_or_else(bad)?;
         let window = super::super::super::native_build::GateWindow::started_at(
@@ -380,17 +393,32 @@ impl Retry {
         {
             return Err(bad());
         }
-        let edits = [("cases", &s.cases), ("store", &s.store)];
-        let mut names = edits.map(|(_, e)| e.path.as_str());
+        // A first repair may only make the fixed diagnostic change to its pair.
+        // A follow-up applies its separately reviewed patch to each listed edit.
+        let edits: Vec<(&str, &Edit)> = match (&s.cases, &s.store, &s.edits) {
+            (Some(cases), Some(store), None) => vec![("cases", cases), ("store", store)],
+            (None, None, Some(listed)) => listed.iter().map(|e| ("", e)).collect(),
+            _ => return Err(bad()),
+        };
+        let mut names = edits.iter().map(|(_, e)| e.path.as_str()).collect::<Vec<_>>();
         names.sort_unstable();
         let raw = read_pinned(project, &s.patch.path, &s.patch.sha256)?;
         let reviewed = ReviewedPatch::parse(std::str::from_utf8(&raw).map_err(|_| bad())?, names.into_iter())?;
-        let rule = ReviewedPatch::parse(include_str!("diagnostics.patch"), ["cases", "store"].into_iter())?;
+        if s.edits.is_some() && reviewed.removes_any(super::followup::removes_check) {
+            return Err(bad());
+        }
+        let rule = if s.edits.is_none() {
+            Some(ReviewedPatch::parse(include_str!("diagnostics.patch"), ["cases", "store"].into_iter())?)
+        } else {
+            None
+        };
         for (role, edit) in edits {
             let before = read_pinned(old, &edit.path, &edit.before_sha256)?;
             let after = read_pinned(new, &edit.path, &edit.after_sha256)?;
             reviewed.verify_preimage(&edit.path, &after, &edit.before_sha256)?;
-            rule.verify_at_anchors(role, &before, &after)?;
+            if let Some(rule) = &rule {
+                rule.verify_at_anchors(role, &before, &after)?;
+            }
         }
         let grant = &self.corrected_grant;
         let mut plan = grant_json(prior, &s.plan_path)?;

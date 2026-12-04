@@ -12,8 +12,11 @@ use std::{
 
 #[cfg(unix)]
 mod files;
+mod followup;
 pub(super) const BUILD_KIND: &str = "kbd.focused-stream-refusal-build/v1";
 pub(super) const STREAM_KIND: &str = "kbd.focused-stream-refusal-recovery/v1";
+pub(super) const FOLLOWUP_BUILD_KIND: &str = "kbd.focused-stream-followup-build/v1";
+pub(super) const FOLLOWUP_KIND: &str = "kbd.focused-stream-followup-recovery/v1";
 const VENUES: [&str; 2] = ["linux", "macos"];
 
 #[derive(Deserialize, Serialize, PartialEq, Eq)]
@@ -55,8 +58,13 @@ pub(super) struct StreamRepair {
     build_gate_id: String,
     build_receipt_sha256: String,
     build_evidence: Anchor,
-    cases: Edit,
-    store: Edit,
+    #[serde(default)]
+    cases: Option<Edit>,
+    #[serde(default)]
+    store: Option<Edit>,
+    /// A follow-up case lists its reviewed fixture edits instead of the fixed pair.
+    #[serde(default)]
+    edits: Option<Vec<Edit>>,
     plan_path: String,
     review: Anchor,
     patch: Anchor,
@@ -97,7 +105,23 @@ impl StreamBuild {
 
 impl Retry {
     pub(super) fn is_stream(&self) -> bool {
-        self.kind == BUILD_KIND || self.kind == STREAM_KIND
+        matches!(self.kind.as_str(), BUILD_KIND | STREAM_KIND | FOLLOWUP_BUILD_KIND | FOLLOWUP_KIND)
+    }
+
+    pub(super) fn is_followup(&self) -> bool {
+        matches!(self.kind.as_str(), FOLLOWUP_BUILD_KIND | FOLLOWUP_KIND)
+    }
+
+    /// The tree a build's reviewed product patch is diffed against.
+    #[cfg(unix)]
+    fn source_base(&self, state: &RuntimeState, source: &Source) -> Result<String> {
+        if !self.is_followup() {
+            return Ok(source.prior_commit.clone());
+        }
+        let bad = || refused("follow-up build has no failed stream case to continue");
+        let failed = state.focused_validation_grants.get(&self.original_grant_sha256).ok_or_else(bad)?;
+        let parent = super::parse(&failed.authority.manifest_raw)?.ok_or_else(bad)?;
+        Ok(followup::previous_source(&parent)?.tree.clone())
     }
 
     pub(super) fn validate_stream_shape(&self) -> Result<()> {
@@ -136,6 +160,13 @@ impl Retry {
                 || !anchor_ok(&s.build_evidence)
                 || !relative(&s.plan_path)
                 || self.reader.is_none()
+                || match (&s.cases, &s.store, &s.edits) {
+                    (Some(_), Some(_), None) => self.is_followup(),
+                    (None, None, Some(edits)) => {
+                        !self.is_followup() || edits.is_empty() || edits.len() > followup::MAX_EDITS
+                    }
+                    _ => true,
+                }
                 || ![&s.review, &s.patch]
                     .into_iter()
                     .all(|a| scoped_path(a, &self.predecessor_attempt))
@@ -150,7 +181,8 @@ impl Retry {
             || !oid(&source.prior_commit)
             || !oid(&source.commit)
             || !oid(&source.tree)
-            || source.prior_commit != source.commit
+            || (source.prior_commit == source.commit) == self.is_followup()
+            || self.failure_line.as_deref().is_some_and(|line| !followup::valid_failure_line(line))
         {
             return Err(bad());
         }
@@ -168,7 +200,9 @@ impl Retry {
             .get(&s.build_grant_sha256)
             .ok_or_else(bad)?;
         let retry = super::parse(&record.authority.manifest_raw)?.ok_or_else(bad)?;
-        if retry.kind != BUILD_KIND
+        let build_kind = if self.is_followup() { FOLLOWUP_BUILD_KIND } else { BUILD_KIND };
+        if retry.kind != build_kind
+            || retry.failure_line != self.failure_line
             || record.authority.manifest_sha256 != s.build_grant_sha256
             || record.recovered_from.as_ref() != Some(&self.original_grant_sha256)
             || retry.original_grant_sha256 != self.original_grant_sha256
@@ -224,7 +258,12 @@ impl Retry {
             .get(&self.original_grant_sha256)
             .ok_or_else(bad)?;
         let parent = super::parse(&old.authority.manifest_raw)?.ok_or_else(bad)?;
-        if parent.kind != AUTHORITY_READ_KIND
+        let parent_kind = if self.is_followup() {
+            matches!(parent.kind.as_str(), STREAM_KIND | FOLLOWUP_KIND)
+        } else {
+            parent.kind == AUTHORITY_READ_KIND
+        };
+        if !parent_kind
             || parent.corrected_grant != old.manifest
             || parent.fixture_env != self.fixture_env
             || parent.root_grant_sha256 != self.root_grant_sha256
@@ -240,8 +279,15 @@ impl Retry {
         if !disjoint(&old.manifest.prepared_root, &grant.prepared_root) {
             return Err(bad());
         }
-        let mut extra = None;
+        let (origin, mut extras) = if self.is_followup() {
+            followup::chain(state, old, &grant.prepared_root)?
+        } else {
+            (old, Vec::new())
+        };
         if let Some(b) = &self.stream_build {
+            if self.is_followup() && !followup::continues(followup::previous_source(&parent)?, &b.source) {
+                return Err(bad());
+            }
             let original = &old.manifest.steps[0];
             let step = &grant.steps[0];
             if step.command_ref != "build-server-full"
@@ -264,7 +310,10 @@ impl Retry {
         } else {
             let s = self.stream_repair.as_ref().ok_or_else(bad)?;
             let (b, _) = self.build_grant(state, s)?;
-            extra = Some(b.authority.manifest_sha256.as_str());
+            if self.is_followup() && !followup::continues(followup::previous_source(&parent)?, &s.source) {
+                return Err(bad());
+            }
+            extras.push(b.authority.manifest_sha256.as_str());
             let reader = self.reader.as_ref().ok_or_else(bad)?;
             if !parent.reader.as_ref().is_some_and(|p| {
                 p.path == reader.path
@@ -275,16 +324,19 @@ impl Retry {
             }
             let fixture = expected.steps[0].env.get(&self.fixture_env).ok_or_else(bad)?;
             let dirs = Path::new(&reader.path).parent();
+            let oracle = followup::oracle_dirs(&expected.steps);
             let mut names = BTreeSet::new();
-            for (path, before, after) in [
-                (&s.cases.path, &s.cases.before_sha256, &s.cases.after_sha256),
-                (&s.store.path, &s.store.before_sha256, &s.store.after_sha256),
-                (&reader.path, &reader.before_sha256, &reader.after_sha256),
-            ] {
+            let listed = s.edits.iter().flatten().chain(s.cases.iter()).chain(s.store.iter());
+            let edits = listed.map(|e| (&e.path, &e.before_sha256, &e.after_sha256));
+            for (path, before, after) in edits.chain([(&reader.path, &reader.before_sha256, &reader.after_sha256)]) {
+                // The original pair must sit beside the reader. Follow-up edits
+                // may also sit outside the scenario oracle's tree, never in it.
+                let beside = Path::new(path).parent() == dirs;
                 if !names.insert(path)
                     || !relative(path)
                     || !path.ends_with(".mjs")
-                    || Path::new(path).parent() != dirs
+                    || (s.edits.is_none() && !beside)
+                    || (s.edits.is_some() && !beside && followup::in_oracle(path, &oracle, &expected.steps))
                     || expected.input_digests.get(path) != Some(before)
                     || !is_digest(after)
                     || before == after
@@ -311,6 +363,6 @@ impl Retry {
         if &expected != grant {
             return Err(bad());
         }
-        self.walk_ancestry(state, old, lineage, extra)
+        self.walk_ancestry(state, origin, lineage, &extras)
     }
 }

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { canonical } from './lib/kbd-phase-closure-adapter.mjs';
 import { runAuthorityReadLineage } from './kbd-authority-read-recovery.integration.mjs';
 
+const standalone = fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 const { values: { mode } } = parseArgs({ options: { binary: { type: 'string' }, mode: { type: 'string' } } });
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(file));
@@ -145,8 +146,14 @@ function diff(before,after,name) {
 }
 function receipt(state,id,index) { return state.latestGateReceipts['integration:focused:'+id+':'+index]; }
 
-await runAuthorityReadLineage({
-  authorityReader, worker, failure, buildCommands, files: witnessSourceFiles,
+// A follow-up qualification extends this lineage after its stream case fails.
+export const streamFixture = Object.freeze({ inventory, recipes, controller, buildCommands, outputName, nativePath, venues,
+  planPath, fixturePath, buildDir, diff, receipt, encode, read, sha, newSource, historicalRoot });
+
+export async function runStreamLineage(extension) {
+return runAuthorityReadLineage({
+  authorityReader, worker: (extension?.worker ?? '') + worker, failure, buildCommands,
+  files: { ...witnessSourceFiles, ...extension?.files },
   prepare({ctx,binding}) {
     // Both slots are disposable local builds on the Intel qualification host.
     assert.equal(process.arch,'x64');
@@ -164,7 +171,7 @@ await runAuthorityReadLineage({
   },
   async continue({ctx,suite,current,fixed,files,originalId,diagId,textId,providerId,id,first,second,third,fourth,fifth,
     membershipSha256,binding,reader,readerSource,sha:hashFile,stage,edit,ledger,dispatch,deny,recover,launches,
-    checkArchive,selectCandidate,retain,summary,imported,preserved}) {
+    checkArchive,selectCandidate,retain,spend,summary,imported,preserved}) {
     const leaf=ledger(id);
     const pin=(root,file)=>({path:path.relative(root,file),sha256:hashFile(file)});
     const keep=(name,content)=>{retain(leaf,name,content);return pin(ctx.project,path.join(leaf,name));};
@@ -221,7 +228,8 @@ await runAuthorityReadLineage({
       streamBuild:{source,sourceReview,productPatch,controllerReview,sourceInventory:anchor(inventoryFile),controller:anchor(ctl),
         config:anchor(cfg),resultPath,recipes}};
     const gate=(grantId,manifest,i)=>ctx.cli(['gate','run','--kind','integration','--scope','focused:'+grantId+':'+i,'--',...manifest.steps[i].argv]);
-    selectCandidate();
+    const streamReader=extension?.streamReader ?? current;
+    selectCandidate(streamReader);
     const before=ctx.inspect();
     const ancestors=[originalId,diagId,textId,providerId,id];
     assert.deepEqual(Object.keys(before.focusedGrants).sort(),[...ancestors].sort());
@@ -230,7 +238,7 @@ await runAuthorityReadLineage({
       const modified=structuredClone(object);mutate(modified);
       deny(label,recover(modified,label),pattern);
     };
-    if(mode==='denied') {
+    if(!extension && mode==='denied') {
       reject('wrong-failed-stream-receipt',build,p=>{p.failedReceiptSha256=fourth.attempt.sha256;},/receipt|settled|failure/i);
       const baseSource={...source,tree:baseTree};
       const baseReview=keep('stream-base-tree-review.json',encode({kind:'kbd.stream-product-review/v1',outcome:'approved',
@@ -278,7 +286,7 @@ await runAuthorityReadLineage({
     const buildEvidence=pin(buildGrant.preparedRoot,path.join(buildGrant.preparedRoot,resultPath));
     const observed=read(path.join(buildGrant.preparedRoot,resultPath));
     assert.deepEqual([observed.grantSha256,observed.gateId],[buildId,built.gateId]);
-    const nextFiles={...files,[reader]:readerSource(hashFile(current),true)};
+    const nextFiles={...files,[reader]:readerSource(hashFile(streamReader),true)};
     for (const file of [cases,store]) nextFiles[file]=fs.readFileSync(path.join(diagnosticsRoot,file));
     const oldPlan=JSON.parse(files[planPath]), oldFixture=JSON.parse(files[fixturePath]);
     nextFiles[planPath]=encode({...oldPlan,candidateSourceSha256:source.afterSha256});
@@ -298,10 +306,10 @@ await runAuthorityReadLineage({
     const review=keep('stream-fixture-review.json',encode({kind:'kbd.stream-fixture-review/v1',originalGrantSha256:id,
       failedGateId:cmd.gateId,observationSha256:observation.sha256,patchSha256:patch.sha256,outcome:'approved'}));
     const final={kind:'kbd.focused-stream-refusal-recovery/v1',...common,correctedGrant:corrected,
-      reader:{...edit(fixed,corrected,reader),previousCliSha256:ancestorDigest,qualifiedCliSha256:hashFile(current)},
+      reader:{...edit(fixed,corrected,reader),previousCliSha256:ancestorDigest,qualifiedCliSha256:hashFile(streamReader)},
       streamRepair:{source,buildGrantSha256:buildId,buildGateId:built.gateId,buildReceiptSha256:sha(canonical(built)),buildEvidence,
         cases:edit(fixed,corrected,cases),store:edit(fixed,corrected,store),planPath,review,patch}};
-    if(mode==='denied') {
+    if(!extension && mode==='denied') {
       reject('no-native-build-authority',final,p=>{p.streamRepair.buildGrantSha256=id;},/build|authority/i);
       reject('wrong-native-build-receipt',final,p=>{p.streamRepair.buildReceiptSha256=fifth.attempt.sha256;},/build|receipt/i);
       reject('swapped-candidate-binary',final,p=>{p.correctedGrant.inputDigests[nativePath('macos')]=sha(oldRuntimes[nativePath('macos')]);},/stream|input|original|receipt|binary|case|setup/i);
@@ -318,6 +326,15 @@ await runAuthorityReadLineage({
     deny('early-stream-control',gate(repaired,corrected,1),/predecessor/);
     deny('replayed-stream-authority',replayRecovery(),/spent|already|lineage|incompatible/i);
     retain(corrected.preparedRoot,'reports/signed-expected.json',encode({id:repaired,manifestSha256:sha(canonical(corrected))}));
+    if (extension) {
+      const failed=spend(repaired,6,extension.failure);
+      return extension.continue({ctx,suite,current,streamReader,originalId,id,membershipSha256,binding,reader,readerSource,
+        sha:hashFile,stage,edit,ledger,dispatch,deny,recover,launches,checkArchive,selectCandidate,retain,summary,imported,
+        ancestors:[...ancestors,buildId],signAndAdmit,gate,worklistItem,git,commit,
+        preserved:[...preserved,...[first,second,third,fourth,fifth].flatMap(v=>[v.attempt,v.settlement]),observation,productPatch,
+          sourceReview,controllerReview,review,patch,guard],
+        stream:{fixed:corrected,files:nextFiles,buildId,repaired,built,failed,source,buildGrant,priorCommit}});
+    }
     suite.success(dispatch('run',repaired),'run exact recovered pair');
     const after=ctx.inspect();
     const last=receipt(after,repaired,0), control=receipt(after,repaired,1);
@@ -348,3 +365,6 @@ await runAuthorityReadLineage({
       ancestors,buildId,repaired,receipts:[built,last,control],membershipSha256,refusals:summary.refusals}));
   },
 });
+}
+
+if (standalone) await runStreamLineage();
