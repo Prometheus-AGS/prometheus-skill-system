@@ -1,8 +1,8 @@
 ---
 name: prometheus-skill-pack
-version: 1.23.0
+version: 1.24.0
 skill_count: 218
-commit: 9f54f7de3fd8d6cd516c2c1e1ffcfb33bf966373
+commit: 1fd964e47409971a21297b4ba44c0c5af0714d18
 type: collection
 license: MIT
 description: >

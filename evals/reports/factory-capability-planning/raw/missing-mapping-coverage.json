@@ -1,0 +1,41 @@
+{
+  "coverage": [
+    {
+      "capabilityId": "(unmapped)",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 0,
+      "gaps": [
+        {
+          "requirementId": "MISSING-R1-unmapped-required-outcome",
+          "missing": [
+            "capabilityId",
+            "scenarioIds",
+            "writeOwner",
+            "writeBoundary"
+          ]
+        }
+      ],
+      "green": false
+    },
+    {
+      "capabilityId": "SIMPLE-C1-explicit-authorized-dispatch",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    }
+  ],
+  "nonClosure": {
+    "closed": false,
+    "authority": "existing-kbd-closure-only",
+    "projectionMutationCount": 0,
+    "reasonCode": "missing-mapping",
+    "unresolvedIds": [
+      "SIMPLE-S1-explicit-authorized-dispatch",
+      "MISSING-R1-unmapped-required-outcome"
+    ],
+    "reason": "unresolved requirements or evidence remain; this projection cannot close the phase"
+  }
+}

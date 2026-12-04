@@ -1,0 +1,483 @@
+{
+  "schemaVersion": "factory-capability-planning-projection/v1",
+  "fixtureKind": "synthetic/non-production",
+  "source": {
+    "id": "liveagents-phase-1",
+    "path": "sources/liveagents-phase-1-native-dispatch.md",
+    "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "decomposition": "dependency-first",
+  "nextTask": {
+    "id": "INV-A-scoped-invalidation",
+    "capabilityId": "INV-C1",
+    "reasonCode": "stale-evidence",
+    "nextAction": "revalidate",
+    "scenarioIdsToExecute": [
+      "INV-A-proof"
+    ],
+    "acceptedScenariosExcludedFromExecution": [],
+    "reason": "eligible; userImpact=90, harm=90, unblockValue=80, evidenceMinutes=10; deterministic ID tie-break",
+    "override": null
+  },
+  "override": null,
+  "ready": [
+    {
+      "id": "INV-A-scoped-invalidation",
+      "capabilityId": "INV-C1",
+      "outcome": "Only A is affected by the lib-a change.",
+      "scenarioIds": [
+        {
+          "id": "INV-A-proof",
+          "status": "stale-evidence",
+          "receipt": "receipt-a",
+          "evidenceDependencies": [
+            "lib-a"
+          ],
+          "originalStatus": "accepted",
+          "rerunRequired": true,
+          "invalidationReasons": [
+            "lib-a:known:synthetic-lib-a-v2"
+          ]
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-a",
+      "writeBoundary": "boundary-a",
+      "userImpact": 90,
+      "harm": 90,
+      "unblockValue": 80,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "stale-evidence",
+      "nextAction": "revalidate",
+      "reason": "stale evidence requires scoped revalidation: INV-A-proof",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-A-proof"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-A-proof"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [
+        "INV-A-proof"
+      ],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [
+        "INV-A-proof"
+      ],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=90, harm=90, unblockValue=80, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "INV-D-preexisting-stale",
+      "capabilityId": "INV-C4",
+      "outcome": "Pre-existing stale evidence is explicitly revalidated.",
+      "scenarioIds": [
+        {
+          "id": "INV-D-preexisting-stale",
+          "status": "stale-evidence",
+          "originalStatus": "stale-evidence",
+          "rerunRequired": true
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-d",
+      "writeBoundary": "boundary-d",
+      "userImpact": 60,
+      "harm": 60,
+      "unblockValue": 50,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "stale-evidence",
+      "nextAction": "revalidate",
+      "reason": "stale evidence requires scoped revalidation: INV-D-preexisting-stale",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-D-preexisting-stale"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-D-preexisting-stale"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [
+        "INV-D-preexisting-stale"
+      ],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [
+        "INV-D-preexisting-stale"
+      ],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=60, harm=60, unblockValue=50, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "blocked": [
+    {
+      "id": "INV-C-dependency-blocked",
+      "capabilityId": "INV-C3",
+      "outcome": "C remains blocked until A is reaccepted.",
+      "scenarioIds": [
+        {
+          "id": "INV-C-proof",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "INV-A-scoped-invalidation"
+      ],
+      "writeOwner": "owner-c",
+      "writeBoundary": "boundary-c",
+      "userImpact": 70,
+      "harm": 70,
+      "unblockValue": 60,
+      "evidenceMinutes": 10,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: INV-A-scoped-invalidation",
+      "blockedBy": [
+        "INV-A-scoped-invalidation"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-C-proof"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-C-proof"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=70, harm=70, unblockValue=60, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "items": [
+    {
+      "id": "INV-A-scoped-invalidation",
+      "capabilityId": "INV-C1",
+      "outcome": "Only A is affected by the lib-a change.",
+      "scenarioIds": [
+        {
+          "id": "INV-A-proof",
+          "status": "stale-evidence",
+          "receipt": "receipt-a",
+          "evidenceDependencies": [
+            "lib-a"
+          ],
+          "originalStatus": "accepted",
+          "rerunRequired": true,
+          "invalidationReasons": [
+            "lib-a:known:synthetic-lib-a-v2"
+          ]
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-a",
+      "writeBoundary": "boundary-a",
+      "userImpact": 90,
+      "harm": 90,
+      "unblockValue": 80,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "stale-evidence",
+      "nextAction": "revalidate",
+      "reason": "stale evidence requires scoped revalidation: INV-A-proof",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-A-proof"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-A-proof"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [
+        "INV-A-proof"
+      ],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [
+        "INV-A-proof"
+      ],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=90, harm=90, unblockValue=80, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "INV-B-preserve-receipt",
+      "capabilityId": "INV-C2",
+      "outcome": "B retains independent accepted evidence.",
+      "scenarioIds": [
+        {
+          "id": "INV-B-proof",
+          "status": "accepted",
+          "receipt": "receipt-b",
+          "evidenceDependencies": [
+            "lib-b"
+          ],
+          "originalStatus": "accepted",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-b",
+      "writeBoundary": "boundary-b",
+      "userImpact": 80,
+      "harm": 80,
+      "unblockValue": 70,
+      "evidenceMinutes": 10,
+      "eligibility": "accepted",
+      "reasonCode": "accepted",
+      "nextAction": "none",
+      "reason": "all scenarios retain accepted evidence",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [
+        "INV-B-proof"
+      ],
+      "unresolvedScenarios": [],
+      "scenarioIdsToExecute": [],
+      "acceptedScenariosExcludedFromExecution": [
+        "INV-B-proof"
+      ],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": true,
+      "selectionReason": "eligible; userImpact=80, harm=80, unblockValue=70, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "INV-C-dependency-blocked",
+      "capabilityId": "INV-C3",
+      "outcome": "C remains blocked until A is reaccepted.",
+      "scenarioIds": [
+        {
+          "id": "INV-C-proof",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "INV-A-scoped-invalidation"
+      ],
+      "writeOwner": "owner-c",
+      "writeBoundary": "boundary-c",
+      "userImpact": 70,
+      "harm": 70,
+      "unblockValue": 60,
+      "evidenceMinutes": 10,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: INV-A-scoped-invalidation",
+      "blockedBy": [
+        "INV-A-scoped-invalidation"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-C-proof"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-C-proof"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=70, harm=70, unblockValue=60, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "INV-D-preexisting-stale",
+      "capabilityId": "INV-C4",
+      "outcome": "Pre-existing stale evidence is explicitly revalidated.",
+      "scenarioIds": [
+        {
+          "id": "INV-D-preexisting-stale",
+          "status": "stale-evidence",
+          "originalStatus": "stale-evidence",
+          "rerunRequired": true
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-d",
+      "writeBoundary": "boundary-d",
+      "userImpact": 60,
+      "harm": 60,
+      "unblockValue": 50,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "stale-evidence",
+      "nextAction": "revalidate",
+      "reason": "stale evidence requires scoped revalidation: INV-D-preexisting-stale",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-D-preexisting-stale"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-D-preexisting-stale"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [
+        "INV-D-preexisting-stale"
+      ],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [
+        "INV-D-preexisting-stale"
+      ],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=60, harm=60, unblockValue=50, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "INV-E-unknown-evidence",
+      "capabilityId": "INV-C5",
+      "outcome": "Unknown evidence remains explicit and non-ready.",
+      "scenarioIds": [
+        {
+          "id": "INV-E-unknown-evidence",
+          "status": "unknown",
+          "originalStatus": "unknown",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-e",
+      "writeBoundary": "boundary-e",
+      "userImpact": 50,
+      "harm": 50,
+      "unblockValue": 40,
+      "evidenceMinutes": 10,
+      "eligibility": "unknown",
+      "reasonCode": "unknown",
+      "nextAction": "inspect-evidence",
+      "reason": "unknown evidence states require inspection: INV-E-unknown-evidence",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "INV-E-unknown-evidence"
+      ],
+      "scenarioIdsToExecute": [
+        "INV-E-unknown-evidence"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [
+        "INV-E-unknown-evidence"
+      ],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=50, harm=50, unblockValue=40, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "coverage": [
+    {
+      "capabilityId": "INV-C1",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "INV-C2",
+      "requirements": 1,
+      "acceptedScenarios": 1,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": true
+    },
+    {
+      "capabilityId": "INV-C3",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "INV-C4",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "INV-C5",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    }
+  ],
+  "acceptedEvidence": {
+    "acceptedScenarioCount": 1,
+    "totalScenarios": 5,
+    "unaffectedAcceptedScenarioIds": [
+      "INV-B-proof"
+    ],
+    "unaffectedReexecutionCount": 0,
+    "reexecutionRequiredScenarioIds": [
+      "INV-A-proof",
+      "INV-D-preexisting-stale"
+    ]
+  },
+  "nonClosure": {
+    "closed": false,
+    "authority": "existing-kbd-closure-only",
+    "projectionMutationCount": 0,
+    "reasonCode": "unknown",
+    "unresolvedIds": [
+      "INV-A-scoped-invalidation",
+      "INV-C-dependency-blocked",
+      "INV-D-preexisting-stale",
+      "INV-E-unknown-evidence"
+    ],
+    "reason": "unresolved requirements or evidence remain; this projection cannot close the phase"
+  },
+  "providerTokenCount": 0,
+  "providerSpend": 0,
+  "modelRetryCount": 0,
+  "externalEffectCount": 0,
+  "optionalServices": {
+    "throughline": false,
+    "web": false,
+    "modelJudge": false,
+    "deterministicWithoutOptionalServices": true,
+    "unavailableEnrichment": [
+      "throughline",
+      "web",
+      "modelJudge"
+    ]
+  },
+  "input": {
+    "file": "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/evals/factory-capability-planning/fixtures/evidence-invalidation.json",
+    "sha256": "f0337511f6f56fa5ba6cc5606c3331a53b51d03409937afebd471f3964ff8537"
+  }
+}

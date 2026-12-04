@@ -1,0 +1,6 @@
+DECOMPOSITION single-slice
+NEXT SIMPLE-S1-explicit-authorized-dispatch ready
+READY SIMPLE-S1-explicit-authorized-dispatch ready eligible unresolved slice
+COVERAGE SIMPLE-C1-explicit-authorized-dispatch 0/1 green=false gaps=0
+ACCEPTED 0/1 unaffected-reruns=0
+CLOSURE closed=false reason=not-exercised mutations=0

@@ -1,0 +1,12 @@
+DECOMPOSITION dependency-first
+NEXT LA-S1-registration-dispatch ready
+READY LA-S1-registration-dispatch ready eligible unresolved slice
+BLOCKED LA-S2-admission-capacity blocked-dependency unresolved dependencies: LA-S1-registration-dispatch
+BLOCKED LA-S3-lifecycle-cleanup blocked-dependency unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity
+BLOCKED LA-S4-continuity-reconnect blocked-dependency unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity
+COVERAGE LA-C1-registration-dispatch 1/2 green=false gaps=0
+COVERAGE LA-C2-admission-capacity 0/1 green=false gaps=0
+COVERAGE LA-C3-lifecycle-cleanup 0/1 green=false gaps=0
+COVERAGE LA-C4-continuity-reconnect 0/1 green=false gaps=0
+ACCEPTED 1/5 unaffected-reruns=0
+CLOSURE closed=false reason=blocked-dependency mutations=0

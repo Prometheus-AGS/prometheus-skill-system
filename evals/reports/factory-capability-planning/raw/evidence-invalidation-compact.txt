@@ -1,0 +1,14 @@
+DECOMPOSITION dependency-first
+NEXT INV-A-scoped-invalidation stale-evidence
+READY INV-A-scoped-invalidation stale-evidence stale evidence requires scoped revalidation: INV-A-proof
+ACCEPTED INV-B-preserve-receipt accepted all scenarios retain accepted evidence
+BLOCKED INV-C-dependency-blocked blocked-dependency unresolved dependencies: INV-A-scoped-invalidation
+READY INV-D-preexisting-stale stale-evidence stale evidence requires scoped revalidation: INV-D-preexisting-stale
+UNKNOWN INV-E-unknown-evidence unknown unknown evidence states require inspection: INV-E-unknown-evidence
+COVERAGE INV-C1 0/1 green=false gaps=0
+COVERAGE INV-C2 1/1 green=true gaps=0
+COVERAGE INV-C3 0/1 green=false gaps=0
+COVERAGE INV-C4 0/1 green=false gaps=0
+COVERAGE INV-C5 0/1 green=false gaps=0
+ACCEPTED 1/5 unaffected-reruns=0
+CLOSURE closed=false reason=unknown mutations=0

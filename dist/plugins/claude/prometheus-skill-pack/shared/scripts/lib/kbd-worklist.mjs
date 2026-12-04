@@ -115,7 +115,10 @@ function focusedSnapshot(phaseDir, contractDigest) {
 export function focusedCommands(phaseDir, digest, { manifest }, snapshot = focusedSnapshot(phaseDir, manifest.contractDigest)) {
   if (!isDigest(digest)) throw new Error('invalid focused grant digest');
   const parent = new Map(snapshot.boundaryPacket.commands.map(command => [command.id, command.kind]));
-  if (!Array.isArray(manifest.steps) || !manifest.steps.length) throw new Error('focused grant has no command steps');
+  if (!Array.isArray(manifest.steps) || parent.get(manifest.steps.at(-2)?.commandRef) !== 'scenario'
+    || parent.get(manifest.steps.at(-1)?.commandRef) !== 'negativeControl') {
+    throw new Error('item dispatch requires a behavior case and its dependent control');
+  }
   const seen = new Set();
   return manifest.steps.map((step, position) => {
     const id = step.commandRef;
@@ -562,6 +565,29 @@ function classicBlocker(entries) {
 export const candidateDispatchBlocked = reason =>
   reason.startsWith('unsettled') || reason.startsWith('gate-blocked') || reason === 'blocked-observation';
 
+// Each stream case kind and the build kind it must follow.
+const STREAM_BUILD_KINDS = Object.freeze({
+  'kbd.focused-stream-refusal-recovery/v1': 'kbd.focused-stream-refusal-build/v1',
+  'kbd.focused-stream-followup-recovery/v1': 'kbd.focused-stream-followup-build/v1',
+});
+
+// Build-only recovery has no behavior attempt in the item ledger. Its successful
+// signed gate sits between the last failed item and the signed replacement case.
+function followsFocusedAttempt(status, record, previous) {
+  if (record.recoveredFrom === previous) return true;
+  const build = focusedGrantFor(status, record.recoveredFrom);
+  if (!build || build.recoveredFrom !== previous || build.manifest.steps.length !== 1) return false;
+  try {
+    const final = JSON.parse(record.authority.manifestRaw);
+    const receipt = status.latestGateReceipts?.['integration:focused:' + record.recoveredFrom + ':0'];
+    return STREAM_BUILD_KINDS[final.kind] !== undefined && final.originalGrantSha256 === previous
+      && final.streamRepair.buildGrantSha256 === record.recoveredFrom
+      && JSON.parse(build.authority.manifestRaw).kind === STREAM_BUILD_KINDS[final.kind]
+      && receipt?.outcome === 'passed' && receipt.exitCode === 0
+      && receipt.gateId === final.streamRepair.buildGateId && build.starts?.[0] === receipt.gateId;
+  } catch { return false; }
+}
+
 /**
  * Derive the open and cleared items of a phase.
  * @param {{snapshot: object, status: object, binding: object, phase: string, phaseDir: string,
@@ -571,7 +597,7 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
   const unusedGrants = Object.entries(status.focusedGrants ?? {}).filter(([digest, record]) => {
     const grant = record?.manifest;
     return isDigest(digest) && record?.authority?.manifestSha256 === digest && !Object.keys(record.starts ?? {}).length
-      && grant && grant.projectId === status.projectId && grant.runId === status.runId && grant.planRevision === status.planRevision
+      && grant?.steps?.length >= 2 && grant.projectId === status.projectId && grant.runId === status.runId && grant.planRevision === status.planRevision
       && grant.phaseId === phase && grant.contractDigest === binding.contractDigest
       && grant.scenarioDigest === binding.scenarioDigests?.[grant.scenarioId];
   });
@@ -619,7 +645,7 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
     if (reason) {
       const grants = unusedGrants.filter(([, record]) => record.manifest.scenarioId === scenarioId
         && (record.recoveredFrom
-          ? record.recoveredFrom === priorGrant && record.manifest.ownerChange === status.activePath?.changeId
+          ? followsFocusedAttempt(status, record, priorGrant) && record.manifest.ownerChange === status.activePath?.changeId
             && record.manifest.ownerTask === status.activePath?.taskId
           : reason === 'never-run'));
       const candidateBlocked = candidateGrant && candidateDispatchBlocked(reason);

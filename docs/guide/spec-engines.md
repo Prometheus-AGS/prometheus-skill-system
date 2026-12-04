@@ -20,8 +20,16 @@ CLI `openspec`) is the **primary engine**. New projects adopt it through
 through the managed runner (`shared/openspec/cli.mjs init`). Its artifacts live under
 `openspec/changes/<change>/{proposal.md,design.md,specs/,tasks.md}`. The pack
 pins the exact version in `package.json` (`@fission-ai/openspec`, exact pin —
-currently 2.1.1, which needs Node.js 22.20.0 or newer; the authoritative value is whatever `package.json` says).
+currently 2.3.0, which needs Node.js 22.20.0 or newer for the managed runner; the authoritative value is whatever `package.json` says).
 The managed runner uses the same exact pin and never follows the registry past it.
+The standalone direct CLI is installed by `scripts/install-openspec.sh`, which is called by
+`scripts/install-binaries.sh` for full/core installations. The helper reads `pinnedVersion` from
+`config/spec-engines.json`, sets `OPENSPEC_VERSION`, and asks the official installer to verify
+the detected platform archive against that exact release's `SHA256SUMS` before successful version readback and a binary-hash receipt. Idempotent skips verify that receipt against the current binary; a version string alone is insufficient.
+It neither uses `latest` nor changes npm, Homebrew, or other global OpenSpec copies. If another
+`openspec` shadows `${PROMETHEUS_COMMAND_DIRECTORY:-$HOME/.local/bin}/openspec`, update PATH
+for the shell and verify `openspec --version`. OpenSpec 2.3.0 lifecycle actions are opt-in and
+remain unconfigured by this pack.
 From 2.1.0, `openspec init --tools` in a new repository installs skills globally unless told
 otherwise, so the runner always passes `--scope project`. From 2.1.1 the skills ship inside the
 CLI package, so installing or refreshing them needs neither Git nor GitHub (2.1.0 cloned them).

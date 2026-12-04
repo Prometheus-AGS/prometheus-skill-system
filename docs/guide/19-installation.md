@@ -106,6 +106,16 @@ Linux and Windows on AMD64 and ARM64. SHA256SUMS covers both. See the
   checkout. Add the destination to your user PATH to use the tools in a new shell.
   The Windows native binary installer is separate from Unix service setup.
 
+On macOS/Linux, `scripts/install-binaries.sh` also calls `scripts/install-openspec.sh`
+for the exact standalone OpenSpec CLI (currently 2.3.0). The helper reads
+`config/spec-engines.json`, sets `OPENSPEC_VERSION`, uses the official platform
+archive/`SHA256SUMS` verification, checks successful version readback, and writes a binary-hash receipt used for idempotent reinstalls. A version string alone is not accepted as installation evidence. It does not modify
+npm/Homebrew copies; check PATH shadowing if `openspec --version` still resolves
+elsewhere. The Node-managed OpenSpec runner uses the same exact pin on supported
+contributor platforms. Windows standalone OpenSpec installation is not certified
+by this change; use the documented upstream PowerShell installer or the managed
+runner and record its independent verification.
+
 The installer requests the exact tag and platform. A missing asset permits the
 source-build path. A corrupt download or a manifest mismatch stops installation.
 The representative local download of the published 1.17.0 macOS ARM64 archive verified 23 files and ran the CLI. Clean-machine installation and Docker pulls remain separate checks.

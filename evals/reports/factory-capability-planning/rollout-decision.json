@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "factory-capability-planning-rollout/v1",
+  "reviewerSessionID": "ses_dbf45cd2bffeGhxSr89FK5rWeQ",
+  "decision": "retain-baseline",
+  "candidateCorrectness": {
+    "overall": {
+      "rawObservedBehavior": "passed",
+      "allFrozenGatesIndependentlyDemonstrated": false,
+      "status": "raw-observed-passed-full-correctness-not-established"
+    },
+    "corpora": {
+      "liveagents": {
+        "passed": true,
+        "evidence": [
+          "raw/liveagents-ready.json#/nextTask/id",
+          "raw/liveagents-ready.json#/blocked",
+          "raw/liveagents-ready.json#/acceptedEvidence",
+          "raw/liveagents-ready.json#/nonClosure"
+        ]
+      },
+      "simple": {
+        "passed": null,
+        "status": "not-demonstrated-from-supplied-raw",
+        "evidence": [
+          "raw/missing-mapping-coverage.json#/coverage/1",
+          "raw/missing-mapping-coverage.json#/nonClosure/unresolvedIds/0"
+        ],
+        "reason": "Coverage references one simple requirement and scenario, but no raw standalone next-task/single-slice/no-hierarchy projection was supplied."
+      },
+      "sharedWriter": {
+        "passed": true,
+        "evidence": [
+          "raw/shared-writer-ready.json#/nextTask",
+          "raw/shared-writer-ready.json#/blocked",
+          "raw/shared-writer-ready.json#/nonClosure"
+        ]
+      },
+      "largerCorpus": {
+        "passed": true,
+        "evidence": [
+          "raw/larger-ready.json#/nextTask",
+          "raw/larger-ready.json#/blocked/0",
+          "raw/larger-ready.json#/acceptedEvidence",
+          "raw/larger-ready.json#/nonClosure"
+        ]
+      }
+    },
+    "gates": {
+      "liveAgentsDependencyReasons": {
+        "passed": true,
+        "evidence": "raw/liveagents-ready.json#/blocked"
+      },
+      "acceptedScenarioExclusion": {
+        "passed": true,
+        "evidence": "raw/liveagents-ready.json#/nextTask/acceptedScenariosExcludedFromExecution"
+      },
+      "scopedRevalidation": {
+        "passed": true,
+        "evidence": "raw/evidence-invalidation-ready.json#/acceptedEvidence"
+      },
+      "unknownEvidence": {
+        "passed": false,
+        "status": "safe-behavior-confirmed-reason-code-contract-mismatch",
+        "evidence": "raw/evidence-invalidation-ready.json#/items/4",
+        "reason": "The item is explicitly non-ready and non-green, but uses reason code 'unknown', which is outside the frozen reason-code enumeration."
+      },
+      "missingMapping": {
+        "passed": true,
+        "evidence": "raw/missing-mapping-coverage.json#/coverage/0"
+      },
+      "noThroughlineAndCompactParity": {
+        "passed": null,
+        "status": "partially-demonstrated",
+        "evidence": [
+          "raw/liveagents-ready.json#/optionalServices",
+          "raw/full-compact-report.txt"
+        ],
+        "reason": "Absent-service deterministic behavior and the expected shared-report selection are present; no service-present control or paired full/compact digests independently prove exact parity."
+      },
+      "approvedRouteNarrowing": {
+        "passed": true,
+        "evidence": "raw/route-budgets.json#/admissions/5",
+        "details": {
+          "requiredPacketTokens": 40000,
+          "effectiveContextWindow": 32000,
+          "selectedInputTokens": 22000,
+          "excludedSupplementalTokens": 18000,
+          "requiredMappingsPreserved": [
+            "dependencies",
+            "writeOwner",
+            "writeBoundary",
+            "allowedEffects",
+            "acceptanceScenarioIds"
+          ],
+          "baseAcceptanceContractDigest": "synthetic-acceptance-digest",
+          "acceptanceContractDigest": "ee7fe161e143537e836c59b31f5a148db7de050506e1bdb6e52b86133f09723d"
+        }
+      },
+      "residencyAndDataDenial": {
+        "passed": true,
+        "evidence": "raw/route-budgets.json#/admissions"
+      },
+      "unknownQuotaPriceTokenization": {
+        "passed": true,
+        "evidence": "raw/route-budgets.json#/admissions"
+      },
+      "zeroReadOnlyProviderEffects": {
+        "passed": true,
+        "evidence": [
+          "raw/route-budgets.json#/providerTokenCountForReadOnlyProjection",
+          "raw/route-budgets.json#/providerSpendForReadOnlyProjection",
+          "raw/route-budgets.json#/modelRetryCountForReadOnlyProjection",
+          "raw/route-budgets.json#/observedAttempts",
+          "raw/full-compact-report.txt"
+        ],
+        "scope": "Recorded synthetic read-only run only; no real provider dispatch occurred."
+      }
+    }
+  },
+  "mismatches": [
+    {
+      "id": "simple-standalone-output-absent",
+      "type": "evidence-gap",
+      "expected": "A single-slice/no-hierarchy simple result with nextTaskId SIMPLE-S1-explicit-authorized-dispatch and reasonCode ready.",
+      "actual": "Only simple coverage and unresolved identity are present in raw/missing-mapping-coverage.json; the standalone result is absent.",
+      "consequence": "The frozen simple correctness gate is not independently demonstrated."
+    },
+    {
+      "id": "exact-parity-control-absent",
+      "type": "evidence-gap",
+      "expected": "Exact no-Throughline and compact parity with the full local plan.",
+      "actual": "Deterministic-without-optional-services flags and one shared full-compact report are present, but no service-present control or paired full/compact projection digests are supplied.",
+      "consequence": "Exact parity is partially supported, not independently proven."
+    },
+    {
+      "id": "unknown-reason-code-outside-frozen-set",
+      "type": "contract-mismatch",
+      "expected": "A reason code from the frozen enumeration.",
+      "actual": "raw/evidence-invalidation-ready.json uses eligibility and reasonCode 'unknown'.",
+      "consequence": "Safe non-ready/non-closure behavior is preserved, but the output contract does not match the frozen enumeration."
+    }
+  ],
+  "adoptionThresholds": {
+    "correctnessGates": {
+      "threshold": "all correctness gates",
+      "status": "not-established",
+      "reason": "Raw-observed behaviors pass, but the simple and exact-parity evidence gaps and unknown-code contract mismatch remain."
+    },
+    "nextTaskSelectionEfficiency": {
+      "threshold": ">=20% median reduction in time to correct next-task selection over >=5 matched runs per corpus",
+      "status": "not-demonstrated",
+      "candidateOnlyRunCounts": {
+        "liveagents": 5,
+        "largerCorpus": 5
+      },
+      "matchedRunCounts": {
+        "liveagents": 0,
+        "largerCorpus": 0
+      },
+      "evidence": "candidate-evidence.json#/candidateRuns",
+      "reason": "All baselineMs values are null, every matched flag is false, and matchedComparisonComplete is false. Candidate-only timings are not matched baseline evidence."
+    },
+    "independentBehavioralAcceptanceRegression": {
+      "threshold": "<=10% regression in time to independent behavioral acceptance",
+      "status": "not-evaluated",
+      "evidence": "candidate-evidence.json#/independentBehavioralAcceptanceMs",
+      "observedValue": null
+    },
+    "interventionsPerAcceptedScenario": {
+      "threshold": "no increase in interventions per accepted scenario",
+      "status": "not-evaluated",
+      "evidence": "candidate-evidence.json#/operatorInterventions",
+      "observedValue": null,
+      "note": "repeatedAcceptedWork=0 does not substitute for a comparative intervention measurement."
+    }
+  },
+  "miniParity": {
+    "status": "not-evaluated-in-this-checkout",
+    "evidence": "candidate-evidence.json#/miniParity"
+  },
+  "reasons": [
+    "The explicitly represented raw selection, dependency, evidence-preservation, mapping-denial, route-denial and read-only-effect behaviors match the frozen expectations.",
+    "The candidate-only timings have no incumbent paired measurements and cannot establish the required >=20% median matched reduction.",
+    "Mini parity was not evaluated.",
+    "Independent behavioral acceptance timing and interventions per accepted scenario were not measured, so their frozen thresholds cannot be evaluated.",
+    "The standalone simple result, exact parity controls and frozen reason-code conformance are not fully established from raw evidence.",
+    "Candidate correctness, even where confirmed, is insufficient by itself for adoption."
+  ],
+  "remainingBlockers": [
+    "Supply the standalone simple raw projection showing the expected single slice, no hierarchy, nextTaskId and ready reason.",
+    "Supply paired no-Throughline/Throughline and full/compact outputs or equivalent deterministic digests proving exact parity and preserved mappings.",
+    "Map unknown evidence to the frozen reason-code contract or explicitly version and review a contract change.",
+    "Complete at least five matched incumbent/candidate runs per corpus and demonstrate the required >=20% median reduction in time to correct next-task selection.",
+    "Measure independent behavioral acceptance time and demonstrate <=10% regression.",
+    "Measure interventions per accepted scenario and demonstrate no increase.",
+    "Evaluate Mini parity.",
+    "Do not claim real production provider dispatch, residency, latency or spend from this synthetic evidence; any production-provider rollout requires separate authorized evidence."
+  ]
+}

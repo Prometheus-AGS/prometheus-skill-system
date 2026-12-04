@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "factory-capability-planning-projection/v1",
+  "fixtureKind": "synthetic/non-production",
+  "source": {
+    "id": "liveagents-phase-1",
+    "path": "sources/liveagents-phase-1-native-dispatch.md",
+    "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "decomposition": "single-slice",
+  "nextTask": {
+    "id": "SIMPLE-S1-explicit-authorized-dispatch",
+    "capabilityId": "SIMPLE-C1-explicit-authorized-dispatch",
+    "reasonCode": "ready",
+    "nextAction": "dispatch",
+    "scenarioIdsToExecute": [
+      "one-admitted-assistant-or-unresolved"
+    ],
+    "acceptedScenariosExcludedFromExecution": [],
+    "reason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=5; deterministic ID tie-break",
+    "override": null
+  },
+  "override": null,
+  "ready": [
+    {
+      "id": "SIMPLE-S1-explicit-authorized-dispatch",
+      "capabilityId": "SIMPLE-C1-explicit-authorized-dispatch",
+      "outcome": "Dispatch the explicitly requested authorized role and expose one admitted assistant or preserve the request as unresolved.",
+      "scenarioIds": [
+        {
+          "id": "one-admitted-assistant-or-unresolved",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "simple-owner",
+      "writeBoundary": "simple-dispatch",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 5,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "one-admitted-assistant-or-unresolved"
+      ],
+      "scenarioIdsToExecute": [
+        "one-admitted-assistant-or-unresolved"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=5; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "blocked": [],
+  "items": [
+    {
+      "id": "SIMPLE-S1-explicit-authorized-dispatch",
+      "capabilityId": "SIMPLE-C1-explicit-authorized-dispatch",
+      "outcome": "Dispatch the explicitly requested authorized role and expose one admitted assistant or preserve the request as unresolved.",
+      "scenarioIds": [
+        {
+          "id": "one-admitted-assistant-or-unresolved",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "simple-owner",
+      "writeBoundary": "simple-dispatch",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 5,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "one-admitted-assistant-or-unresolved"
+      ],
+      "scenarioIdsToExecute": [
+        "one-admitted-assistant-or-unresolved"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=5; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "coverage": [
+    {
+      "capabilityId": "SIMPLE-C1-explicit-authorized-dispatch",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    }
+  ],
+  "acceptedEvidence": {
+    "acceptedScenarioCount": 0,
+    "totalScenarios": 1,
+    "unaffectedAcceptedScenarioIds": [],
+    "unaffectedReexecutionCount": 0,
+    "reexecutionRequiredScenarioIds": []
+  },
+  "nonClosure": {
+    "closed": false,
+    "authority": "existing-kbd-closure-only",
+    "projectionMutationCount": 0,
+    "reasonCode": "not-exercised",
+    "unresolvedIds": [
+      "SIMPLE-S1-explicit-authorized-dispatch"
+    ],
+    "reason": "unresolved requirements or evidence remain; this projection cannot close the phase"
+  },
+  "providerTokenCount": 0,
+  "providerSpend": 0,
+  "modelRetryCount": 0,
+  "externalEffectCount": 0,
+  "optionalServices": {
+    "throughline": false,
+    "web": false,
+    "modelJudge": false,
+    "deterministicWithoutOptionalServices": true,
+    "unavailableEnrichment": [
+      "throughline",
+      "web",
+      "modelJudge"
+    ]
+  },
+  "input": {
+    "file": "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/evals/factory-capability-planning/fixtures/simple.json",
+    "sha256": "191463d582a19bd9753333389c3ff84ff64fcbacb8a4338e852504fd25df366f"
+  }
+}

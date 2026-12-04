@@ -9,7 +9,7 @@ description: >
   Bridges with iterative-evolver plan items
   when running inside an evolution cycle.
 metadata:
-  version: '1.2.0'
+  version: '1.3.0'
   tags: "process, orchestration, automation"
 ---
 
@@ -59,9 +59,17 @@ before ordering changes (schema:
 
 When no `library-candidates.json` exists (Analyze skipped), plan as before.
 
+## Capability-led planning (opt-in, read-only)
+
+When an adopted Spec/Plan has a versioned requirement index, use `shared/scripts/factory-capability-plan.mjs` to inspect `ready`, `blocked`, `why`, and `coverage` before ordering changes. Plan chooses the decomposition: one coherent single slice, independent capability slices, dependency-first work, or a bounded design decision for disputed ownership. Rank eligible work by user impact and harm, unblock value, and time to credible evidence, then stable ID. Record reasons and rejected alternatives in `plan.md`.
+
+The projection is deterministic and read-only: it does not dispatch, write KBD state, require Throughline or a model judge, re-execute accepted scenarios, or issue closure. Missing mappings remain visible and cannot become green. One writer owns each shared boundary. Use `budget` or `report` with an observed route-envelope file before any model dispatch; unknown paid quota, insufficient context, and prohibited data routes remain blockers rather than silent context drops.
+
+See `site/docs/kbd/factory-capability-planning.md` and the schemas under `schemas/factory-capability-*.schema.json`.
+
 ## Spec engine detection
 
-OpenSpec (2.0.0, pack-pinned) is the primary change engine; Spec Kit is the supported
+OpenSpec (2.3.0, pack-pinned) is the primary change engine; Spec Kit is the supported
 backup; native KBD change files are kept for existing native projects. Resolve
 the engine exactly as `kbd-apply detect` does:
 
@@ -114,7 +122,7 @@ At session startup and before starting or entering a phase, resolve the installe
 node "$KBD_ORCHESTRATOR_ROOT/shared/openspec/cli.mjs" refresh --project "<project-root>" --timeout-ms 120000
 ```
 
-This resolves the latest stable official OpenSpec CLI and refreshes the project's
+This resolves the exact pack-pinned official OpenSpec CLI and refreshes the project's
 generated OpenSpec skills/commands while preserving authored specs, changes and
 custom configuration. Read the receipt: failed or pending refresh is unresolved,
 not current-version proof. A cached offline version is explicitly unverified for

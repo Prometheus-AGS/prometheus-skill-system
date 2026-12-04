@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prometheus-ags.local/schemas/factory-capability-planning-operator-review.schema.json",
+  "title": "Independent reviewer judgments for the factory capability-planning operator baseline",
+  "description": "Reviewer-owned judgments joined to twenty immutable operator runs. Operator selectedTaskId and free-text summaries are evidence only; this document supplies correctness and behavioral judgments. Active and waiting time are separate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "reviewer",
+    "contract",
+    "operatorIndependenceAttested",
+    "localGates",
+    "reviews"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "factory-capability-planning-operator-review/v1"
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewerId", "sessionID", "independent", "notes"],
+      "properties": {
+        "reviewerId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Pseudonymous independent reviewer identity."
+        },
+        "sessionID": {
+          "type": "string",
+          "minLength": 1
+        },
+        "independent": {
+          "const": true,
+          "description": "Attests that correctness, free-text blocked reasons and behavioral acceptance were judged independently, not inferred from operator selectedTaskId."
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectationsSha256", "resultingContractVersion", "amendmentApproved"],
+      "properties": {
+        "expectationsSha256": {
+          "const": "3992c49ccca687f1843721ef899c551b53dc80290a5e72b3a0398cd5fc2e8782",
+          "description": "SHA-256 of the unchanged original expectations.json."
+        },
+        "resultingContractVersion": {
+          "const": "factory-capability-planning-expectations/v1.1"
+        },
+        "amendmentApproved": {
+          "const": true,
+          "description": "Applies only the approved additive unknown reason-code amendment; no threshold or behavioral expectation is weakened."
+        }
+      }
+    },
+    "operatorIndependenceAttested": {
+      "const": true,
+      "description": "Reviewer attests five independent operators in addition to the CLI's distinct identity/index checks."
+    },
+    "localGates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "failures", "evidencePath", "notes"],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/gateStatus",
+          "description": "Status of the already established local synthetic correctness gates; rollout metrics are scored separately."
+        },
+        "failures": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Every retained local failure. Must be empty for adoption."
+        },
+        "evidencePath": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For example evals/reports/factory-capability-planning/rollout-decision-v2.json."
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "externalGates": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "External rollout gates. Omission of Mini parity means not-evaluated and retain-baseline.",
+      "properties": {
+        "miniParity": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {
+            "status": "not-evaluated"
+          },
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/gateStatus",
+              "default": "not-evaluated"
+            },
+            "notes": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        },
+        "other": {
+          "type": "array",
+          "default": [],
+          "description": "Any additional external gates. Every gate must pass for adoption.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["gateId", "status"],
+            "properties": {
+              "gateId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "$ref": "#/$defs/gateStatus"
+              },
+              "notes": {
+                "type": "string",
+                "default": ""
+              }
+            }
+          }
+        }
+      }
+    },
+    "reviews": {
+      "type": "array",
+      "minItems": 20,
+      "maxItems": 20,
+      "description": "Exactly one judgment for each of five operators' four runs. Compound uniqueness and raw-record joins are enforced by the CLI.",
+      "items": {
+        "$ref": "#/$defs/runReview"
+      }
+    }
+  },
+  "$defs": {
+    "gateStatus": {
+      "type": "string",
+      "enum": ["passed", "failed", "not-evaluated"]
+    },
+    "correctnessStatus": {
+      "type": "string",
+      "enum": ["correct", "incorrect", "censored", "not-evaluated"],
+      "description": "Incorrect and censored runs are retained and block adoption; not-evaluated records missing required judgment."
+    },
+    "behavioralStatus": {
+      "type": "string",
+      "enum": ["accepted", "rejected", "censored", "not-evaluated"]
+    },
+    "nonNegativeTime": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Finite milliseconds; the CLI rejects NaN and infinities."
+    },
+    "runReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operatorIndex",
+        "operatorId",
+        "corpus",
+        "mode",
+        "selectionCorrectness",
+        "blockedReasonCorrectness",
+        "behavioralVerdict",
+        "activeReviewerTimeMs",
+        "activeTimeToAcceptanceOrRejectionMs",
+        "waitingTimeMs",
+        "acceptedScenarioCount",
+        "notes"
+      ],
+      "properties": {
+        "operatorIndex": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "operatorId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "corpus": {
+          "type": "string",
+          "enum": ["liveagents", "larger-corpus"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["incumbent", "candidate"]
+        },
+        "selectionCorrectness": {
+          "$ref": "#/$defs/correctnessStatus",
+          "description": "Reviewer judgment of correct next-task selection. The CLI never infers this from selectedTaskId."
+        },
+        "blockedReasonCorrectness": {
+          "$ref": "#/$defs/correctnessStatus",
+          "description": "Reviewer judgment of the operator's free-text blocked-reason summary against v1 plus additive v1.1 unknown semantics."
+        },
+        "behavioralVerdict": {
+          "$ref": "#/$defs/behavioralStatus",
+          "description": "Independent behavioral acceptance or rejection. Never inferred from operator selection or timing."
+        },
+        "activeReviewerTimeMs": {
+          "$ref": "#/$defs/nonNegativeTime",
+          "description": "Total active independent reviewer time for this run, excluding waiting."
+        },
+        "activeTimeToAcceptanceOrRejectionMs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nonNegativeTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Active time to the independent accepted/rejected verdict. Required as a number for accepted/rejected; null for censored/not-evaluated. Waiting is excluded."
+        },
+        "waitingTimeMs": {
+          "$ref": "#/$defs/nonNegativeTime",
+          "description": "Queueing or between-session waiting, reported separately and never added to active metrics."
+        },
+        "acceptedScenarioCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Reviewer-judged accepted-scenario denominator for this run. Must be at least one when behavioralVerdict is accepted."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Reviewer notes, including reasons for incorrect, rejected, censored or not-evaluated judgments. Use an empty string when none."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "behavioralVerdict": {
+                "enum": ["accepted", "rejected"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "activeTimeToAcceptanceOrRejectionMs": {
+                "$ref": "#/$defs/nonNegativeTime"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "behavioralVerdict": {
+                "enum": ["censored", "not-evaluated"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "activeTimeToAcceptanceOrRejectionMs": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "behavioralVerdict": {
+                "const": "accepted"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "acceptedScenarioCount": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

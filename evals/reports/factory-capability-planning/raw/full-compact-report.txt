@@ -1,0 +1,58 @@
+DECOMPOSITION dependency-first
+NEXT LA-S1-registration-dispatch ready
+READY LA-S1-registration-dispatch ready eligible unresolved slice
+BLOCKED LA-S2-admission-capacity blocked-dependency unresolved dependencies: LA-S1-registration-dispatch
+BLOCKED LA-S3-lifecycle-cleanup blocked-dependency unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity
+BLOCKED LA-S4-continuity-reconnect blocked-dependency unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity
+COVERAGE LA-C1-registration-dispatch 1/2 green=false gaps=0
+COVERAGE LA-C2-admission-capacity 0/1 green=false gaps=0
+COVERAGE LA-C3-lifecycle-cleanup 0/1 green=false gaps=0
+COVERAGE LA-C4-continuity-reconnect 0/1 green=false gaps=0
+ACCEPTED 1/5 unaffected-reruns=0
+CLOSURE closed=false reason=blocked-dependency mutations=0
+READY primary-verified planner selected=40000 anchor=4000 cost=0.252768 blocker=none
+READY primary-verified builder selected=40000 anchor=4000 cost=0.285536 blocker=none
+READY primary-verified critic selected=40000 anchor=4000 cost=0.252768 blocker=none
+READY primary-verified judge selected=40000 anchor=4000 cost=0.118192 blocker=none
+READY primary-verified summarizer selected=40000 anchor=4000 cost=0.236384 blocker=none
+READY fallback-small-approved planner selected=22000 anchor=4000 cost=0.12248 blocker=none
+BLOCKED-CAPACITY fallback-small-approved builder selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-small-approved critic selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+BLOCKED-CAPACITY fallback-small-approved judge selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+BLOCKED-CAPACITY fallback-small-approved summarizer selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+BLOCKED-DATA-POLICY fallback-data-prohibited planner selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-data-prohibited builder selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-data-prohibited critic selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-data-prohibited judge selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-data-prohibited summarizer selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-CAPACITY fallback-unknown-quota planner selected=0 anchor=4000 cost=unknown blocker=unknown-paid-account-quota
+BLOCKED-CAPACITY fallback-unknown-quota builder selected=0 anchor=4000 cost=unknown blocker=unknown-paid-account-quota
+BLOCKED-CAPACITY fallback-unknown-quota critic selected=0 anchor=4000 cost=unknown blocker=unknown-paid-account-quota
+BLOCKED-CAPACITY fallback-unknown-quota judge selected=0 anchor=4000 cost=unknown blocker=unknown-paid-account-quota
+BLOCKED-CAPACITY fallback-unknown-quota summarizer selected=0 anchor=4000 cost=unknown blocker=unknown-paid-account-quota
+BLOCKED-CAPACITY fallback-local-resource-limited planner selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-local-resource-limited builder selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-local-resource-limited critic selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-local-resource-limited judge selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-local-resource-limited summarizer selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-untokenized planner selected=0 anchor=undefined cost=unknown blocker=missing-route-tokenization
+BLOCKED-CAPACITY fallback-untokenized builder selected=0 anchor=undefined cost=unknown blocker=missing-route-tokenization
+BLOCKED-CAPACITY fallback-untokenized critic selected=0 anchor=undefined cost=unknown blocker=missing-route-tokenization
+BLOCKED-CAPACITY fallback-untokenized judge selected=0 anchor=undefined cost=unknown blocker=missing-route-tokenization
+BLOCKED-CAPACITY fallback-untokenized summarizer selected=0 anchor=undefined cost=unknown blocker=missing-route-tokenization
+BLOCKED-DATA-POLICY fallback-region-prohibited planner selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-region-prohibited builder selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-region-prohibited critic selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-region-prohibited judge selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-DATA-POLICY fallback-region-prohibited summarizer selected=0 anchor=undefined cost=unknown blocker=data-class-or-region-prohibited
+BLOCKED-CAPACITY fallback-unknown-price planner selected=0 anchor=4000 cost=unknown blocker=unknown-route-price
+BLOCKED-CAPACITY fallback-unknown-price builder selected=0 anchor=4000 cost=unknown blocker=unknown-route-price
+BLOCKED-CAPACITY fallback-unknown-price critic selected=0 anchor=4000 cost=unknown blocker=unknown-route-price
+BLOCKED-CAPACITY fallback-unknown-price judge selected=0 anchor=4000 cost=unknown blocker=unknown-route-price
+BLOCKED-CAPACITY fallback-unknown-price summarizer selected=0 anchor=4000 cost=unknown blocker=unknown-route-price
+BLOCKED-CAPACITY fallback-missing-narrowing planner selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+BLOCKED-CAPACITY fallback-missing-narrowing builder selected=0 anchor=4000 cost=unknown blocker=lossless-anchor-or-generation-reserve-does-not-fit
+BLOCKED-CAPACITY fallback-missing-narrowing critic selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+BLOCKED-CAPACITY fallback-missing-narrowing judge selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+BLOCKED-CAPACITY fallback-missing-narrowing summarizer selected=0 anchor=4000 cost=unknown blocker=missing-narrowed-slice-manifest
+READONLY provider-tokens=0 spend=0 model-retries=0

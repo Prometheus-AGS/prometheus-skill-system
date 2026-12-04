@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "factory-capability-planning-operator-input-pin/v1",
+  "incumbentRevision": "1fd964e47409971a21297b4ba44c0c5af0714d18",
+  "manifest": {
+    "path": "evals/factory-capability-planning/manifest.json",
+    "sha256": "e09ac6dfa04aa4993bfd8439683093eaff5e1dc3d673ec3eec793919f4224ded"
+  },
+  "artifacts": {
+    "liveagents": {
+      "incumbent": [
+        {
+          "path": "evals/factory-capability-planning/sources/liveagents-phase-1-native-dispatch.md",
+          "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+        },
+        {
+          "path": "evals/factory-capability-planning/fixtures/liveagents.json",
+          "sha256": "add9d4e72acd9d2ae327b5896edc19cd934121349e76251c2f0657149ad09125"
+        },
+        {
+          "path": "evals/factory-capability-planning/sources/incumbent-kbd-plan-SKILL.md",
+          "sha256": "e39b9f51b761952ff76fb3278c522a532b41597b3871476f59a89c5b07288c82"
+        },
+        {
+          "path": "evals/factory-capability-planning/sources/incumbent-task-model-assignments.md",
+          "sha256": "206e907600cad86805d08e3a4028f34ed90d93a46cc2de46678dace6ed1d4a47"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "evals/reports/factory-capability-planning/raw/liveagents-compact.txt",
+          "sha256": "482918eea6eee39874b1aa78b887afded9a93fb05b79dba999dd129935e51ea1"
+        }
+      ]
+    },
+    "larger-corpus": {
+      "incumbent": [
+        {
+          "path": "evals/factory-capability-planning/sources/kbd-phase-consistency-spec.md",
+          "sha256": "37a31af5bed715c7154ee4d23667cabcebdd326f5d02d78b95a5eb148c084c33"
+        },
+        {
+          "path": "evals/factory-capability-planning/fixtures/larger-corpus.json",
+          "sha256": "9e7abd1b125669e8cf0921baeaae7bd5474f2966427696538d4293b16523f24b"
+        },
+        {
+          "path": "evals/factory-capability-planning/sources/incumbent-kbd-plan-SKILL.md",
+          "sha256": "e39b9f51b761952ff76fb3278c522a532b41597b3871476f59a89c5b07288c82"
+        },
+        {
+          "path": "evals/factory-capability-planning/sources/incumbent-task-model-assignments.md",
+          "sha256": "206e907600cad86805d08e3a4028f34ed90d93a46cc2de46678dace6ed1d4a47"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "evals/reports/factory-capability-planning/raw/larger-compact.txt",
+          "sha256": "8cdef4572d2c4f1c6bfb349e3bfb89aa035030969d4c93d6c50ac90be6c687e5"
+        }
+      ]
+    }
+  }
+}

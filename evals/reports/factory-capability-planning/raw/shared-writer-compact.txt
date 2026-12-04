@@ -1,0 +1,12 @@
+DECOMPOSITION bounded-design-decision
+NEXT none blocked-ownership
+ACCEPTED LA-S1-registration-dispatch accepted all scenarios retain accepted evidence
+BLOCKED LA-S2-admission-capacity blocked-ownership multiple write owners claim SHARED-B1-dispatch-intent-and-reservation-state
+BLOCKED LA-S3-lifecycle-cleanup blocked-dependency unresolved dependencies: LA-S2-admission-capacity
+BLOCKED LA-S4-continuity-reconnect blocked-ownership multiple write owners claim SHARED-B1-dispatch-intent-and-reservation-state
+COVERAGE LA-C1-registration-dispatch 2/2 green=true gaps=0
+COVERAGE LA-C2-admission-capacity 0/1 green=false gaps=0
+COVERAGE LA-C3-lifecycle-cleanup 0/1 green=false gaps=0
+COVERAGE LA-C4-continuity-reconnect 0/1 green=false gaps=0
+ACCEPTED 2/5 unaffected-reruns=0
+CLOSURE closed=false reason=blocked-ownership mutations=0

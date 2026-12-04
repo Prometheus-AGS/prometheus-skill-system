@@ -29,7 +29,7 @@ OpenSpec command's stdout, including JSON output.
   per-user registry when it runs.
 - **`refresh` asks before it fetches.** It runs the same dry run first and skips
   `update` when nothing would change, so a phase can start with no network.
-- **`refresh-unavailable` (exit 0).** 2.1.1, the pinned release, ships its skills inside
+- **`refresh-unavailable` (exit 0).** 2.3.0, the pinned release, ships its skills inside
   the CLI package and needs no network to install them. 2.1.0 (reachable only through an
   operator pin) clones the OpenSpec repository from GitHub; without Git or GitHub that
   CLI fails and leaves the skills as they were; the runner reports that and lets the
@@ -37,7 +37,7 @@ OpenSpec command's stdout, including JSON output.
 
 ## Selection and installation
 
-The pack is certified against **exactly OpenSpec 2.1.1** (`PINNED_VERSION` in
+The pack is certified against **exactly OpenSpec 2.3.0** (`PINNED_VERSION` in
 `state.mjs`; also `package.json` and `config/spec-engines.json`). `refresh`,
 `run` and `init` always use that version unless an operator pins another. The
 npm registry is consulted only to *report*: a newer release is recorded as
@@ -62,7 +62,7 @@ Human overrides are explicit environment variables:
 | Variable | Behavior |
 | --- | --- |
 | `PROMETHEUS_OPENSPEC_HOME` | Override the managed home, including for isolated integration runs. |
-| `PROMETHEUS_OPENSPEC_VERSION` | Pin an exact stable version at or above 2.1.0 instead of the pack pin; receipts say `operator-pin`. |
+| `PROMETHEUS_OPENSPEC_VERSION` | Pin an exact stable version at or above 2.3.0 instead of the pack pin; receipts say `operator-pin`. |
 | `PROMETHEUS_OPENSPEC_LATEST_URL` | Replace the registry `latest` endpoint (isolated runs and fixtures). It only affects `newerAvailable` reporting. |
 | `PROMETHEUS_OPENSPEC_DISABLE=1` | Disable managed activity; refresh records disabled and exits 0, run exits 2 without executing a CLI. |
 

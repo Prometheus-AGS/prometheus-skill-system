@@ -1,0 +1,46 @@
+DECOMPOSITION dependency-first
+NEXT Requirement: Phase creation completes shared postconditions failed
+READY Requirement: Phase creation completes shared postconditions failed failed scenarios require repair: Scenario: Runtime phase creation
+BLOCKED Requirement: Phase progress does not inherit run completion blocked-dependency unresolved dependencies: Requirement: Phase creation completes shared postconditions
+READY Requirement: Position distinguishes stage and lifecycle ready eligible unresolved slice
+READY Requirement: Current instructions share one authority contract ready eligible unresolved slice
+READY Requirement: Verification and authorization are explicit ready eligible unresolved slice
+READY Requirement: Apply boundaries require real backend progress ready eligible unresolved slice
+READY Requirement: Admit a signed focused validation gate ready eligible unresolved slice
+READY Requirement: Freeze work membership during validation-only mode ready eligible unresolved slice
+READY Requirement: Preserve signed handoff history through native reader replacement ready eligible unresolved slice
+READY Requirement: Recover a settled prerequisite before physical work ready eligible unresolved slice
+READY Requirement: Preserve legacy signed journal readback ready eligible unresolved slice
+READY Requirement: Solo-owner recovery requires exact opt-in ready eligible unresolved slice
+READY Requirement: Admit one setup-only retry after a settled focused recovery ready eligible unresolved slice
+READY Requirement: Admit one verified offline cache recovery after the setup retry ready eligible unresolved slice
+READY Requirement: Admit one signed compiler repair after an offline setup recovery ready eligible unresolved slice
+READY Requirement: Admit one signed continuation after partial native build settlement ready eligible unresolved slice
+READY Requirement: Recover a focused case only after a zero-start launcher failure ready eligible unresolved slice
+READY Requirement: Recover a started and settled focused case ready eligible unresolved slice
+READY Requirement: Adopt a reviewed product repair for a settled focused case ready eligible unresolved slice
+READY Requirement: Requalify one exact Git candidate after a settled focused pass ready eligible unresolved slice
+READY Requirement: Bound a two-command verification continuation ready eligible unresolved slice
+COVERAGE KBD-C-admit-a-signed-focused-validation-gate 0/2 green=false gaps=0
+COVERAGE KBD-C-admit-one-setup-only-retry-after-a-settled-focused-recovery 0/2 green=false gaps=0
+COVERAGE KBD-C-admit-one-signed-compiler-repair-after-an-offline-setup-recovery 0/2 green=false gaps=0
+COVERAGE KBD-C-admit-one-signed-continuation-after-partial-native-build-settlement 0/2 green=false gaps=0
+COVERAGE KBD-C-admit-one-verified-offline-cache-recovery-after-the-setup-retry 0/2 green=false gaps=0
+COVERAGE KBD-C-adopt-a-reviewed-product-repair-for-a-settled-focused-case 0/2 green=false gaps=0
+COVERAGE KBD-C-apply-boundaries-require-real-backend-progress 0/2 green=false gaps=0
+COVERAGE KBD-C-bound-a-two-command-verification-continuation 0/2 green=false gaps=0
+COVERAGE KBD-C-current-instructions-share-one-authority-contract 0/3 green=false gaps=0
+COVERAGE KBD-C-freeze-work-membership-during-validation-only-mode 0/2 green=false gaps=0
+COVERAGE KBD-C-preserve-legacy-signed-journal-readback 0/1 green=false gaps=0
+COVERAGE KBD-C-preserve-signed-handoff-history-through-native-reader-replacement 0/2 green=false gaps=0
+COVERAGE KBD-C-recover-a-focused-case-only-after-a-zero-start-launcher-failure 0/2 green=false gaps=0
+COVERAGE KBD-C-recover-a-settled-prerequisite-before-physical-work 0/2 green=false gaps=0
+COVERAGE KBD-C-recover-a-started-and-settled-focused-case 0/2 green=false gaps=0
+COVERAGE KBD-C-requalify-one-exact-git-candidate-after-a-settled-focused-pass 0/2 green=false gaps=0
+COVERAGE KBD-C-solo-owner-recovery-requires-exact-opt-in 0/2 green=false gaps=0
+COVERAGE KBD-C-verification-and-authorization-are-explicit 0/2 green=false gaps=0
+COVERAGE KBD-C1-phase-creation 0/4 green=false gaps=0
+COVERAGE KBD-C2-phase-progress 1/2 green=false gaps=0
+COVERAGE KBD-C3-position 0/2 green=false gaps=0
+ACCEPTED 1/44 unaffected-reruns=0
+CLOSURE closed=false reason=not-exercised mutations=0

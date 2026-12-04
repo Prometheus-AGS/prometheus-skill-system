@@ -3,10 +3,11 @@
   "engines": {
     "openspec": {
       "cli": "openspec",
-      "pinnedVersion": "2.1.1",
-      "pinSource": "package.json devDependencies @fission-ai/openspec (exact)",
-      "rationale": "Primary engine. Exact pin per the repo dependency-pin discipline; version matches package.json and the managed runner's PINNED_VERSION. OpenSpec 2.x installs skills once in .agents/skills (plus a copy for tools that do not read it) and has no /opsx:* commands. 2.1.x defaults new repositories to a global install; from 2.1.1 the skills ship inside the CLI package (2.1.0 cloned them from GitHub); the managed runner always passes --scope project. Needs Node.js 22.20.0+. See docs/guide/spec-engines.md.",
-      "adapter": "os_* in skills/process/kbd-process-orchestrator/skills/kbd-apply/kbd-apply.sh"
+      "pinnedVersion": "2.3.0",
+      "pinSource": "package.json devDependencies @fission-ai/openspec (exact), matched by this registry and the managed runner PINNED_VERSION",
+      "rationale": "Primary engine. Exact 2.3.0 is the Full/Mini reproducibility pin and current stable; never use a floating latest. OpenSpec 2.x installs skills once in .agents/skills (plus copies or links for tools that need them) and has no /opsx:* commands. The managed runner needs Node.js 22.20.0+ and always passes --scope project. The standalone installer uses OPENSPEC_VERSION and verifies the platform archive against the pinned release SHA256SUMS. Lifecycle actions are opt-in and remain unconfigured. See docs/guide/spec-engines.md.",
+      "adapter": "os_* in skills/process/kbd-process-orchestrator/skills/kbd-apply/kbd-apply.sh",
+      "standaloneInstaller": "scripts/install-openspec.sh"
     },
     "speckit": {
       "cli": "specify",

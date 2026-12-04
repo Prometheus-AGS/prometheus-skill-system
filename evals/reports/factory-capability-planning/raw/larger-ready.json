@@ -1,0 +1,2326 @@
+{
+  "schemaVersion": "factory-capability-planning-projection/v1",
+  "fixtureKind": "synthetic/non-production",
+  "source": {
+    "id": "kbd-phase-consistency",
+    "path": "sources/kbd-phase-consistency-spec.md",
+    "sha256": "37a31af5bed715c7154ee4d23667cabcebdd326f5d02d78b95a5eb148c084c33"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "decomposition": "dependency-first",
+  "nextTask": {
+    "id": "Requirement: Phase creation completes shared postconditions",
+    "capabilityId": "KBD-C1-phase-creation",
+    "reasonCode": "failed",
+    "nextAction": "repair",
+    "scenarioIdsToExecute": [
+      "Scenario: Runtime phase creation",
+      "Scenario: Canonical registration rejects creation",
+      "Scenario: Invalid project configuration",
+      "Scenario: Hook unavailable"
+    ],
+    "acceptedScenariosExcludedFromExecution": [],
+    "reason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=20; deterministic ID tie-break",
+    "override": null
+  },
+  "override": null,
+  "ready": [
+    {
+      "id": "Requirement: Phase creation completes shared postconditions",
+      "capabilityId": "KBD-C1-phase-creation",
+      "outcome": "Establish canonical phase creation before dependent phase-local projections.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Runtime phase creation",
+          "status": "failed",
+          "originalStatus": "failed",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Canonical registration rejects creation",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Invalid project configuration",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Hook unavailable",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "phase-creation-owner",
+      "writeBoundary": "canonical-phase-creation",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 20,
+      "eligibility": "ready",
+      "reasonCode": "failed",
+      "nextAction": "repair",
+      "reason": "failed scenarios require repair: Scenario: Runtime phase creation",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Runtime phase creation",
+        "Scenario: Canonical registration rejects creation",
+        "Scenario: Invalid project configuration",
+        "Scenario: Hook unavailable"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Runtime phase creation",
+        "Scenario: Canonical registration rejects creation",
+        "Scenario: Invalid project configuration",
+        "Scenario: Hook unavailable"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=20; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Position distinguishes stage and lifecycle",
+      "capabilityId": "KBD-C3-position",
+      "outcome": "Expose actual stage and lifecycle separately.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Assessment in a ready run",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Top-level and nested phases",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "position-owner",
+      "writeBoundary": "waypoint-position",
+      "userImpact": 60,
+      "harm": 50,
+      "unblockValue": 30,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Assessment in a ready run",
+        "Scenario: Top-level and nested phases"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Assessment in a ready run",
+        "Scenario: Top-level and nested phases"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=60, harm=50, unblockValue=30, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit a signed focused validation gate",
+      "capabilityId": "KBD-C-admit-a-signed-focused-validation-gate",
+      "outcome": "Adopted behavior: Admit a signed focused validation gate.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: An independent item runs while its parent stays open",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: An invalid, spent or unresolved grant cannot start work",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-a-signed-focused-validation-gate-owner",
+      "writeBoundary": "kbd/admit-a-signed-focused-validation-gate",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: An independent item runs while its parent stays open",
+        "Scenario: An invalid, spent or unresolved grant cannot start work"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: An independent item runs while its parent stays open",
+        "Scenario: An invalid, spent or unresolved grant cannot start work"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one setup-only retry after a settled focused recovery",
+      "capabilityId": "KBD-C-admit-one-setup-only-retry-after-a-settled-focused-recovery",
+      "outcome": "Adopted behavior: Admit one setup-only retry after a settled focused recovery.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Retry a corrected cache prerequisite under the same binding",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse an additional or expanded retry",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-setup-only-retry-after-a-settled-focused-recovery-owner",
+      "writeBoundary": "kbd/admit-one-setup-only-retry-after-a-settled-focused-recovery",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Retry a corrected cache prerequisite under the same binding",
+        "Scenario: Refuse an additional or expanded retry"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Retry a corrected cache prerequisite under the same binding",
+        "Scenario: Refuse an additional or expanded retry"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one signed compiler repair after an offline setup recovery",
+      "capabilityId": "KBD-C-admit-one-signed-compiler-repair-after-an-offline-setup-recovery",
+      "outcome": "Adopted behavior: Admit one signed compiler repair after an offline setup recovery.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Retain the failed history and admit the corrected candidate",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse an expanded or repeated repair",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-signed-compiler-repair-after-an-offline-setup-recovery-owner",
+      "writeBoundary": "kbd/admit-one-signed-compiler-repair-after-an-offline-setup-recovery",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Retain the failed history and admit the corrected candidate",
+        "Scenario: Refuse an expanded or repeated repair"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Retain the failed history and admit the corrected candidate",
+        "Scenario: Refuse an expanded or repeated repair"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one signed continuation after partial native build settlement",
+      "capabilityId": "KBD-C-admit-one-signed-continuation-after-partial-native-build-settlement",
+      "outcome": "Adopted behavior: Admit one signed continuation after partial native build settlement.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: The operator continues the remaining builds once",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Evidence or scope no longer matches",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-signed-continuation-after-partial-native-build-settlement-owner",
+      "writeBoundary": "kbd/admit-one-signed-continuation-after-partial-native-build-settlement",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: The operator continues the remaining builds once",
+        "Scenario: Evidence or scope no longer matches"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: The operator continues the remaining builds once",
+        "Scenario: Evidence or scope no longer matches"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one verified offline cache recovery after the setup retry",
+      "capabilityId": "KBD-C-admit-one-verified-offline-cache-recovery-after-the-setup-retry",
+      "outcome": "Adopted behavior: Admit one verified offline cache recovery after the setup retry.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Recover with two effective offline cache receipts",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse a repeat or unverified setup",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-verified-offline-cache-recovery-after-the-setup-retry-owner",
+      "writeBoundary": "kbd/admit-one-verified-offline-cache-recovery-after-the-setup-retry",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Recover with two effective offline cache receipts",
+        "Scenario: Refuse a repeat or unverified setup"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Recover with two effective offline cache receipts",
+        "Scenario: Refuse a repeat or unverified setup"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Adopt a reviewed product repair for a settled focused case",
+      "capabilityId": "KBD-C-adopt-a-reviewed-product-repair-for-a-settled-focused-case",
+      "outcome": "Adopted behavior: Adopt a reviewed product repair for a settled focused case.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: An operator recovers the same focused case on its repaired product source",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: A product repair cannot expand or conceal changed inputs",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "adopt-a-reviewed-product-repair-for-a-settled-focused-case-owner",
+      "writeBoundary": "kbd/adopt-a-reviewed-product-repair-for-a-settled-focused-case",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: An operator recovers the same focused case on its repaired product source",
+        "Scenario: A product repair cannot expand or conceal changed inputs"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: An operator recovers the same focused case on its repaired product source",
+        "Scenario: A product repair cannot expand or conceal changed inputs"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Apply boundaries require real backend progress",
+      "capabilityId": "KBD-C-apply-boundaries-require-real-backend-progress",
+      "outcome": "Adopted behavior: Apply boundaries require real backend progress.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Backend launcher fails",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Backend fails after task mutation",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "apply-boundaries-require-real-backend-progress-owner",
+      "writeBoundary": "kbd/apply-boundaries-require-real-backend-progress",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Backend launcher fails",
+        "Scenario: Backend fails after task mutation"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Backend launcher fails",
+        "Scenario: Backend fails after task mutation"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Bound a two-command verification continuation",
+      "capabilityId": "KBD-C-bound-a-two-command-verification-continuation",
+      "outcome": "Adopted behavior: Bound a two-command verification continuation.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Continue the same validation a second time",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse an unproven or repeated continuation",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "bound-a-two-command-verification-continuation-owner",
+      "writeBoundary": "kbd/bound-a-two-command-verification-continuation",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Continue the same validation a second time",
+        "Scenario: Refuse an unproven or repeated continuation"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Continue the same validation a second time",
+        "Scenario: Refuse an unproven or repeated continuation"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Current instructions share one authority contract",
+      "capabilityId": "KBD-C-current-instructions-share-one-authority-contract",
+      "outcome": "Adopted behavior: Current instructions share one authority contract.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Missing predecessor",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Execution dispatch is not completion",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Completion report",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "current-instructions-share-one-authority-contract-owner",
+      "writeBoundary": "kbd/current-instructions-share-one-authority-contract",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Missing predecessor",
+        "Scenario: Execution dispatch is not completion",
+        "Scenario: Completion report"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Missing predecessor",
+        "Scenario: Execution dispatch is not completion",
+        "Scenario: Completion report"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Freeze work membership during validation-only mode",
+      "capabilityId": "KBD-C-freeze-work-membership-during-validation-only-mode",
+      "outcome": "Adopted behavior: Freeze work membership during validation-only mode.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Existing validation continues without scope growth",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: A frozen repair cannot be redirected",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "freeze-work-membership-during-validation-only-mode-owner",
+      "writeBoundary": "kbd/freeze-work-membership-during-validation-only-mode",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Existing validation continues without scope growth",
+        "Scenario: A frozen repair cannot be redirected"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Existing validation continues without scope growth",
+        "Scenario: A frozen repair cannot be redirected"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Preserve legacy signed journal readback",
+      "capabilityId": "KBD-C-preserve-legacy-signed-journal-readback",
+      "outcome": "Adopted behavior: Preserve legacy signed journal readback.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Read a frozen historical project",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "preserve-legacy-signed-journal-readback-owner",
+      "writeBoundary": "kbd/preserve-legacy-signed-journal-readback",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Read a frozen historical project"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Read a frozen historical project"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Preserve signed handoff history through native reader replacement",
+      "capabilityId": "KBD-C-preserve-signed-handoff-history-through-native-reader-replacement",
+      "outcome": "Adopted behavior: Preserve signed handoff history through native reader replacement.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Continue from the existing signed UAR history",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse a replacement if the existing history differs",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "preserve-signed-handoff-history-through-native-reader-replacement-owner",
+      "writeBoundary": "kbd/preserve-signed-handoff-history-through-native-reader-replacement",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Continue from the existing signed UAR history",
+        "Scenario: Refuse a replacement if the existing history differs"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Continue from the existing signed UAR history",
+        "Scenario: Refuse a replacement if the existing history differs"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Recover a focused case only after a zero-start launcher failure",
+      "capabilityId": "KBD-C-recover-a-focused-case-only-after-a-zero-start-launcher-failure",
+      "outcome": "Adopted behavior: Recover a focused case only after a zero-start launcher failure.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Resume the original case with the same binaries",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse further effect on changed or used scope",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "recover-a-focused-case-only-after-a-zero-start-launcher-failure-owner",
+      "writeBoundary": "kbd/recover-a-focused-case-only-after-a-zero-start-launcher-failure",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Resume the original case with the same binaries",
+        "Scenario: Refuse further effect on changed or used scope"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Resume the original case with the same binaries",
+        "Scenario: Refuse further effect on changed or used scope"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Recover a settled prerequisite before physical work",
+      "capabilityId": "KBD-C-recover-a-settled-prerequisite-before-physical-work",
+      "outcome": "Adopted behavior: Recover a settled prerequisite before physical work.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Correct once and replay both attempts",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse ambiguity, changed scope and reuse",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "recover-a-settled-prerequisite-before-physical-work-owner",
+      "writeBoundary": "kbd/recover-a-settled-prerequisite-before-physical-work",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Correct once and replay both attempts",
+        "Scenario: Refuse ambiguity, changed scope and reuse"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Correct once and replay both attempts",
+        "Scenario: Refuse ambiguity, changed scope and reuse"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Recover a started and settled focused case",
+      "capabilityId": "KBD-C-recover-a-started-and-settled-focused-case",
+      "outcome": "Adopted behavior: Recover a started and settled focused case.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Exact owned started case can recover",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Started case repair without exact settlement is rejected",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "recover-a-started-and-settled-focused-case-owner",
+      "writeBoundary": "kbd/recover-a-started-and-settled-focused-case",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Exact owned started case can recover",
+        "Scenario: Started case repair without exact settlement is rejected"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Exact owned started case can recover",
+        "Scenario: Started case repair without exact settlement is rejected"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Requalify one exact Git candidate after a settled focused pass",
+      "capabilityId": "KBD-C-requalify-one-exact-git-candidate-after-a-settled-focused-pass",
+      "outcome": "Adopted behavior: Requalify one exact Git candidate after a settled focused pass.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Candidate-specific preparation precedes the same focused case and control",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Reject stale, duplicate, altered or broadened candidate authority",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "requalify-one-exact-git-candidate-after-a-settled-focused-pass-owner",
+      "writeBoundary": "kbd/requalify-one-exact-git-candidate-after-a-settled-focused-pass",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Candidate-specific preparation precedes the same focused case and control",
+        "Scenario: Reject stale, duplicate, altered or broadened candidate authority"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Candidate-specific preparation precedes the same focused case and control",
+        "Scenario: Reject stale, duplicate, altered or broadened candidate authority"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Solo-owner recovery requires exact opt-in",
+      "capabilityId": "KBD-C-solo-owner-recovery-requires-exact-opt-in",
+      "outcome": "Adopted behavior: Solo-owner recovery requires exact opt-in.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Sole operator approves a bounded repeat",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: A solo request cannot expand authority",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "solo-owner-recovery-requires-exact-opt-in-owner",
+      "writeBoundary": "kbd/solo-owner-recovery-requires-exact-opt-in",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Sole operator approves a bounded repeat",
+        "Scenario: A solo request cannot expand authority"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Sole operator approves a bounded repeat",
+        "Scenario: A solo request cannot expand authority"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Verification and authorization are explicit",
+      "capabilityId": "KBD-C-verification-and-authorization-are-explicit",
+      "outcome": "Adopted behavior: Verification and authorization are explicit.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: This phase scope",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Documentation-only change",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "verification-and-authorization-are-explicit-owner",
+      "writeBoundary": "kbd/verification-and-authorization-are-explicit",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: This phase scope",
+        "Scenario: Documentation-only change"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: This phase scope",
+        "Scenario: Documentation-only change"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "blocked": [
+    {
+      "id": "Requirement: Phase progress does not inherit run completion",
+      "capabilityId": "KBD-C2-phase-progress",
+      "outcome": "Keep phase progress local while retaining independently accepted replay evidence.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: New phase after certified earlier work",
+          "status": "accepted",
+          "receipt": "synthetic-kbd-receipt-001",
+          "originalStatus": "accepted",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Repeated replay",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "Requirement: Phase creation completes shared postconditions"
+      ],
+      "writeOwner": "phase-progress-owner",
+      "writeBoundary": "phase-local-progress",
+      "userImpact": 80,
+      "harm": 80,
+      "unblockValue": 70,
+      "evidenceMinutes": 15,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: Requirement: Phase creation completes shared postconditions",
+      "blockedBy": [
+        "Requirement: Phase creation completes shared postconditions"
+      ],
+      "missing": [],
+      "acceptedScenarios": [
+        "Scenario: New phase after certified earlier work"
+      ],
+      "unresolvedScenarios": [
+        "Scenario: Repeated replay"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Repeated replay"
+      ],
+      "acceptedScenariosExcludedFromExecution": [
+        "Scenario: New phase after certified earlier work"
+      ],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": true,
+      "selectionReason": "eligible; userImpact=80, harm=80, unblockValue=70, evidenceMinutes=15; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "items": [
+    {
+      "id": "Requirement: Phase creation completes shared postconditions",
+      "capabilityId": "KBD-C1-phase-creation",
+      "outcome": "Establish canonical phase creation before dependent phase-local projections.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Runtime phase creation",
+          "status": "failed",
+          "originalStatus": "failed",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Canonical registration rejects creation",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Invalid project configuration",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Hook unavailable",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "phase-creation-owner",
+      "writeBoundary": "canonical-phase-creation",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 20,
+      "eligibility": "ready",
+      "reasonCode": "failed",
+      "nextAction": "repair",
+      "reason": "failed scenarios require repair: Scenario: Runtime phase creation",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Runtime phase creation",
+        "Scenario: Canonical registration rejects creation",
+        "Scenario: Invalid project configuration",
+        "Scenario: Hook unavailable"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Runtime phase creation",
+        "Scenario: Canonical registration rejects creation",
+        "Scenario: Invalid project configuration",
+        "Scenario: Hook unavailable"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=20; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Phase progress does not inherit run completion",
+      "capabilityId": "KBD-C2-phase-progress",
+      "outcome": "Keep phase progress local while retaining independently accepted replay evidence.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: New phase after certified earlier work",
+          "status": "accepted",
+          "receipt": "synthetic-kbd-receipt-001",
+          "originalStatus": "accepted",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Repeated replay",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "Requirement: Phase creation completes shared postconditions"
+      ],
+      "writeOwner": "phase-progress-owner",
+      "writeBoundary": "phase-local-progress",
+      "userImpact": 80,
+      "harm": 80,
+      "unblockValue": 70,
+      "evidenceMinutes": 15,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: Requirement: Phase creation completes shared postconditions",
+      "blockedBy": [
+        "Requirement: Phase creation completes shared postconditions"
+      ],
+      "missing": [],
+      "acceptedScenarios": [
+        "Scenario: New phase after certified earlier work"
+      ],
+      "unresolvedScenarios": [
+        "Scenario: Repeated replay"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Repeated replay"
+      ],
+      "acceptedScenariosExcludedFromExecution": [
+        "Scenario: New phase after certified earlier work"
+      ],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": true,
+      "selectionReason": "eligible; userImpact=80, harm=80, unblockValue=70, evidenceMinutes=15; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Position distinguishes stage and lifecycle",
+      "capabilityId": "KBD-C3-position",
+      "outcome": "Expose actual stage and lifecycle separately.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Assessment in a ready run",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Top-level and nested phases",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "position-owner",
+      "writeBoundary": "waypoint-position",
+      "userImpact": 60,
+      "harm": 50,
+      "unblockValue": 30,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Assessment in a ready run",
+        "Scenario: Top-level and nested phases"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Assessment in a ready run",
+        "Scenario: Top-level and nested phases"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=60, harm=50, unblockValue=30, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Current instructions share one authority contract",
+      "capabilityId": "KBD-C-current-instructions-share-one-authority-contract",
+      "outcome": "Adopted behavior: Current instructions share one authority contract.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Missing predecessor",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Execution dispatch is not completion",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Completion report",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "current-instructions-share-one-authority-contract-owner",
+      "writeBoundary": "kbd/current-instructions-share-one-authority-contract",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Missing predecessor",
+        "Scenario: Execution dispatch is not completion",
+        "Scenario: Completion report"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Missing predecessor",
+        "Scenario: Execution dispatch is not completion",
+        "Scenario: Completion report"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Verification and authorization are explicit",
+      "capabilityId": "KBD-C-verification-and-authorization-are-explicit",
+      "outcome": "Adopted behavior: Verification and authorization are explicit.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: This phase scope",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Documentation-only change",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "verification-and-authorization-are-explicit-owner",
+      "writeBoundary": "kbd/verification-and-authorization-are-explicit",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: This phase scope",
+        "Scenario: Documentation-only change"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: This phase scope",
+        "Scenario: Documentation-only change"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Apply boundaries require real backend progress",
+      "capabilityId": "KBD-C-apply-boundaries-require-real-backend-progress",
+      "outcome": "Adopted behavior: Apply boundaries require real backend progress.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Backend launcher fails",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Backend fails after task mutation",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "apply-boundaries-require-real-backend-progress-owner",
+      "writeBoundary": "kbd/apply-boundaries-require-real-backend-progress",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Backend launcher fails",
+        "Scenario: Backend fails after task mutation"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Backend launcher fails",
+        "Scenario: Backend fails after task mutation"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit a signed focused validation gate",
+      "capabilityId": "KBD-C-admit-a-signed-focused-validation-gate",
+      "outcome": "Adopted behavior: Admit a signed focused validation gate.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: An independent item runs while its parent stays open",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: An invalid, spent or unresolved grant cannot start work",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-a-signed-focused-validation-gate-owner",
+      "writeBoundary": "kbd/admit-a-signed-focused-validation-gate",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: An independent item runs while its parent stays open",
+        "Scenario: An invalid, spent or unresolved grant cannot start work"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: An independent item runs while its parent stays open",
+        "Scenario: An invalid, spent or unresolved grant cannot start work"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Freeze work membership during validation-only mode",
+      "capabilityId": "KBD-C-freeze-work-membership-during-validation-only-mode",
+      "outcome": "Adopted behavior: Freeze work membership during validation-only mode.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Existing validation continues without scope growth",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: A frozen repair cannot be redirected",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "freeze-work-membership-during-validation-only-mode-owner",
+      "writeBoundary": "kbd/freeze-work-membership-during-validation-only-mode",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Existing validation continues without scope growth",
+        "Scenario: A frozen repair cannot be redirected"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Existing validation continues without scope growth",
+        "Scenario: A frozen repair cannot be redirected"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Preserve signed handoff history through native reader replacement",
+      "capabilityId": "KBD-C-preserve-signed-handoff-history-through-native-reader-replacement",
+      "outcome": "Adopted behavior: Preserve signed handoff history through native reader replacement.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Continue from the existing signed UAR history",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse a replacement if the existing history differs",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "preserve-signed-handoff-history-through-native-reader-replacement-owner",
+      "writeBoundary": "kbd/preserve-signed-handoff-history-through-native-reader-replacement",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Continue from the existing signed UAR history",
+        "Scenario: Refuse a replacement if the existing history differs"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Continue from the existing signed UAR history",
+        "Scenario: Refuse a replacement if the existing history differs"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Recover a settled prerequisite before physical work",
+      "capabilityId": "KBD-C-recover-a-settled-prerequisite-before-physical-work",
+      "outcome": "Adopted behavior: Recover a settled prerequisite before physical work.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Correct once and replay both attempts",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse ambiguity, changed scope and reuse",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "recover-a-settled-prerequisite-before-physical-work-owner",
+      "writeBoundary": "kbd/recover-a-settled-prerequisite-before-physical-work",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Correct once and replay both attempts",
+        "Scenario: Refuse ambiguity, changed scope and reuse"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Correct once and replay both attempts",
+        "Scenario: Refuse ambiguity, changed scope and reuse"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Preserve legacy signed journal readback",
+      "capabilityId": "KBD-C-preserve-legacy-signed-journal-readback",
+      "outcome": "Adopted behavior: Preserve legacy signed journal readback.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Read a frozen historical project",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "preserve-legacy-signed-journal-readback-owner",
+      "writeBoundary": "kbd/preserve-legacy-signed-journal-readback",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Read a frozen historical project"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Read a frozen historical project"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Solo-owner recovery requires exact opt-in",
+      "capabilityId": "KBD-C-solo-owner-recovery-requires-exact-opt-in",
+      "outcome": "Adopted behavior: Solo-owner recovery requires exact opt-in.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Sole operator approves a bounded repeat",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: A solo request cannot expand authority",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "solo-owner-recovery-requires-exact-opt-in-owner",
+      "writeBoundary": "kbd/solo-owner-recovery-requires-exact-opt-in",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Sole operator approves a bounded repeat",
+        "Scenario: A solo request cannot expand authority"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Sole operator approves a bounded repeat",
+        "Scenario: A solo request cannot expand authority"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one setup-only retry after a settled focused recovery",
+      "capabilityId": "KBD-C-admit-one-setup-only-retry-after-a-settled-focused-recovery",
+      "outcome": "Adopted behavior: Admit one setup-only retry after a settled focused recovery.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Retry a corrected cache prerequisite under the same binding",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse an additional or expanded retry",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-setup-only-retry-after-a-settled-focused-recovery-owner",
+      "writeBoundary": "kbd/admit-one-setup-only-retry-after-a-settled-focused-recovery",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Retry a corrected cache prerequisite under the same binding",
+        "Scenario: Refuse an additional or expanded retry"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Retry a corrected cache prerequisite under the same binding",
+        "Scenario: Refuse an additional or expanded retry"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one verified offline cache recovery after the setup retry",
+      "capabilityId": "KBD-C-admit-one-verified-offline-cache-recovery-after-the-setup-retry",
+      "outcome": "Adopted behavior: Admit one verified offline cache recovery after the setup retry.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Recover with two effective offline cache receipts",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse a repeat or unverified setup",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-verified-offline-cache-recovery-after-the-setup-retry-owner",
+      "writeBoundary": "kbd/admit-one-verified-offline-cache-recovery-after-the-setup-retry",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Recover with two effective offline cache receipts",
+        "Scenario: Refuse a repeat or unverified setup"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Recover with two effective offline cache receipts",
+        "Scenario: Refuse a repeat or unverified setup"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one signed compiler repair after an offline setup recovery",
+      "capabilityId": "KBD-C-admit-one-signed-compiler-repair-after-an-offline-setup-recovery",
+      "outcome": "Adopted behavior: Admit one signed compiler repair after an offline setup recovery.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Retain the failed history and admit the corrected candidate",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse an expanded or repeated repair",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-signed-compiler-repair-after-an-offline-setup-recovery-owner",
+      "writeBoundary": "kbd/admit-one-signed-compiler-repair-after-an-offline-setup-recovery",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Retain the failed history and admit the corrected candidate",
+        "Scenario: Refuse an expanded or repeated repair"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Retain the failed history and admit the corrected candidate",
+        "Scenario: Refuse an expanded or repeated repair"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Admit one signed continuation after partial native build settlement",
+      "capabilityId": "KBD-C-admit-one-signed-continuation-after-partial-native-build-settlement",
+      "outcome": "Adopted behavior: Admit one signed continuation after partial native build settlement.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: The operator continues the remaining builds once",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Evidence or scope no longer matches",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "admit-one-signed-continuation-after-partial-native-build-settlement-owner",
+      "writeBoundary": "kbd/admit-one-signed-continuation-after-partial-native-build-settlement",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: The operator continues the remaining builds once",
+        "Scenario: Evidence or scope no longer matches"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: The operator continues the remaining builds once",
+        "Scenario: Evidence or scope no longer matches"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Recover a focused case only after a zero-start launcher failure",
+      "capabilityId": "KBD-C-recover-a-focused-case-only-after-a-zero-start-launcher-failure",
+      "outcome": "Adopted behavior: Recover a focused case only after a zero-start launcher failure.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Resume the original case with the same binaries",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse further effect on changed or used scope",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "recover-a-focused-case-only-after-a-zero-start-launcher-failure-owner",
+      "writeBoundary": "kbd/recover-a-focused-case-only-after-a-zero-start-launcher-failure",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Resume the original case with the same binaries",
+        "Scenario: Refuse further effect on changed or used scope"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Resume the original case with the same binaries",
+        "Scenario: Refuse further effect on changed or used scope"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Recover a started and settled focused case",
+      "capabilityId": "KBD-C-recover-a-started-and-settled-focused-case",
+      "outcome": "Adopted behavior: Recover a started and settled focused case.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Exact owned started case can recover",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Started case repair without exact settlement is rejected",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "recover-a-started-and-settled-focused-case-owner",
+      "writeBoundary": "kbd/recover-a-started-and-settled-focused-case",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Exact owned started case can recover",
+        "Scenario: Started case repair without exact settlement is rejected"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Exact owned started case can recover",
+        "Scenario: Started case repair without exact settlement is rejected"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Adopt a reviewed product repair for a settled focused case",
+      "capabilityId": "KBD-C-adopt-a-reviewed-product-repair-for-a-settled-focused-case",
+      "outcome": "Adopted behavior: Adopt a reviewed product repair for a settled focused case.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: An operator recovers the same focused case on its repaired product source",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: A product repair cannot expand or conceal changed inputs",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "adopt-a-reviewed-product-repair-for-a-settled-focused-case-owner",
+      "writeBoundary": "kbd/adopt-a-reviewed-product-repair-for-a-settled-focused-case",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: An operator recovers the same focused case on its repaired product source",
+        "Scenario: A product repair cannot expand or conceal changed inputs"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: An operator recovers the same focused case on its repaired product source",
+        "Scenario: A product repair cannot expand or conceal changed inputs"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Requalify one exact Git candidate after a settled focused pass",
+      "capabilityId": "KBD-C-requalify-one-exact-git-candidate-after-a-settled-focused-pass",
+      "outcome": "Adopted behavior: Requalify one exact Git candidate after a settled focused pass.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Candidate-specific preparation precedes the same focused case and control",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Reject stale, duplicate, altered or broadened candidate authority",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "requalify-one-exact-git-candidate-after-a-settled-focused-pass-owner",
+      "writeBoundary": "kbd/requalify-one-exact-git-candidate-after-a-settled-focused-pass",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Candidate-specific preparation precedes the same focused case and control",
+        "Scenario: Reject stale, duplicate, altered or broadened candidate authority"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Candidate-specific preparation precedes the same focused case and control",
+        "Scenario: Reject stale, duplicate, altered or broadened candidate authority"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "Requirement: Bound a two-command verification continuation",
+      "capabilityId": "KBD-C-bound-a-two-command-verification-continuation",
+      "outcome": "Adopted behavior: Bound a two-command verification continuation.",
+      "scenarioIds": [
+        {
+          "id": "Scenario: Continue the same validation a second time",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "Scenario: Refuse an unproven or repeated continuation",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "bound-a-two-command-verification-continuation-owner",
+      "writeBoundary": "kbd/bound-a-two-command-verification-continuation",
+      "userImpact": 10,
+      "harm": 10,
+      "unblockValue": 10,
+      "evidenceMinutes": 60,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "Scenario: Continue the same validation a second time",
+        "Scenario: Refuse an unproven or repeated continuation"
+      ],
+      "scenarioIdsToExecute": [
+        "Scenario: Continue the same validation a second time",
+        "Scenario: Refuse an unproven or repeated continuation"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=10, harm=10, unblockValue=10, evidenceMinutes=60; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "coverage": [
+    {
+      "capabilityId": "KBD-C-admit-a-signed-focused-validation-gate",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-admit-one-setup-only-retry-after-a-settled-focused-recovery",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-admit-one-signed-compiler-repair-after-an-offline-setup-recovery",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-admit-one-signed-continuation-after-partial-native-build-settlement",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-admit-one-verified-offline-cache-recovery-after-the-setup-retry",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-adopt-a-reviewed-product-repair-for-a-settled-focused-case",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-apply-boundaries-require-real-backend-progress",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-bound-a-two-command-verification-continuation",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-current-instructions-share-one-authority-contract",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 3,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-freeze-work-membership-during-validation-only-mode",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-preserve-legacy-signed-journal-readback",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-preserve-signed-handoff-history-through-native-reader-replacement",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-recover-a-focused-case-only-after-a-zero-start-launcher-failure",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-recover-a-settled-prerequisite-before-physical-work",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-recover-a-started-and-settled-focused-case",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-requalify-one-exact-git-candidate-after-a-settled-focused-pass",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-solo-owner-recovery-requires-exact-opt-in",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C-verification-and-authorization-are-explicit",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C1-phase-creation",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 4,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C2-phase-progress",
+      "requirements": 1,
+      "acceptedScenarios": 1,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "KBD-C3-position",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    }
+  ],
+  "acceptedEvidence": {
+    "acceptedScenarioCount": 1,
+    "totalScenarios": 44,
+    "unaffectedAcceptedScenarioIds": [
+      "Scenario: New phase after certified earlier work"
+    ],
+    "unaffectedReexecutionCount": 0,
+    "reexecutionRequiredScenarioIds": []
+  },
+  "nonClosure": {
+    "closed": false,
+    "authority": "existing-kbd-closure-only",
+    "projectionMutationCount": 0,
+    "reasonCode": "not-exercised",
+    "unresolvedIds": [
+      "Requirement: Phase creation completes shared postconditions",
+      "Requirement: Phase progress does not inherit run completion",
+      "Requirement: Position distinguishes stage and lifecycle",
+      "Requirement: Current instructions share one authority contract",
+      "Requirement: Verification and authorization are explicit",
+      "Requirement: Apply boundaries require real backend progress",
+      "Requirement: Admit a signed focused validation gate",
+      "Requirement: Freeze work membership during validation-only mode",
+      "Requirement: Preserve signed handoff history through native reader replacement",
+      "Requirement: Recover a settled prerequisite before physical work",
+      "Requirement: Preserve legacy signed journal readback",
+      "Requirement: Solo-owner recovery requires exact opt-in",
+      "Requirement: Admit one setup-only retry after a settled focused recovery",
+      "Requirement: Admit one verified offline cache recovery after the setup retry",
+      "Requirement: Admit one signed compiler repair after an offline setup recovery",
+      "Requirement: Admit one signed continuation after partial native build settlement",
+      "Requirement: Recover a focused case only after a zero-start launcher failure",
+      "Requirement: Recover a started and settled focused case",
+      "Requirement: Adopt a reviewed product repair for a settled focused case",
+      "Requirement: Requalify one exact Git candidate after a settled focused pass",
+      "Requirement: Bound a two-command verification continuation"
+    ],
+    "reason": "unresolved requirements or evidence remain; this projection cannot close the phase"
+  },
+  "providerTokenCount": 0,
+  "providerSpend": 0,
+  "modelRetryCount": 0,
+  "externalEffectCount": 0,
+  "optionalServices": {
+    "throughline": false,
+    "web": false,
+    "modelJudge": false,
+    "deterministicWithoutOptionalServices": true,
+    "unavailableEnrichment": [
+      "throughline",
+      "web",
+      "modelJudge"
+    ]
+  },
+  "input": {
+    "file": "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/evals/factory-capability-planning/fixtures/larger-corpus.json",
+    "sha256": "9e7abd1b125669e8cf0921baeaae7bd5474f2966427696538d4293b16523f24b"
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prometheusags.ai/schemas/factory-capability-route-budgets-v1.json",
+  "title": "Factory capability-planning route envelopes",
+  "type": "object",
+  "required": ["schemaVersion", "fixtureKind", "observedAt", "primaryRouteId", "slice", "roles", "routes"],
+  "properties": {
+    "schemaVersion": {"const": "factory-capability-route-budgets/v1"},
+    "fixtureKind": {"type": "string"},
+    "observedAt": {"type": "string", "format": "date-time"},
+    "primaryRouteId": {"type": "string"},
+    "slice": {
+      "type": "object",
+      "required": ["id", "dataClass", "allowedRegions", "requiredPacketTokens", "losslessAnchorTokens", "requiredEvidenceTokens", "narrowableSupplementalTokens", "serializedParts", "safetyMarginTokens", "requiredCapabilities", "acceptanceContractDigest", "requirementIds", "capabilityIds", "scenarioIds", "evidenceReferences", "requiredMappings"],
+      "properties": {
+        "id": {"type": "string"},
+        "dataClass": {"type": "string"},
+        "allowedRegions": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "requiredPacketTokens": {"type": "integer", "minimum": 0},
+        "losslessAnchorTokens": {"type": "integer", "minimum": 0},
+        "requiredEvidenceTokens": {"type": "integer", "minimum": 0},
+        "narrowableSupplementalTokens": {"type": "integer", "minimum": 0},
+        "serializedParts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "safetyMarginTokens": {"type": "integer", "minimum": 0},
+        "requiredCapabilities": {"type": "array", "items": {"type": "string"}},
+        "acceptanceContractDigest": {"type": "string"},
+        "requirementIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "capabilityIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "scenarioIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "evidenceReferences": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "requiredMappings": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+      }
+    },
+    "roles": {
+      "type": "object",
+      "required": ["planner", "builder", "critic", "judge", "summarizer"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["outputReserve", "reasoningReserve", "retryLimit", "timeLimitSeconds", "concurrency"],
+        "properties": {
+          "outputReserve": {"type": "integer", "minimum": 0},
+          "reasoningReserve": {"type": "integer", "minimum": 0},
+          "retryLimit": {"type": "integer", "minimum": 0},
+          "timeLimitSeconds": {"type": "integer", "minimum": 1},
+          "concurrency": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "provider", "proxy", "model", "aliasResolution", "accountRegion", "tokenizer", "contextWindow", "maxInput", "maxOutput", "reasoningAccounting", "capabilities", "allowedDataClasses", "pricePerMillion", "accountQuota", "toolChargePerAttempt", "retrievalChargePerAttempt", "observed"],
+        "properties": {
+          "id": {"type": "string"},
+          "provider": {"type": "string"},
+          "proxy": {"type": "string"},
+          "model": {"type": "string"},
+          "aliasResolution": {"type": "string"},
+          "accountRegion": {"type": "string"},
+          "tokenizer": {"type": "string"},
+          "tokenizedSlice": {
+            "type": "object",
+            "required": ["requiredPacketTokens", "losslessAnchorTokens", "requiredEvidenceTokens", "narrowableSupplementalTokens", "safetyMarginTokens"],
+            "properties": {
+              "requiredPacketTokens": {"type": "integer", "minimum": 0},
+              "losslessAnchorTokens": {"type": "integer", "minimum": 0},
+              "requiredEvidenceTokens": {"type": "integer", "minimum": 0},
+              "narrowableSupplementalTokens": {"type": "integer", "minimum": 0},
+              "safetyMarginTokens": {"type": "integer", "minimum": 0}
+            }
+          },
+          "contextWindow": {"type": "integer", "minimum": 1},
+          "configuredSequence": {"type": "integer", "minimum": 1},
+          "kvTokenCapacity": {"type": "integer", "minimum": 1},
+          "concurrentSlots": {"type": "integer", "minimum": 1},
+          "maxInput": {"type": "integer", "minimum": 1},
+          "maxOutput": {"type": "integer", "minimum": 1},
+          "reasoningAccounting": {"enum": ["included-in-generation", "separate-in-window", "separate-out-of-window"]},
+          "capabilities": {"type": "array", "items": {"type": "string"}},
+          "allowedDataClasses": {"type": "array", "items": {"type": "string"}},
+          "pricePerMillion": {
+            "type": "object",
+            "required": ["input", "output", "reasoning"],
+            "properties": {
+              "input": {"type": ["number", "null"], "minimum": 0},
+              "output": {"type": ["number", "null"], "minimum": 0},
+              "reasoning": {"type": ["number", "null"], "minimum": 0}
+            }
+          },
+          "accountQuota": {"type": ["number", "null"]},
+          "sliceQuota": {"type": ["number", "null"]},
+          "phaseQuotaRemaining": {"type": ["number", "null"]},
+          "cacheDiscount": {"type": "number", "minimum": 0},
+          "toolChargePerAttempt": {"type": "number", "minimum": 0},
+          "retrievalChargePerAttempt": {"type": "number", "minimum": 0},
+          "narrowedSlices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "narrowedSliceId", "packetTokens", "losslessAnchorTokens", "requiredEvidenceTokens", "includedSupplementalTokens", "serializedParts", "preservedRequirementIds", "preservedCapabilityIds", "preservedScenarioIds", "preservedEvidenceReferences", "preservedMappings", "acceptanceContractDigest"],
+              "properties": {
+                "role": {"type": "string"},
+                "narrowedSliceId": {"type": "string"},
+                "packetTokens": {"type": "integer", "minimum": 1},
+                "losslessAnchorTokens": {"type": "integer", "minimum": 0},
+                "requiredEvidenceTokens": {"type": "integer", "minimum": 0},
+                "includedSupplementalTokens": {"type": "integer", "minimum": 0},
+                "serializedParts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+                "preservedRequirementIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                "preservedCapabilityIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                "preservedScenarioIds": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                "preservedEvidenceReferences": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                "preservedMappings": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                "acceptanceContractDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            }
+          },
+          "observed": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

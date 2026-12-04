@@ -52,7 +52,7 @@ The accounting instruction should still be present. The digest binds the propose
 
 ## Carry the export request through a phase
 
-In an initialized project, invoke the following skills in the harness that owns the work. For a new KBD project start with `/kbd-init`. Full defaults to project-scoped OpenSpec 2.1.1. Mini 1.21.0 pins 2.1.0. Spec Kit is an alternative for teams already using its artifact layout. An existing native KBD project can retain its native backend. [Spec engine selection](spec-engines.md)
+In an initialized project, invoke the following skills in the harness that owns the work. For a new KBD project start with `/kbd-init`. Full defaults to project-scoped OpenSpec 2.3.0. Mini 1.21.0 pins 2.1.0. Spec Kit is an alternative for teams already using its artifact layout. An existing native KBD project can retain its native backend. [Spec engine selection](spec-engines.md)
 
 | Stage | Input to give the harness | Decision or evidence to keep |
 | --- | --- | --- |
