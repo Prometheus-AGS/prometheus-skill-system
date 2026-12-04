@@ -1084,7 +1084,7 @@ Full documentation: [`site/docs/mobile/`](site/docs/mobile/overview.md).
 
 ## OpenSpec 2.x layout and VLBV (1.15.0)
 
-- **OpenSpec is pinned exactly at 2.1.1** (`package.json`, `config/spec-engines.json`,
+- **OpenSpec is pinned exactly at 2.3.0** (`package.json`, `config/spec-engines.json`,
   `PINNED_VERSION` in `skills/process/kbd-process-orchestrator/shared/openspec/state.mjs`).
   Skills live once in `.agents/skills/openspec-*` with per-skill links in
   `.claude/skills`; the `/opsx:*` commands no longer exist. Never edit an

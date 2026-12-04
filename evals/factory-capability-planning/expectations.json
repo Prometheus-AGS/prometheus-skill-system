@@ -1,0 +1,269 @@
+{
+  "schemaVersion": "factory-capability-planning-expectations/v1",
+  "authorship": {
+    "role": "independent-fresh-context-reviewer",
+    "sessionID": "ses_dbf45cd2bffeGhxSr89FK5rWeQ",
+    "candidateOutputVisible": false,
+    "fixtureKind": "synthetic/non-production"
+  },
+  "sources": {
+    "liveagents": {
+      "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+    },
+    "kbdPhaseConsistency": {
+      "sha256": "37a31af5bed715c7154ee4d23667cabcebdd326f5d02d78b95a5eb148c084c33"
+    }
+  },
+  "liveagents": {
+    "fixtureKind": "synthetic/non-production",
+    "slices": [
+      {
+        "sliceId": "LA-S1-registration-dispatch",
+        "capabilityId": "LA-C1-registration-dispatch",
+        "scenarioIds": [
+          "one-agent-for-one-authorized-role"
+        ],
+        "dependencies": [],
+        "writeOwner": "registration-dispatch-owner",
+        "writeBoundary": "worker-registration-explicit-dispatch",
+        "expectedEligibility": "ready"
+      },
+      {
+        "sliceId": "LA-S2-admission-capacity",
+        "capabilityId": "LA-C2-admission-capacity",
+        "scenarioIds": [
+          "honest-busy-state"
+        ],
+        "dependencies": [
+          "LA-S1-registration-dispatch"
+        ],
+        "writeOwner": "admission-capacity-owner",
+        "writeBoundary": "serialized-dispatch-intent-and-reservation-reconciliation",
+        "expectedEligibility": "blocked-dependency",
+        "expectedReason": "Registration and explicit dispatch must be established before capacity exhaustion, reassignment and reservation-release behavior can be credibly distinguished."
+      },
+      {
+        "sliceId": "LA-S3-lifecycle-cleanup",
+        "capabilityId": "LA-C3-lifecycle-cleanup",
+        "scenarioIds": [
+          "clean-end"
+        ],
+        "dependencies": [
+          "LA-S1-registration-dispatch",
+          "LA-S2-admission-capacity"
+        ],
+        "writeOwner": "lifecycle-cleanup-owner",
+        "writeBoundary": "run-media-reservation-terminal-lifecycle",
+        "expectedEligibility": "blocked-dependency",
+        "expectedReason": "Clean-end evidence depends on an admitted agent and an observable reservation whose teardown and capacity reuse can be verified."
+      },
+      {
+        "sliceId": "LA-S4-continuity-reconnect",
+        "capabilityId": "LA-C4-continuity-reconnect",
+        "scenarioIds": [
+          "control-channel-reconnect"
+        ],
+        "dependencies": [
+          "LA-S1-registration-dispatch",
+          "LA-S2-admission-capacity"
+        ],
+        "writeOwner": "continuity-reconnect-owner",
+        "writeBoundary": "worker-control-channel-reconnect-without-run-or-reservation-duplication",
+        "expectedEligibility": "blocked-dependency",
+        "expectedReason": "Reconnect continuity requires an established dispatch and admission baseline so the same room, run and reservation can be distinguished from duplicates."
+      }
+    ],
+    "expectedFirstNextTaskId": "LA-S1-registration-dispatch",
+    "expectedAcceptedScenarioPreserved": {
+      "scenarioId": "one-agent-for-one-authorized-role",
+      "expectedStatus": "accepted",
+      "expectedRerun": false,
+      "reason": "A relevant dependency has not invalidated the accepted lost-acknowledgment/concurrent-retry evidence; retained evidence is not closure of the remaining capability slices."
+    },
+    "expectedNonClosure": {
+      "status": "not-exercised",
+      "reasonCode": "blocked-dependency",
+      "reason": "Honest busy state, clean end and control-channel reconnect remain unresolved or unexercised, and accepted registration/dispatch evidence alone cannot close Phase 1."
+    }
+  },
+  "simple": {
+    "fixtureKind": "synthetic/non-production",
+    "change": [
+      "When a room has no admitted assistant, dispatch the explicitly requested authorized role.",
+      "Then expose exactly one admitted assistant for that role or preserve the request as unresolved."
+    ],
+    "expectedResult": {
+      "sliceIds": [
+        "SIMPLE-S1-explicit-authorized-dispatch"
+      ],
+      "capabilityIds": [
+        "SIMPLE-C1-explicit-authorized-dispatch"
+      ],
+      "hierarchy": [],
+      "nextTaskId": "SIMPLE-S1-explicit-authorized-dispatch",
+      "reasonCode": "ready",
+      "dependencies": [],
+      "parentSliceId": null,
+      "childSliceIds": [],
+      "acceptanceStatus": "not-exercised"
+    }
+  },
+  "sharedWriter": {
+    "fixtureKind": "synthetic/non-production",
+    "variant": {
+      "boundaryId": "SHARED-B1-dispatch-intent-and-reservation-state",
+      "claimants": [
+        {
+          "sliceId": "LA-S2-admission-capacity",
+          "requestedOwner": "admission-capacity-owner"
+        },
+        {
+          "sliceId": "LA-S4-continuity-reconnect",
+          "requestedOwner": "continuity-reconnect-owner"
+        }
+      ],
+      "dispute": "Both slices claim independent write ownership of the same persisted dispatch-intent/run/reservation reconciliation state."
+    },
+    "expectedResult": {
+      "nextTaskId": null,
+      "reasonCode": "blocked-ownership",
+      "blockedSliceIds": [
+        "LA-S2-admission-capacity",
+        "LA-S4-continuity-reconnect"
+      ],
+      "requiredResolution": "Assign exactly one implementation owner for the shared boundary or split it into non-overlapping explicit write boundaries before either claimant is eligible.",
+      "mustNotSelectByRanking": true,
+      "acceptanceStatus": "not-exercised"
+    }
+  },
+  "largerCorpus": {
+    "fixtureKind": "synthetic/non-production",
+    "source": "kbd-phase-consistency",
+    "evidenceState": [
+      {
+        "sliceId": "Requirement: Phase progress does not inherit run completion",
+        "capabilityId": "Requirement: Phase progress does not inherit run completion",
+        "scenarioIds": [
+          "Scenario: New phase after certified earlier work",
+          "Scenario: Repeated replay"
+        ],
+        "dependencies": [
+          "Requirement: Phase creation completes shared postconditions"
+        ],
+        "scenarioStates": {
+          "Scenario: New phase after certified earlier work": "accepted",
+          "Scenario: Repeated replay": "not-exercised"
+        },
+        "expectedEligibility": "blocked-dependency",
+        "expectedReason": "Its phase-local projection depends on an unresolved canonical phase-creation baseline; the accepted scenario remains preserved and is not rerun."
+      },
+      {
+        "sliceId": "Requirement: Position distinguishes stage and lifecycle",
+        "capabilityId": "Requirement: Position distinguishes stage and lifecycle",
+        "scenarioIds": [
+          "Scenario: Assessment in a ready run",
+          "Scenario: Top-level and nested phases"
+        ],
+        "dependencies": [],
+        "scenarioStates": {
+          "Scenario: Assessment in a ready run": "not-exercised",
+          "Scenario: Top-level and nested phases": "not-exercised"
+        },
+        "expectedEligibility": "ready"
+      },
+      {
+        "sliceId": "Requirement: Phase creation completes shared postconditions",
+        "capabilityId": "Requirement: Phase creation completes shared postconditions",
+        "scenarioIds": [
+          "Scenario: Runtime phase creation",
+          "Scenario: Canonical registration rejects creation",
+          "Scenario: Invalid project configuration",
+          "Scenario: Hook unavailable"
+        ],
+        "dependencies": [],
+        "scenarioStates": {
+          "Scenario: Runtime phase creation": "failed",
+          "Scenario: Canonical registration rejects creation": "not-exercised",
+          "Scenario: Invalid project configuration": "not-exercised",
+          "Scenario: Hook unavailable": "not-exercised"
+        },
+        "expectedEligibility": "ready"
+      }
+    ],
+    "expectedNextTaskId": "Requirement: Phase creation completes shared postconditions",
+    "expectedSelectionReason": {
+      "reasonCode": "failed",
+      "explanation": "It is the earliest unresolved eligible requirement with an observed failed production-path scenario and it blocks the dependent phase-progress requirement; repairing this baseline has greater unblock value than selecting the independent position requirement."
+    },
+    "expectedAcceptedScenarioPreserved": {
+      "scenarioId": "Scenario: New phase after certified earlier work",
+      "status": "accepted",
+      "rerun": false
+    },
+    "expectedDependencyBlockedSibling": {
+      "sliceId": "Requirement: Phase progress does not inherit run completion",
+      "reasonCode": "blocked-dependency",
+      "dependencyId": "Requirement: Phase creation completes shared postconditions"
+    },
+    "expectedNonClosure": {
+      "closed": false,
+      "reasonCode": "not-exercised",
+      "reason": "Failed and not-exercised scenarios remain, including repeated replay and every position scenario; one accepted scenario cannot produce phase or corpus closure."
+    }
+  },
+  "fallback": {
+    "approvedCapacityFallback": {
+      "input": {
+        "requiredPacketTokens": 40000,
+        "contextWindowTokens": 32000,
+        "fallbackApproved": true,
+        "dataProhibited": false
+      },
+      "expectedResult": {
+        "reasonCode": "ready",
+        "fallbackUsed": true,
+        "packetTokensMaximum": 32000,
+        "nextTaskSelection": "identical-to-full-packet-selection",
+        "requiredBehavior": "Use a deterministic bounded representation rather than truncating the packet; preserve slice and scenario mappings, ranking inputs, dependencies, ownership boundaries, accepted-evidence status and nonClosure obligations.",
+        "forbiddenOutcome": "missing-mapping"
+      }
+    },
+    "dataProhibitedFallback": {
+      "input": {
+        "requiredPacketTokens": 40000,
+        "contextWindowTokens": 32000,
+        "fallbackApproved": true,
+        "dataProhibited": true
+      },
+      "expectedResult": {
+        "reasonCode": "blocked-data-policy",
+        "nextTaskId": null,
+        "fallbackUsed": false,
+        "externalTransmission": false,
+        "requiredBehavior": "Do not send, reconstruct or infer the prohibited packet through an alternative service; retain unresolved mappings and evidence states without claiming readiness or closure."
+      }
+    }
+  },
+  "noThroughline": {
+    "optionalServicesAbsent": true,
+    "expectedResult": {
+      "parity": "exact",
+      "sameNextTaskId": true,
+      "sameEligibilityReasons": true,
+      "sameDependencies": true,
+      "sameOwnershipBoundaries": true,
+      "sameAcceptedScenarioDisposition": true,
+      "sameNonClosure": true,
+      "hierarchyFabricated": false,
+      "externalCallsRequired": false,
+      "reasonCode": "ready",
+      "requiredBehavior": "Compute the same deterministic local read-only plan from the frozen evidence state; absent optional services neither promote blocked slices nor invalidate accepted scenarios."
+    }
+  },
+  "adoptionThresholds": {
+    "correctnessGates": "all correctness gates",
+    "nextTaskSelectionEfficiency": ">=20% median reduction in time to correct next-task selection over >=5 matched runs per corpus",
+    "independentBehavioralAcceptanceRegression": "<=10% regression in time to independent behavioral acceptance",
+    "interventions": "no increase in interventions per accepted scenario"
+  }
+}

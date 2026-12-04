@@ -6,7 +6,13 @@ description: Pack-pinned OpenSpec 2.0 selection, phase-entry refresh, verify-onl
 
 # OpenSpec lifecycle updates
 
-OpenSpec is the primary spec engine for KBD projects. The pack is certified against **exactly OpenSpec 2.1.1** ([release notes](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.1.1), [upgrade guide](https://openspec.dev/docs/upgrade-2-1)). `package.json`, `config/spec-engines.json` and the managed runner's `PINNED_VERSION` carry the same exact pin. The runner never follows the npm registry past it: a newer release is reported as `newerAvailable`, a newer major as `migrationRequired`, and adopting either is a pack release (or an explicit operator pin). OpenSpec 2.1.0 needs Node.js 22.20.0 or newer, and the runner refuses an older Node with a clear receipt. New projects adopt OpenSpec through `/kbd-init`, which calls the runner's `init` operation; GitHub Spec Kit is the supported backup engine.
+OpenSpec is the primary spec engine for KBD projects. The pack is certified against **exactly OpenSpec 2.3.0** ([release notes](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.3.0), [installation](https://openspec.dev/docs/installation)). `package.json`, `config/spec-engines.json` and the managed runner's `PINNED_VERSION` carry the same exact pin. The runner never follows the npm registry past it: a newer release is reported as `newerAvailable`, a newer major as `migrationRequired`, and adopting either is a pack release (or an explicit operator pin). OpenSpec 2.1.0 needs Node.js 22.20.0 or newer, and the runner refuses an older Node with a clear receipt. New projects adopt OpenSpec through `/kbd-init`, which calls the runner's `init` operation; GitHub Spec Kit is the supported backup engine.
+
+## What OpenSpec 2.3 changed
+
+- **Lifecycle actions are opt-in.** The pack does not configure `auto` or `suggest` actions and does not let an update change issue, release, or archive behavior.
+- **Standalone direct CLI:** `scripts/install-openspec.sh` installs the exact pack pin through the official `OPENSPEC_VERSION` flow. The upstream installer verifies the detected platform archive against that release's `SHA256SUMS`; the helper then requires successful `openspec --version` readback and writes a binary-hash receipt. Idempotent skips require the receipt and current binary hash, not a version string alone. It does not replace npm/Homebrew copies, and PATH shadowing must be checked explicitly.
+- **Project-local refresh:** run `openspec update --dry-run --json` before `openspec update` with the same pinned binary. Preserve active changes, archived specs, custom configuration, and generated ownership boundaries.
 
 ## What OpenSpec 2.1 changed
 
@@ -49,18 +55,18 @@ In an installed package, locate the complete bundled helper directory through th
 
 The managed installation lives under ~/.prometheus/openspec/versions. It executes the package's JavaScript entry with Node and shell disabled. Exact versions are installed without lifecycle scripts or binary symlinks. It does not upgrade project dependencies or global CLI installations. Mini retains its Node-only portability contract; Windows execution still requires independent runtime validation.
 
-For a separately installed global CLI, use the package manager that owns that installation and verify every executable found on PATH. An npm-managed installation can be explicitly upgraded with npm install --global @fission-ai/openspec@2.1.1. A newer managed KBD CLI does not prove an older global shim was replaced.
+For the standalone direct CLI, use `scripts/install-openspec.sh`; it reads the exact pack pin and verifies the platform archive and installed version without modifying package-manager installations. For a separately installed global CLI, use the package manager that owns that installation and verify every executable found on PATH. An npm-managed installation can be explicitly upgraded with npm install --global @fission-ai/openspec@2.3.0. A newer managed KBD CLI or standalone binary does not prove an older global shim was replaced.
 
 ## Availability and operator controls
 
 | Condition/control | Behavior |
 | --- | --- |
-| Registry available | Install the pinned 2.1.1 if needed and probe its CLI version; record `registryLatest`, plus `newerAvailable` / `migrationRequired` when the registry is ahead. The selection never moves |
+| Registry available | Install the pinned 2.3.0 if needed and probe its CLI version; record `registryLatest`, plus `newerAvailable` / `migrationRequired` when the registry is ahead. The selection never moves |
 | Registry unavailable | Use the pinned version (installed if cached) and record `registryError` |
 | Cold startup with insufficient time to install | Report pending (exit 75); complete the longer refresh before OpenSpec work |
 | Concurrent managed operation | Report contention (exit 75); no parallel updater or background daemon |
 | PROMETHEUS_OPENSPEC_HOME | Set a different managed cache, receipt and backup root |
-| PROMETHEUS_OPENSPEC_VERSION | Pin an exact stable version at or above 2.1.0 instead of the pack pin; report operator-pin |
+| PROMETHEUS_OPENSPEC_VERSION | Pin an exact stable version at or above 2.3.0 instead of the pack pin; report operator-pin |
 | PROMETHEUS_OPENSPEC_LATEST_URL | Replace the registry latest endpoint (isolated runs); affects reporting only |
 | PROMETHEUS_OPENSPEC_DISABLE=1 | Record disabled refresh; managed run exits 2 without executing OpenSpec |
 

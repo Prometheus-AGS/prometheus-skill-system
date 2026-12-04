@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "factory-capability-planning/v1",
+  "fixtureKind": "synthetic/non-production",
+  "project": "factory-capability-planning-pilot",
+  "pack": {
+    "version": "1.23.0",
+    "profile": "full"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "source": {
+    "id": "liveagents-phase-1",
+    "path": "sources/liveagents-phase-1-native-dispatch.md",
+    "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+  },
+  "requirements": [
+    {
+      "id": "SIMPLE-S1-explicit-authorized-dispatch",
+      "capabilityId": "SIMPLE-C1-explicit-authorized-dispatch",
+      "scenarioIds": [
+        {
+          "id": "one-admitted-assistant-or-unresolved",
+          "status": "not-exercised"
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "simple-owner",
+      "writeBoundary": "simple-dispatch",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 5,
+      "outcome": "Dispatch the explicitly requested authorized role and expose one admitted assistant or preserve the request as unresolved.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    }
+  ],
+  "optionalServices": {
+    "throughline": false,
+    "web": false,
+    "modelJudge": false
+  },
+  "invalidations": [],
+  "operatorOverride": null
+}

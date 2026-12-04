@@ -1,0 +1,136 @@
+{
+  "schemaVersion": "factory-capability-planning/v1",
+  "fixtureKind": "synthetic/non-production",
+  "project": "factory-capability-planning-pilot",
+  "pack": {
+    "version": "1.23.0",
+    "profile": "full"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "source": {
+    "id": "liveagents-phase-1",
+    "path": "sources/liveagents-phase-1-native-dispatch.md",
+    "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+  },
+  "requirements": [
+    {
+      "id": "LA-S1-registration-dispatch",
+      "capabilityId": "LA-C1-registration-dispatch",
+      "scenarioIds": [
+        {
+          "id": "named-worker-registration",
+          "status": "not-exercised"
+        },
+        {
+          "id": "one-agent-for-one-authorized-role",
+          "status": "accepted",
+          "receipt": "synthetic-la-receipt-001"
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "registration-dispatch-owner",
+      "writeBoundary": "worker-registration-explicit-dispatch",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 10,
+      "outcome": "Invite a named assistant and trust that exactly one authorized agent joins.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    },
+    {
+      "id": "LA-S2-admission-capacity",
+      "capabilityId": "LA-C2-admission-capacity",
+      "scenarioIds": [
+        {
+          "id": "honest-busy-state",
+          "status": "not-exercised"
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch"
+      ],
+      "writeOwner": "admission-capacity-owner",
+      "writeBoundary": "serialized-dispatch-intent-and-reservation-reconciliation",
+      "userImpact": 90,
+      "harm": 95,
+      "unblockValue": 80,
+      "evidenceMinutes": 20,
+      "outcome": "Show an honest bounded busy state without leaking reservations.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": [
+        {
+          "id": "reservation-ownership-mismatch",
+          "suspectedCause": "shared reservation ownership",
+          "confirmed": false,
+          "count": 2,
+          "exposure": 4
+        }
+      ]
+    },
+    {
+      "id": "LA-S3-lifecycle-cleanup",
+      "capabilityId": "LA-C3-lifecycle-cleanup",
+      "scenarioIds": [
+        {
+          "id": "clean-end",
+          "status": "not-exercised"
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "writeOwner": "lifecycle-cleanup-owner",
+      "writeBoundary": "run-media-reservation-terminal-lifecycle",
+      "userImpact": 70,
+      "harm": 75,
+      "unblockValue": 50,
+      "evidenceMinutes": 20,
+      "outcome": "End the session cleanly and return reusable capacity.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    },
+    {
+      "id": "LA-S4-continuity-reconnect",
+      "capabilityId": "LA-C4-continuity-reconnect",
+      "scenarioIds": [
+        {
+          "id": "control-channel-reconnect",
+          "status": "not-exercised"
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "writeOwner": "continuity-reconnect-owner",
+      "writeBoundary": "worker-control-channel-reconnect-without-run-or-reservation-duplication",
+      "userImpact": 85,
+      "harm": 90,
+      "unblockValue": 60,
+      "evidenceMinutes": 25,
+      "outcome": "Reconnect the control channel without duplicating the room, run, or reservation.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    }
+  ],
+  "optionalServices": {
+    "throughline": true,
+    "web": true,
+    "modelJudge": true
+  },
+  "invalidations": [],
+  "operatorOverride": null
+}

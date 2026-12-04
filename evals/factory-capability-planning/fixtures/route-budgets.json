@@ -1,0 +1,453 @@
+{
+  "schemaVersion": "factory-capability-route-budgets/v1",
+  "fixtureKind": "synthetic/non-production",
+  "observedAt": "2026-12-04T00:00:00Z",
+  "slice": {
+    "id": "LA-S1-registration-dispatch",
+    "dataClass": "restricted-synthetic",
+    "requiredPacketTokens": 40000,
+    "losslessAnchorTokens": 4000,
+    "serializedParts": {
+      "instructions": 5000,
+      "tools": 5000,
+      "attachments": 5000,
+      "skills": 5000,
+      "turns": 5000,
+      "selectedContext": 15000
+    },
+    "safetyMarginTokens": 512,
+    "requiredCapabilities": [
+      "structured-output"
+    ],
+    "acceptanceContractDigest": "synthetic-acceptance-digest",
+    "requiredEvidenceTokens": 12000,
+    "narrowableSupplementalTokens": 24000,
+    "allowedRegions": [
+      "non-production",
+      "local"
+    ],
+    "requirementIds": [
+      "LA-S1-registration-dispatch"
+    ],
+    "capabilityIds": [
+      "LA-C1-registration-dispatch"
+    ],
+    "scenarioIds": [
+      "named-worker-registration",
+      "one-agent-for-one-authorized-role"
+    ],
+    "evidenceReferences": [
+      "synthetic-la-receipt-001",
+      "liveagents-phase-1-native-dispatch.md#one-agent-for-one-authorized-role"
+    ],
+    "requiredMappings": [
+      "dependencies",
+      "writeOwner",
+      "writeBoundary",
+      "allowedEffects",
+      "acceptanceScenarioIds"
+    ]
+  },
+  "roles": {
+    "planner": {
+      "outputReserve": 8192,
+      "reasoningReserve": 8192,
+      "retryLimit": 1,
+      "timeLimitSeconds": 600,
+      "concurrency": 1
+    },
+    "builder": {
+      "outputReserve": 16384,
+      "reasoningReserve": 16384,
+      "retryLimit": 1,
+      "timeLimitSeconds": 1800,
+      "concurrency": 1
+    },
+    "critic": {
+      "outputReserve": 8192,
+      "reasoningReserve": 16384,
+      "retryLimit": 1,
+      "timeLimitSeconds": 900,
+      "concurrency": 1
+    },
+    "judge": {
+      "outputReserve": 4096,
+      "reasoningReserve": 8192,
+      "retryLimit": 0,
+      "timeLimitSeconds": 600,
+      "concurrency": 1
+    },
+    "summarizer": {
+      "outputReserve": 4096,
+      "reasoningReserve": 4096,
+      "retryLimit": 1,
+      "timeLimitSeconds": 300,
+      "concurrency": 1
+    }
+  },
+  "routes": [
+    {
+      "id": "primary-verified",
+      "provider": "synthetic-primary",
+      "proxy": "liter-llm",
+      "model": "primary-exact",
+      "aliasResolution": "primary-exact",
+      "accountRegion": "non-production",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 128000,
+      "maxInput": 120000,
+      "maxOutput": 32768,
+      "reasoningAccounting": "included-in-generation",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 1.0,
+        "output": 2.0,
+        "reasoning": 0.0
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.05,
+      "retrievalChargePerAttempt": 0.02
+    },
+    {
+      "id": "fallback-small-approved",
+      "provider": "synthetic-fallback",
+      "proxy": "liter-llm",
+      "model": "fallback-exact",
+      "aliasResolution": "fallback-exact",
+      "accountRegion": "non-production",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 32000,
+      "maxInput": 28672,
+      "maxOutput": 8192,
+      "reasoningAccounting": "separate-out-of-window",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 0.5,
+        "output": 1.0,
+        "reasoning": 0.25
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.03,
+      "retrievalChargePerAttempt": 0.01,
+      "narrowedSlices": [
+        {
+          "role": "planner",
+          "narrowedSliceId": "LA-S1-registration-dispatch/planner-narrowed-v1",
+          "packetTokens": 22000,
+          "losslessAnchorTokens": 4000,
+          "requiredEvidenceTokens": 12000,
+          "includedSupplementalTokens": 6000,
+          "serializedParts": {
+            "instructions": 4000,
+            "tools": 3000,
+            "attachments": 2000,
+            "skills": 2000,
+            "turns": 3000,
+            "selectedContext": 8000
+          },
+          "preservedRequirementIds": [
+            "LA-S1-registration-dispatch"
+          ],
+          "preservedCapabilityIds": [
+            "LA-C1-registration-dispatch"
+          ],
+          "preservedScenarioIds": [
+            "named-worker-registration",
+            "one-agent-for-one-authorized-role"
+          ],
+          "preservedEvidenceReferences": [
+            "synthetic-la-receipt-001",
+            "liveagents-phase-1-native-dispatch.md#one-agent-for-one-authorized-role"
+          ],
+          "preservedMappings": [
+            "dependencies",
+            "writeOwner",
+            "writeBoundary",
+            "allowedEffects",
+            "acceptanceScenarioIds"
+          ],
+          "acceptanceContractDigest": "ee7fe161e143537e836c59b31f5a148db7de050506e1bdb6e52b86133f09723d"
+        }
+      ]
+    },
+    {
+      "id": "fallback-data-prohibited",
+      "provider": "synthetic-public",
+      "proxy": "direct",
+      "model": "public-exact",
+      "aliasResolution": "public-exact",
+      "accountRegion": "unapproved",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 200000,
+      "maxInput": 180000,
+      "maxOutput": 32768,
+      "reasoningAccounting": "included-in-generation",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "public"
+      ],
+      "pricePerMillion": {
+        "input": 0.1,
+        "output": 0.2,
+        "reasoning": 0.0
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.0,
+      "retrievalChargePerAttempt": 0.0
+    },
+    {
+      "id": "fallback-unknown-quota",
+      "provider": "synthetic-unknown",
+      "proxy": "direct",
+      "model": "unknown-exact",
+      "aliasResolution": "unknown-exact",
+      "accountRegion": "non-production",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 128000,
+      "maxInput": 120000,
+      "maxOutput": 32768,
+      "reasoningAccounting": "included-in-generation",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 1.0,
+        "output": 2.0,
+        "reasoning": 0.0
+      },
+      "accountQuota": null,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.0,
+      "observed": true,
+      "toolChargePerAttempt": 0.0,
+      "retrievalChargePerAttempt": 0.0
+    },
+    {
+      "id": "fallback-local-resource-limited",
+      "provider": "synthetic-local",
+      "proxy": "local",
+      "model": "local-exact",
+      "aliasResolution": "local-exact",
+      "accountRegion": "local",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 131072,
+      "configuredSequence": 16384,
+      "kvTokenCapacity": 12288,
+      "concurrentSlots": 1,
+      "maxInput": 12288,
+      "maxOutput": 4096,
+      "reasoningAccounting": "included-in-generation",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 0.0,
+        "output": 0.0,
+        "reasoning": 0.0
+      },
+      "accountQuota": 0.0,
+      "sliceQuota": 0.0,
+      "phaseQuotaRemaining": 0.0,
+      "cacheDiscount": 0.0,
+      "observed": true,
+      "toolChargePerAttempt": 0.0,
+      "retrievalChargePerAttempt": 0.0
+    },
+    {
+      "id": "fallback-untokenized",
+      "provider": "synthetic-untokenized",
+      "proxy": "liter-llm",
+      "model": "untokenized-exact",
+      "aliasResolution": "untokenized-exact",
+      "accountRegion": "non-production",
+      "tokenizer": "different-tokenizer-v2",
+      "contextWindow": 128000,
+      "maxInput": 120000,
+      "maxOutput": 32768,
+      "reasoningAccounting": "included-in-generation",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 1.0,
+        "output": 2.0,
+        "reasoning": 0.0
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.0,
+      "retrievalChargePerAttempt": 0.0
+    },
+    {
+      "id": "fallback-region-prohibited",
+      "provider": "synthetic-fallback-region-prohibited",
+      "proxy": "liter-llm",
+      "model": "fallback-region-prohibited-exact",
+      "aliasResolution": "fallback-region-prohibited-exact",
+      "accountRegion": "unapproved-region",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 32000,
+      "maxInput": 28672,
+      "maxOutput": 8192,
+      "reasoningAccounting": "separate-out-of-window",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 0.5,
+        "output": 1.0,
+        "reasoning": 0.25
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.03,
+      "retrievalChargePerAttempt": 0.01,
+      "narrowedSlices": [
+        {
+          "role": "planner",
+          "narrowedSliceId": "LA-S1-registration-dispatch/planner-narrowed-v1",
+          "packetTokens": 22000,
+          "losslessAnchorTokens": 4000,
+          "requiredEvidenceTokens": 12000,
+          "includedSupplementalTokens": 6000,
+          "serializedParts": {
+            "instructions": 4000,
+            "tools": 3000,
+            "attachments": 2000,
+            "skills": 2000,
+            "turns": 3000,
+            "selectedContext": 8000
+          },
+          "preservedRequirementIds": [
+            "LA-S1-registration-dispatch"
+          ],
+          "preservedCapabilityIds": [
+            "LA-C1-registration-dispatch"
+          ],
+          "preservedScenarioIds": [
+            "named-worker-registration",
+            "one-agent-for-one-authorized-role"
+          ],
+          "preservedEvidenceReferences": [
+            "synthetic-la-receipt-001",
+            "liveagents-phase-1-native-dispatch.md#one-agent-for-one-authorized-role"
+          ],
+          "preservedMappings": [
+            "dependencies",
+            "writeOwner",
+            "writeBoundary",
+            "allowedEffects",
+            "acceptanceScenarioIds"
+          ],
+          "acceptanceContractDigest": "ee7fe161e143537e836c59b31f5a148db7de050506e1bdb6e52b86133f09723d"
+        }
+      ]
+    },
+    {
+      "id": "fallback-unknown-price",
+      "provider": "synthetic-fallback-unknown-price",
+      "proxy": "liter-llm",
+      "model": "fallback-unknown-price-exact",
+      "aliasResolution": "fallback-unknown-price-exact",
+      "accountRegion": "non-production",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 128000,
+      "maxInput": 120000,
+      "maxOutput": 32768,
+      "reasoningAccounting": "included-in-generation",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": null,
+        "output": 2.0,
+        "reasoning": 0.0
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.05,
+      "retrievalChargePerAttempt": 0.02
+    },
+    {
+      "id": "fallback-missing-narrowing",
+      "provider": "synthetic-fallback-missing-narrowing",
+      "proxy": "liter-llm",
+      "model": "fallback-missing-narrowing-exact",
+      "aliasResolution": "fallback-missing-narrowing-exact",
+      "accountRegion": "non-production",
+      "tokenizer": "synthetic-v1",
+      "contextWindow": 32000,
+      "maxInput": 28672,
+      "maxOutput": 8192,
+      "reasoningAccounting": "separate-out-of-window",
+      "capabilities": [
+        "structured-output"
+      ],
+      "allowedDataClasses": [
+        "restricted-synthetic"
+      ],
+      "pricePerMillion": {
+        "input": 0.5,
+        "output": 1.0,
+        "reasoning": 0.25
+      },
+      "accountQuota": 100.0,
+      "sliceQuota": 20.0,
+      "phaseQuotaRemaining": 50.0,
+      "cacheDiscount": 0.5,
+      "observed": true,
+      "toolChargePerAttempt": 0.03,
+      "retrievalChargePerAttempt": 0.01
+    }
+  ],
+  "primaryRouteId": "primary-verified"
+}

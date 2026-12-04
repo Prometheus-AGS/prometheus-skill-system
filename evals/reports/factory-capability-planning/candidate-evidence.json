@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "factory-capability-planning-candidate-evidence/v1",
+  "fixtureKind": "synthetic/non-production",
+  "candidate": {
+    "revision": "working-tree",
+    "correctness": "passed"
+  },
+  "incumbent": {
+    "revision": "1fd964e47409971a21297b4ba44c0c5af0714d18",
+    "status": "blocked",
+    "reason": "The incumbent has no compatible requirement-index entry point; independent operator baseline timing is required and was not fabricated."
+  },
+  "candidateRuns": {
+    "liveagents": [
+      {
+        "iteration": 1,
+        "candidateMs": 88.3842910000003,
+        "nextTaskId": "LA-S1-registration-dispatch",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 2,
+        "candidateMs": 74.91312499999913,
+        "nextTaskId": "LA-S1-registration-dispatch",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 3,
+        "candidateMs": 86.05866700000115,
+        "nextTaskId": "LA-S1-registration-dispatch",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 4,
+        "candidateMs": 100.7440000000006,
+        "nextTaskId": "LA-S1-registration-dispatch",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 5,
+        "candidateMs": 102.19045800000094,
+        "nextTaskId": "LA-S1-registration-dispatch",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      }
+    ],
+    "larger-corpus": [
+      {
+        "iteration": 1,
+        "candidateMs": 132.8417499999996,
+        "nextTaskId": "Requirement: Phase creation completes shared postconditions",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 2,
+        "candidateMs": 101.05345800000032,
+        "nextTaskId": "Requirement: Phase creation completes shared postconditions",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 3,
+        "candidateMs": 119.31900000000132,
+        "nextTaskId": "Requirement: Phase creation completes shared postconditions",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 4,
+        "candidateMs": 142.22520900000018,
+        "nextTaskId": "Requirement: Phase creation completes shared postconditions",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      },
+      {
+        "iteration": 5,
+        "candidateMs": 165.21179200000006,
+        "nextTaskId": "Requirement: Phase creation completes shared postconditions",
+        "baselineMs": null,
+        "matched": false,
+        "order": "candidate-only-baseline-unavailable"
+      }
+    ]
+  },
+  "independentBehavioralAcceptanceMs": null,
+  "operatorInterventions": null,
+  "repeatedAcceptedWork": 0,
+  "falseClosures": 0,
+  "unauthorizedEffects": 0,
+  "silentRequirementDrops": 0,
+  "miniParity": "not-evaluated-in-this-checkout",
+  "actualProviderRoutes": "synthetic-only; no real dispatch or spend",
+  "matchedComparisonComplete": false,
+  "adoption": "retain-baseline-pending-independent-paired-comparison-and-mini-parity"
+}

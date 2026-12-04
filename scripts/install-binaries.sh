@@ -154,7 +154,15 @@ required_products() {
     install_products "$@" || FAILED_COMPONENTS="${FAILED_COMPONENTS} $2"
 }
 
+# OpenSpec is an external standalone tool, not a pack-built release component.
+# Its installer verifies the pinned platform archive before version readback.
 if core_products; then
+    if $DRY_RUN; then
+        PROMETHEUS_COMMAND_DIRECTORY="$BIN_DIR" bash "$REPO_ROOT/scripts/install-openspec.sh" --dry-run || FAILED_COMPONENTS="${FAILED_COMPONENTS} openspec"
+    else
+        PROMETHEUS_COMMAND_DIRECTORY="$BIN_DIR" bash "$REPO_ROOT/scripts/install-openspec.sh" || FAILED_COMPONENTS="${FAILED_COMPONENTS} openspec"
+    fi
+
     required_products "$REPO_ROOT/tools/prometheus-cli" prometheus -p prometheus-cli
     required_products "$REPO_ROOT/crates/prometheus-hook" prometheus-hook
     required_products "$REPO_ROOT/tools/prometheus-rust-auditor" prometheus-rust-auditor

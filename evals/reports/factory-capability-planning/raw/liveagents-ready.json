@@ -1,0 +1,500 @@
+{
+  "schemaVersion": "factory-capability-planning-projection/v1",
+  "fixtureKind": "synthetic/non-production",
+  "source": {
+    "id": "liveagents-phase-1",
+    "path": "sources/liveagents-phase-1-native-dispatch.md",
+    "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "decomposition": "dependency-first",
+  "nextTask": {
+    "id": "LA-S1-registration-dispatch",
+    "capabilityId": "LA-C1-registration-dispatch",
+    "reasonCode": "ready",
+    "nextAction": "dispatch",
+    "scenarioIdsToExecute": [
+      "named-worker-registration"
+    ],
+    "acceptedScenariosExcludedFromExecution": [
+      "one-agent-for-one-authorized-role"
+    ],
+    "reason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=10; deterministic ID tie-break",
+    "override": null
+  },
+  "override": null,
+  "ready": [
+    {
+      "id": "LA-S1-registration-dispatch",
+      "capabilityId": "LA-C1-registration-dispatch",
+      "outcome": "Invite a named assistant and trust that exactly one authorized agent joins.",
+      "scenarioIds": [
+        {
+          "id": "named-worker-registration",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "one-agent-for-one-authorized-role",
+          "status": "accepted",
+          "receipt": "synthetic-la-receipt-001",
+          "originalStatus": "accepted",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "registration-dispatch-owner",
+      "writeBoundary": "worker-registration-explicit-dispatch",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [
+        "one-agent-for-one-authorized-role"
+      ],
+      "unresolvedScenarios": [
+        "named-worker-registration"
+      ],
+      "scenarioIdsToExecute": [
+        "named-worker-registration"
+      ],
+      "acceptedScenariosExcludedFromExecution": [
+        "one-agent-for-one-authorized-role"
+      ],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": true,
+      "selectionReason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "blocked": [
+    {
+      "id": "LA-S2-admission-capacity",
+      "capabilityId": "LA-C2-admission-capacity",
+      "outcome": "Show an honest bounded busy state without leaking reservations.",
+      "scenarioIds": [
+        {
+          "id": "honest-busy-state",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch"
+      ],
+      "writeOwner": "admission-capacity-owner",
+      "writeBoundary": "serialized-dispatch-intent-and-reservation-reconciliation",
+      "userImpact": 90,
+      "harm": 95,
+      "unblockValue": 80,
+      "evidenceMinutes": 20,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: LA-S1-registration-dispatch",
+      "blockedBy": [
+        "LA-S1-registration-dispatch"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "honest-busy-state"
+      ],
+      "scenarioIdsToExecute": [
+        "honest-busy-state"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=90, harm=95, unblockValue=80, evidenceMinutes=20; deterministic ID tie-break",
+      "fingerprints": [
+        {
+          "id": "reservation-ownership-mismatch",
+          "suspectedCause": "shared reservation ownership",
+          "confirmed": false,
+          "count": 2,
+          "exposure": 4
+        }
+      ]
+    },
+    {
+      "id": "LA-S3-lifecycle-cleanup",
+      "capabilityId": "LA-C3-lifecycle-cleanup",
+      "outcome": "End the session cleanly and return reusable capacity.",
+      "scenarioIds": [
+        {
+          "id": "clean-end",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "writeOwner": "lifecycle-cleanup-owner",
+      "writeBoundary": "run-media-reservation-terminal-lifecycle",
+      "userImpact": 70,
+      "harm": 75,
+      "unblockValue": 50,
+      "evidenceMinutes": 20,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity",
+      "blockedBy": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "clean-end"
+      ],
+      "scenarioIdsToExecute": [
+        "clean-end"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=70, harm=75, unblockValue=50, evidenceMinutes=20; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "LA-S4-continuity-reconnect",
+      "capabilityId": "LA-C4-continuity-reconnect",
+      "outcome": "Reconnect the control channel without duplicating the room, run, or reservation.",
+      "scenarioIds": [
+        {
+          "id": "control-channel-reconnect",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "writeOwner": "continuity-reconnect-owner",
+      "writeBoundary": "worker-control-channel-reconnect-without-run-or-reservation-duplication",
+      "userImpact": 85,
+      "harm": 90,
+      "unblockValue": 60,
+      "evidenceMinutes": 25,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity",
+      "blockedBy": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "control-channel-reconnect"
+      ],
+      "scenarioIdsToExecute": [
+        "control-channel-reconnect"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=85, harm=90, unblockValue=60, evidenceMinutes=25; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "items": [
+    {
+      "id": "LA-S1-registration-dispatch",
+      "capabilityId": "LA-C1-registration-dispatch",
+      "outcome": "Invite a named assistant and trust that exactly one authorized agent joins.",
+      "scenarioIds": [
+        {
+          "id": "named-worker-registration",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        },
+        {
+          "id": "one-agent-for-one-authorized-role",
+          "status": "accepted",
+          "receipt": "synthetic-la-receipt-001",
+          "originalStatus": "accepted",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "registration-dispatch-owner",
+      "writeBoundary": "worker-registration-explicit-dispatch",
+      "userImpact": 100,
+      "harm": 100,
+      "unblockValue": 100,
+      "evidenceMinutes": 10,
+      "eligibility": "ready",
+      "reasonCode": "ready",
+      "nextAction": "dispatch",
+      "reason": "eligible unresolved slice",
+      "blockedBy": [],
+      "missing": [],
+      "acceptedScenarios": [
+        "one-agent-for-one-authorized-role"
+      ],
+      "unresolvedScenarios": [
+        "named-worker-registration"
+      ],
+      "scenarioIdsToExecute": [
+        "named-worker-registration"
+      ],
+      "acceptedScenariosExcludedFromExecution": [
+        "one-agent-for-one-authorized-role"
+      ],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": true,
+      "selectionReason": "eligible; userImpact=100, harm=100, unblockValue=100, evidenceMinutes=10; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "LA-S2-admission-capacity",
+      "capabilityId": "LA-C2-admission-capacity",
+      "outcome": "Show an honest bounded busy state without leaking reservations.",
+      "scenarioIds": [
+        {
+          "id": "honest-busy-state",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch"
+      ],
+      "writeOwner": "admission-capacity-owner",
+      "writeBoundary": "serialized-dispatch-intent-and-reservation-reconciliation",
+      "userImpact": 90,
+      "harm": 95,
+      "unblockValue": 80,
+      "evidenceMinutes": 20,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: LA-S1-registration-dispatch",
+      "blockedBy": [
+        "LA-S1-registration-dispatch"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "honest-busy-state"
+      ],
+      "scenarioIdsToExecute": [
+        "honest-busy-state"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=90, harm=95, unblockValue=80, evidenceMinutes=20; deterministic ID tie-break",
+      "fingerprints": [
+        {
+          "id": "reservation-ownership-mismatch",
+          "suspectedCause": "shared reservation ownership",
+          "confirmed": false,
+          "count": 2,
+          "exposure": 4
+        }
+      ]
+    },
+    {
+      "id": "LA-S3-lifecycle-cleanup",
+      "capabilityId": "LA-C3-lifecycle-cleanup",
+      "outcome": "End the session cleanly and return reusable capacity.",
+      "scenarioIds": [
+        {
+          "id": "clean-end",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "writeOwner": "lifecycle-cleanup-owner",
+      "writeBoundary": "run-media-reservation-terminal-lifecycle",
+      "userImpact": 70,
+      "harm": 75,
+      "unblockValue": 50,
+      "evidenceMinutes": 20,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity",
+      "blockedBy": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "clean-end"
+      ],
+      "scenarioIdsToExecute": [
+        "clean-end"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=70, harm=75, unblockValue=50, evidenceMinutes=20; deterministic ID tie-break",
+      "fingerprints": []
+    },
+    {
+      "id": "LA-S4-continuity-reconnect",
+      "capabilityId": "LA-C4-continuity-reconnect",
+      "outcome": "Reconnect the control channel without duplicating the room, run, or reservation.",
+      "scenarioIds": [
+        {
+          "id": "control-channel-reconnect",
+          "status": "not-exercised",
+          "originalStatus": "not-exercised",
+          "rerunRequired": false
+        }
+      ],
+      "dependencies": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "writeOwner": "continuity-reconnect-owner",
+      "writeBoundary": "worker-control-channel-reconnect-without-run-or-reservation-duplication",
+      "userImpact": 85,
+      "harm": 90,
+      "unblockValue": 60,
+      "evidenceMinutes": 25,
+      "eligibility": "blocked",
+      "reasonCode": "blocked-dependency",
+      "nextAction": "complete-dependency",
+      "reason": "unresolved dependencies: LA-S1-registration-dispatch, LA-S2-admission-capacity",
+      "blockedBy": [
+        "LA-S1-registration-dispatch",
+        "LA-S2-admission-capacity"
+      ],
+      "missing": [],
+      "acceptedScenarios": [],
+      "unresolvedScenarios": [
+        "control-channel-reconnect"
+      ],
+      "scenarioIdsToExecute": [
+        "control-channel-reconnect"
+      ],
+      "acceptedScenariosExcludedFromExecution": [],
+      "staleScenarios": [],
+      "unknownScenarios": [],
+      "rerunRequiredScenarioIds": [],
+      "acceptedEvidencePreserved": false,
+      "selectionReason": "eligible; userImpact=85, harm=90, unblockValue=60, evidenceMinutes=25; deterministic ID tie-break",
+      "fingerprints": []
+    }
+  ],
+  "coverage": [
+    {
+      "capabilityId": "LA-C1-registration-dispatch",
+      "requirements": 1,
+      "acceptedScenarios": 1,
+      "totalScenarios": 2,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "LA-C2-admission-capacity",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "LA-C3-lifecycle-cleanup",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    },
+    {
+      "capabilityId": "LA-C4-continuity-reconnect",
+      "requirements": 1,
+      "acceptedScenarios": 0,
+      "totalScenarios": 1,
+      "gaps": [],
+      "green": false
+    }
+  ],
+  "acceptedEvidence": {
+    "acceptedScenarioCount": 1,
+    "totalScenarios": 5,
+    "unaffectedAcceptedScenarioIds": [
+      "one-agent-for-one-authorized-role"
+    ],
+    "unaffectedReexecutionCount": 0,
+    "reexecutionRequiredScenarioIds": []
+  },
+  "nonClosure": {
+    "closed": false,
+    "authority": "existing-kbd-closure-only",
+    "projectionMutationCount": 0,
+    "reasonCode": "blocked-dependency",
+    "unresolvedIds": [
+      "LA-S1-registration-dispatch",
+      "LA-S2-admission-capacity",
+      "LA-S3-lifecycle-cleanup",
+      "LA-S4-continuity-reconnect"
+    ],
+    "reason": "unresolved requirements or evidence remain; this projection cannot close the phase"
+  },
+  "providerTokenCount": 0,
+  "providerSpend": 0,
+  "modelRetryCount": 0,
+  "externalEffectCount": 0,
+  "optionalServices": {
+    "throughline": false,
+    "web": false,
+    "modelJudge": false,
+    "deterministicWithoutOptionalServices": true,
+    "unavailableEnrichment": [
+      "throughline",
+      "web",
+      "modelJudge"
+    ]
+  },
+  "input": {
+    "file": "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/evals/factory-capability-planning/fixtures/liveagents.json",
+    "sha256": "add9d4e72acd9d2ae327b5896edc19cd934121349e76251c2f0657149ad09125"
+  }
+}

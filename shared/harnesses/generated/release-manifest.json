@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "sourceVersion": "1.23.0",
+  "sourceVersion": "1.24.0",
   "contractSchemaVersion": "hook-contract-v1",
   "dispatcherAbi": "hook-runtime-v1",
   "dispatcherInterpreter": "bash",
@@ -182,6 +182,11 @@
       "executable": true
     },
     {
+      "path": "shared/scripts/factory-capability-plan.mjs",
+      "sha256": "4e237843edfb8294f5154d9713e4787c8e05730e71d10c817f8581d60a800119",
+      "executable": true
+    },
+    {
       "path": "shared/scripts/generated/hook-dispatch-v1.sh",
       "sha256": "e7697ec8808a865c9a50658241c3a99162cc956001495f8b841ca6db46953a31",
       "executable": true
@@ -292,6 +297,11 @@
       "executable": false
     },
     {
+      "path": "shared/scripts/lib/factory-capability-planning.mjs",
+      "sha256": "d656cbb1b79b899a68da6bc25cbd05cc020c6e5173c525010e4ad1e748e33a05",
+      "executable": false
+    },
+    {
       "path": "shared/scripts/lib/hook-log.sh",
       "sha256": "9dfb7f87f0d3334bc44b57461a9e622144c7338522f22a9c6e48cf35f3796e0c",
       "executable": true
@@ -313,7 +323,7 @@
     },
     {
       "path": "shared/scripts/lib/kbd-worklist.mjs",
-      "sha256": "da335cd800e04a40dc89399b4d1269b4c9f3a8a0cda46438bd46f36c31dcf662",
+      "sha256": "554ab04c4fc545ed59b2f7860328d1a371de1ae6e6be1923103059d913f04705",
       "executable": false
     },
     {
@@ -597,5 +607,5 @@
       "executable": true
     }
   ],
-  "bundleId": "5aed85f6cbcdba2b9e40703512f0e828c36846fef258c457070fef4a888853ab"
+  "bundleId": "9edbf6b6591d57d7e08de7ffa0436feac97931d44f7711a70216ec749e6cb14c"
 }

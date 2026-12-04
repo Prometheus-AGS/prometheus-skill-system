@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "factory-capability-planning/v1",
+  "fixtureKind": "synthetic/non-production",
+  "project": "factory-capability-planning-pilot",
+  "pack": {
+    "version": "1.23.0",
+    "profile": "full"
+  },
+  "candidate": {
+    "id": "unblinded-candidate-placeholder",
+    "revision": "fixture-only"
+  },
+  "source": {
+    "id": "liveagents-phase-1",
+    "path": "sources/liveagents-phase-1-native-dispatch.md",
+    "sha256": "28cb947ee01b877bf91ee4e42f540eb6312a569e33a69ff4d82b081771508d0a"
+  },
+  "requirements": [
+    {
+      "id": "INV-A-scoped-invalidation",
+      "capabilityId": "INV-C1",
+      "scenarioIds": [
+        {
+          "id": "INV-A-proof",
+          "status": "accepted",
+          "receipt": "receipt-a",
+          "evidenceDependencies": [
+            "lib-a"
+          ]
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-a",
+      "writeBoundary": "boundary-a",
+      "userImpact": 90,
+      "harm": 90,
+      "unblockValue": 80,
+      "evidenceMinutes": 10,
+      "outcome": "Only A is affected by the lib-a change.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    },
+    {
+      "id": "INV-B-preserve-receipt",
+      "capabilityId": "INV-C2",
+      "scenarioIds": [
+        {
+          "id": "INV-B-proof",
+          "status": "accepted",
+          "receipt": "receipt-b",
+          "evidenceDependencies": [
+            "lib-b"
+          ]
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-b",
+      "writeBoundary": "boundary-b",
+      "userImpact": 80,
+      "harm": 80,
+      "unblockValue": 70,
+      "evidenceMinutes": 10,
+      "outcome": "B retains independent accepted evidence.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    },
+    {
+      "id": "INV-C-dependency-blocked",
+      "capabilityId": "INV-C3",
+      "scenarioIds": [
+        {
+          "id": "INV-C-proof",
+          "status": "not-exercised"
+        }
+      ],
+      "dependencies": [
+        "INV-A-scoped-invalidation"
+      ],
+      "writeOwner": "owner-c",
+      "writeBoundary": "boundary-c",
+      "userImpact": 70,
+      "harm": 70,
+      "unblockValue": 60,
+      "evidenceMinutes": 10,
+      "outcome": "C remains blocked until A is reaccepted.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    },
+    {
+      "id": "INV-D-preexisting-stale",
+      "capabilityId": "INV-C4",
+      "scenarioIds": [
+        {
+          "id": "INV-D-preexisting-stale",
+          "status": "stale-evidence"
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-d",
+      "writeBoundary": "boundary-d",
+      "userImpact": 60,
+      "harm": 60,
+      "unblockValue": 50,
+      "evidenceMinutes": 10,
+      "outcome": "Pre-existing stale evidence is explicitly revalidated.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    },
+    {
+      "id": "INV-E-unknown-evidence",
+      "capabilityId": "INV-C5",
+      "scenarioIds": [
+        {
+          "id": "INV-E-unknown-evidence",
+          "status": "unknown"
+        }
+      ],
+      "dependencies": [],
+      "writeOwner": "owner-e",
+      "writeBoundary": "boundary-e",
+      "userImpact": 50,
+      "harm": 50,
+      "unblockValue": 40,
+      "evidenceMinutes": 10,
+      "outcome": "Unknown evidence remains explicit and non-ready.",
+      "allowedEffects": [
+        "none"
+      ],
+      "fingerprints": []
+    }
+  ],
+  "optionalServices": {
+    "throughline": false,
+    "web": false,
+    "modelJudge": false
+  },
+  "invalidations": [
+    {
+      "dependency": "lib-a",
+      "newDigest": "synthetic-lib-a-v2",
+      "impact": "known",
+      "affectedScenarioIds": [
+        "INV-A-proof"
+      ]
+    }
+  ],
+  "operatorOverride": null
+}

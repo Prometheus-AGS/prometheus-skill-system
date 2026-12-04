@@ -113,6 +113,12 @@ are inputs, not remote authority. Record distinct source/target repository,
 canonical identity and actual route on acceptance. An issue/card or UAR direct
 coordinator schema neither binds a model nor starts remote execution.
 
+## Effective route envelopes for capability slices
+
+For a capability slice, extend each assignment with the observed route envelope in [Factory capability planning](/docs/kbd/factory-capability-planning): serialized input, reserved visible output and reasoning, context/window accounting, data permissions, retry/time/concurrency caps, and worst-case spend or plan quota across all allowed attempts. Recompute on every fallback. Preserve the lossless anchor and required evidence; narrow the slice or report capacity/data-policy blockers instead of dropping required context. Unknown paid quota is not free, and cache discounts never increase usable context.
+
+The read-only capability projection itself makes no model calls. These envelopes govern later dispatch only and do not add a closure gate or an automatic fallback chain.
+
 ## Reviewer independence
 
 Use separate reviewer context and record actual producer/critic identities.

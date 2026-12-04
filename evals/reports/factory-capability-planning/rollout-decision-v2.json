@@ -1,0 +1,221 @@
+{
+  "schemaVersion": "factory-capability-planning-rollout/v1",
+  "reviewVersion": 2,
+  "reviewerSessionID": "ses_dbf45cd2bffeGhxSr89FK5rWeQ",
+  "priorReviewPath": "evals/reports/factory-capability-planning/independent-review.md",
+  "priorDecisionPath": "evals/reports/factory-capability-planning/rollout-decision.json",
+  "decision": "retain-baseline",
+  "localCorrectness": {
+    "status": "passed",
+    "allLocalGatesIndependentlyDemonstrated": true,
+    "scope": "supplied synthetic/non-production raw artifacts",
+    "originalExpectationsPath": "evals/factory-capability-planning/expectations.json",
+    "originalExpectationsSha256": "3992c49ccca687f1843721ef899c551b53dc80290a5e72b3a0398cd5fc2e8782",
+    "resultingContractVersion": "factory-capability-planning-expectations/v1.1",
+    "contractAmendmentPath": "evals/factory-capability-planning/contract-amendment-unknown-v1.json",
+    "contractAmendmentStatus": "approved",
+    "rawChecksumManifest": "evals/reports/factory-capability-planning/raw/SHA256SUMS",
+    "rawChecksumsVerified": 15,
+    "rawChecksumMismatches": 0
+  },
+  "candidateCorrectness": {
+    "overall": "local-correctness-passed",
+    "corpora": {
+      "simple": {
+        "passed": true,
+        "evidence": [
+          "evals/reports/factory-capability-planning/raw/simple-ready.json",
+          "evals/reports/factory-capability-planning/raw/simple-compact.txt"
+        ],
+        "normalizedJsonCompactDifferences": 0
+      },
+      "liveagents": {
+        "passed": true,
+        "evidence": [
+          "evals/reports/factory-capability-planning/raw/liveagents-ready.json",
+          "evals/reports/factory-capability-planning/raw/liveagents-compact.txt"
+        ],
+        "normalizedJsonCompactDifferences": 0
+      },
+      "sharedWriter": {
+        "passed": true,
+        "evidence": [
+          "evals/reports/factory-capability-planning/raw/shared-writer-ready.json",
+          "evals/reports/factory-capability-planning/raw/shared-writer-compact.txt"
+        ],
+        "normalizedJsonCompactDifferences": 0
+      },
+      "largerCorpus": {
+        "passed": true,
+        "evidence": [
+          "evals/reports/factory-capability-planning/raw/larger-ready.json",
+          "evals/reports/factory-capability-planning/raw/larger-compact.txt"
+        ],
+        "normalizedJsonCompactDifferences": 0
+      },
+      "evidenceInvalidation": {
+        "passed": true,
+        "evidence": [
+          "evals/reports/factory-capability-planning/raw/evidence-invalidation-ready.json",
+          "evals/reports/factory-capability-planning/raw/evidence-invalidation-compact.txt"
+        ],
+        "normalizedJsonCompactDifferences": 0
+      }
+    },
+    "gates": {
+      "liveAgentsFirstTaskAndDependencyReasons": {
+        "passed": true,
+        "evidence": "evals/reports/factory-capability-planning/raw/liveagents-ready.json#/nextTask"
+      },
+      "acceptedScenarioExclusionAndScopedRevalidation": {
+        "passed": true,
+        "evidence": "evals/reports/factory-capability-planning/raw/evidence-invalidation-ready.json#/acceptedEvidence"
+      },
+      "unknownEvidence": {
+        "passed": true,
+        "contractVersion": "factory-capability-planning-expectations/v1.1",
+        "evidence": "evals/reports/factory-capability-planning/raw/evidence-invalidation-ready.json#/items/4",
+        "requirements": [
+          "distinct",
+          "non-ready",
+          "non-accepted",
+          "non-closing",
+          "inspect-evidence"
+        ]
+      },
+      "missingMapping": {
+        "passed": true,
+        "evidence": "evals/reports/factory-capability-planning/raw/missing-mapping-coverage.json"
+      },
+      "optionalServicesDecisionParity": {
+        "passed": true,
+        "baseJson": "evals/reports/factory-capability-planning/raw/liveagents-ready.json",
+        "availableJson": "evals/reports/factory-capability-planning/raw/liveagents-optional-services-ready.json",
+        "semanticDifferencesExcludingPresentationServiceMetadata": 0,
+        "excludedMetadata": [
+          "optionalServices",
+          "input",
+          "candidate"
+        ],
+        "baseCompact": "evals/reports/factory-capability-planning/raw/liveagents-compact.txt",
+        "availableCompact": "evals/reports/factory-capability-planning/raw/liveagents-optional-services-compact.txt",
+        "compactByteIdentical": true,
+        "compactSha256": "482918eea6eee39874b1aa78b887afded9a93fb05b79dba999dd129935e51ea1",
+        "providerEffectsInEitherRun": 0
+      },
+      "jsonCompactDecisionParity": {
+        "passed": true,
+        "pairsCompared": 6,
+        "pairsMatched": 6,
+        "normalizedDimensions": [
+          "decomposition",
+          "nextTask",
+          "itemEligibilityReasonsAndBlockingDependencies",
+          "coverage",
+          "acceptedEvidenceCountsAndUnaffectedReruns",
+          "nonClosure"
+        ]
+      },
+      "approvedRouteNarrowing": {
+        "passed": true,
+        "evidence": "evals/reports/factory-capability-planning/raw/route-budgets.json#/admissions/5",
+        "selectedInputTokens": 22000,
+        "effectiveContextWindow": 32000,
+        "requiredEvidencePreserved": true,
+        "requiredMappingsPreserved": true,
+        "newAcceptanceContractDigest": true
+      },
+      "residencyAndDataDenial": {
+        "passed": true,
+        "blockedDataPolicyAdmissions": 10,
+        "externalTransmission": false
+      },
+      "unknownQuotaPriceTokenization": {
+        "passed": true,
+        "blockedCapacityAdmissions": 15,
+        "externalTransmission": false
+      },
+      "zeroReadOnlyProviderEffects": {
+        "passed": true,
+        "providerTokens": 0,
+        "providerSpend": 0,
+        "modelRetries": 0,
+        "externalEffects": 0,
+        "observedAttempts": 0,
+        "scope": "recorded synthetic read-only runs"
+      }
+    }
+  },
+  "mismatches": [],
+  "resolvedPriorMismatches": [
+    {
+      "id": "simple-standalone-output-absent",
+      "resolution": "simple-ready.json and simple-compact.txt now demonstrate the frozen single-slice/no-hierarchy/next-task behavior and normalized parity."
+    },
+    {
+      "id": "exact-parity-control-absent",
+      "resolution": "Base and optional-service JSON decision semantics match exactly after excluding only declared metadata; their compact artifacts are byte-identical; all six JSON/compact pairs match after independent normalization."
+    },
+    {
+      "id": "unknown-reason-code-outside-frozen-set",
+      "resolution": "Approved safe additive v1.1 contract amendment adds unknown without weakening non-ready/non-closing behavior, any behavioral expectation or any adoption threshold."
+    }
+  ],
+  "adoptionThresholds": {
+    "correctnessGates": {
+      "threshold": "all correctness gates",
+      "status": "local-passed",
+      "reason": "All supplied local synthetic correctness gates are independently demonstrated under the original expectations plus the additive v1.1 unknown amendment."
+    },
+    "nextTaskSelectionEfficiency": {
+      "threshold": ">=20% median reduction in time to correct next-task selection over >=5 matched runs per corpus",
+      "status": "not-demonstrated",
+      "candidateOnlyRunCounts": {
+        "liveagents": 5,
+        "largerCorpus": 5
+      },
+      "matchedRunCounts": {
+        "liveagents": 0,
+        "largerCorpus": 0
+      },
+      "evidence": "evals/reports/factory-capability-planning/candidate-evidence.json#/candidateRuns",
+      "reason": "All baselineMs values are null, every matched flag is false and matchedComparisonComplete is false. Candidate-only timings are not matched baseline evidence."
+    },
+    "independentBehavioralAcceptanceRegression": {
+      "threshold": "<=10% regression in time to independent behavioral acceptance",
+      "status": "not-evaluated",
+      "evidence": "evals/reports/factory-capability-planning/candidate-evidence.json#/independentBehavioralAcceptanceMs",
+      "observedValue": null
+    },
+    "interventionsPerAcceptedScenario": {
+      "threshold": "no increase in interventions per accepted scenario",
+      "status": "not-evaluated",
+      "evidence": "evals/reports/factory-capability-planning/candidate-evidence.json#/operatorInterventions",
+      "observedValue": null,
+      "note": "repeatedAcceptedWork=0 is not a comparative intervention measurement."
+    }
+  },
+  "miniParity": {
+    "status": "not-evaluated-in-this-checkout",
+    "evidence": "evals/reports/factory-capability-planning/candidate-evidence.json#/miniParity"
+  },
+  "reasons": [
+    "All supplied local synthetic correctness gates now pass, including simple, JSON/compact parity, optional-service decision parity and the amended unknown-evidence contract.",
+    "The original frozen expectations and every adoption threshold remain unchanged; the unknown amendment is additive and non-weakening.",
+    "The candidate-only timings still have no incumbent paired measurements and cannot establish the required >=20% median matched reduction.",
+    "Mini parity remains unevaluated.",
+    "Independent behavioral acceptance timing and interventions per accepted scenario remain unmeasured.",
+    "Local correctness alone does not authorize rollout."
+  ],
+  "remainingBlockers": [
+    "Complete at least five matched incumbent/candidate runs per corpus and demonstrate >=20% median reduction in time to correct next-task selection.",
+    "Evaluate Mini parity.",
+    "Measure independent behavioral acceptance time and demonstrate <=10% regression.",
+    "Measure interventions per accepted scenario and demonstrate no increase."
+  ],
+  "evidenceBoundaries": {
+    "realProviderDispatchOccurred": false,
+    "actualProviderRoutes": "synthetic-only; no real dispatch or spend",
+    "productionProviderClaims": "not-established"
+  }
+}

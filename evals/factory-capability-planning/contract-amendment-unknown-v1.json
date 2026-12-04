@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "factory-capability-planning-contract-amendment/v1",
+  "originalExpectations": {
+    "path": "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/evals/factory-capability-planning/expectations.json",
+    "sha256": "3992c49ccca687f1843721ef899c551b53dc80290a5e72b3a0398cd5fc2e8782"
+  },
+  "resultingContractVersion": "factory-capability-planning-expectations/v1.1",
+  "addedReasonCode": "unknown",
+  "rationale": "Unknown evidence must remain distinct from accepted, failed, stale and not-exercised evidence. It must remain explicitly non-ready and non-closing, require inspection, and must not be promoted to acceptance or silently assigned rerun semantics.",
+  "unknownReasonRequirements": {
+    "distinctEvidenceState": true,
+    "ready": false,
+    "accepted": false,
+    "closureAllowed": false,
+    "requiredNextAction": "inspect-evidence"
+  },
+  "statement": "No adoption threshold or behavioral expectation is weakened. The original frozen expectations remain unchanged; this additive amendment only permits a distinct, explicit, non-ready and non-closing unknown-evidence state.",
+  "adoptionThresholdsUnchanged": true,
+  "behavioralExpectationsUnchanged": true,
+  "originalExpectationsModified": false,
+  "reviewerSessionID": "ses_dbf45cd2bffeGhxSr89FK5rWeQ",
+  "approvalStatus": "approved",
+  "evidence": [
+    "evals/reports/factory-capability-planning/raw/evidence-invalidation-ready.json#/items/4",
+    "evals/reports/factory-capability-planning/raw/evidence-invalidation-ready.json#/coverage/4",
+    "evals/reports/factory-capability-planning/raw/evidence-invalidation-ready.json#/nonClosure",
+    "evals/reports/factory-capability-planning/raw/evidence-invalidation-compact.txt"
+  ]
+}

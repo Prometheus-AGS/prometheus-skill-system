@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.24.0] - 2026-12-04
+
+- Add opt-in, read-only factory capability planning: versioned requirement/capability/scenario indexes, deterministic next-task and blocked/coverage projections, accepted-evidence preservation, and actual route envelopes with context, output/reasoning, retry, quota, residency, and fallback checks. Existing KBD closure, receipts, and release workflows remain unchanged. [Full #295](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/295)
+- Pin OpenSpec exactly at 2.3.0 for the package, managed runner minimum/default, and project integrations. A standalone installer verifies the official platform archive checksum, successful version readback, and a binary-hash receipt without replacing npm/Homebrew copies.
+- Include a frozen LiveAgents/larger-corpus integration corpus, independent local-correctness review, and a five-operator baseline wizard with reviewer-owned scoring and exact input pins. Local correctness passes; matched operator results and Mini parity remain rollout gates, so the incumbent is retained and no adoption is claimed.
+- Full 1.24.0 includes process plugin 1.15.0. The native `prometheus` CLI remains 1.19.0; no Rust CLI or LaunchAgent source changed in this release.
+
 ## [1.23.0] - 2026-12-01
 
 - Native CLI 1.19.0 isolates the receipt-identity and closure eligibility predicates for Rust-to-Lean verification. The record adapter no longer runs a phase-wide readiness check before admitting a specific receipt. No inference or Lean runtime dependency is introduced.
