@@ -67,6 +67,9 @@ if (selected.manifest.nonce === 'followup') {
     assert.ifError(r.error); assert.equal(r.status,0,r.stderr);
     assert.equal(r.stdout.trim(),step==='control'?'denied':'listed-'+venue);
   }
+  // The provider oracle pins the venue module; the signed reviewed follow-up edit is its approved setup.
+  assert.ok(Object.hasOwn(config.approvedSources,'${venueModule}'));
+  config.approvedSources['${venueModule}']='${f.sha(reviewedAfter[venueModule])}';
 }
 `;
 
