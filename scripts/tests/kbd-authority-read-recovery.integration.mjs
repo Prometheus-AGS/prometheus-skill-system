@@ -233,7 +233,7 @@ return runProviderFixtureLineage({
       const fifth = spend(id,5,extension.failure);
       return extension.continue({ctx,suite,current,fixed,files,originalId,diagId,textId,providerId,id,first,second,third,fourth,fifth,
         membershipSha256,binding,reader,readerSource,sha:hashFile,stage:prepare,edit,ledger,dispatch,deny,recover,launches,
-        checkArchive,selectCandidate,retain,summary,imported,preserved:[...preserved,observation,diagnosis,terminal]});
+        checkArchive,selectCandidate,retain,spend,summary,imported,preserved:[...preserved,observation,diagnosis,terminal]});
     }
     const gate=i=>ctx.cli(['gate','run','--kind','integration','--scope','focused:'+id+':'+i,'--',...fixed.steps[i].argv]);
     deny('early-control',gate(1),/predecessor/);

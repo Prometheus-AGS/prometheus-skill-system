@@ -48,11 +48,11 @@ impl Retry {
 
     pub(super) fn read_predecessor<'a>(&self, state: &'a RuntimeState, lineage: &CaseLineage<'_>) -> Result<&'a FocusedGrantRecord> {
         let (record, _) = self.provider_parent(state)?;
-        self.walk_ancestry(state, record, lineage, None)
+        self.walk_ancestry(state, record, lineage, &[])
     }
 
     pub(super) fn walk_ancestry<'a>(&self, state: &'a RuntimeState, mut record: &'a FocusedGrantRecord, lineage: &CaseLineage<'_>,
-        build: Option<&'a str>) -> Result<&'a FocusedGrantRecord> {
+        extras: &[&'a str]) -> Result<&'a FocusedGrantRecord> {
         let mut ancestors = BTreeSet::new();
         let new = Path::new(&self.corrected_grant.prepared_root);
         while let Some(id) = record.recovered_from.as_deref() {
@@ -74,7 +74,7 @@ impl Retry {
         if self.root_grant_sha256.as_ref() != Some(&record.authority.manifest_sha256) {
             return Err(refused("authority-read lineage does not end at the original signed grant"));
         }
-        ancestors.extend(build);
+        ancestors.extend(extras.iter().copied());
         lineage.settled_leaf(state, &ancestors.into_iter().collect::<Vec<_>>())
     }
 
