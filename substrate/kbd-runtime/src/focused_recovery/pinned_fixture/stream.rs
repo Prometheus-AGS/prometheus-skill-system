@@ -114,7 +114,7 @@ impl Retry {
 
     /// The tree a build's reviewed product patch is diffed against.
     #[cfg(unix)]
-    pub(super) fn source_base(&self, state: &RuntimeState, source: &Source) -> Result<String> {
+    fn source_base(&self, state: &RuntimeState, source: &Source) -> Result<String> {
         if !self.is_followup() {
             return Ok(source.prior_commit.clone());
         }
