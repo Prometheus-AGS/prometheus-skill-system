@@ -227,7 +227,7 @@
         "category": "productivity",
         "name": "learn",
         "path": "skills/learn",
-        "version": "1.6.2"
+        "version": "1.6.3"
       },
       {
         "category": "productivity",
@@ -371,7 +371,7 @@
       "description": "Install signed skills only; do not build binaries, configure MCP, or install services."
     }
   },
-  "releaseVersion": "1.25.0",
+  "releaseVersion": "1.25.1",
   "repository": "https://github.com/Prometheus-AGS/prometheus-skill-system.git",
   "schemaVersion": "prometheus-skill-system-v1",
   "targets": [

@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+[[ " $* " == *' --fail-with-body '* ]]
+[[ " $* " == *' https://api.firecrawl.dev/v2/search '* ]]
+[[ "$*" == *'Bearer dummy-fixture-not-a-key'* ]]
+arg="${!#}"
+q="$(jq -er 'select(.sources == [{"type":"web"}]) | .query' <<< "$arg")"
+case "$CASE" in
+  failed) printf '%s' '{"success":true,"data":{"web":[{"url":"https://example.invalid/rejected"}]}}'; exit 22 ;;
+  invalid) printf '%s' '{"success":true,"data":[{"url":"https://example.invalid/wrong-shape"}]}'; exit 0 ;;
+esac
+case "$q" in
+  'linear algebra practitioner tutorial reference') jq -e '.limit==5' <<< "$arg" >/dev/null; echo '{"success":true,"data":{"web":[{"url":"https://example.invalid/learn","description":"A \"quote\", a \\ slash, and a\nnew line"},{"description":"Not citable"},null],"news":[{"url":"https://example.invalid/news"}]}}' ;;
+  'common misconceptions about linear algebra') jq -e '.limit==3' <<< "$arg" >/dev/null; echo '{"success":true,"data":{"web":[{"url":"https://example.invalid/misconception","description":"Counters a misconception"}]}}' ;;
+  *) exit 9 ;;
+esac

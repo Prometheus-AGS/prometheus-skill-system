@@ -21,7 +21,7 @@
         "path": "./dist/plugins/codex/prometheus-skill-pack",
         "source": "local"
       },
-      "version": "1.25.0"
+      "version": "1.25.1"
     },
     {
       "category": "frontend",
@@ -99,7 +99,7 @@
         "path": "./skills/learn",
         "source": "local"
       },
-      "version": "1.6.2"
+      "version": "1.6.3"
     },
     {
       "category": "productivity",
@@ -368,5 +368,5 @@
       }
     }
   ],
-  "version": "1.25.0"
+  "version": "1.25.1"
 }
