@@ -32,6 +32,10 @@ After the transition, emit:
 Completed kbd-resume — <phase-name> running at plan revision <n>
 ```
 
+## Staged agent teams
+
+For staged work, reload the current roster and accepted intent by ID. Inspect `roster-assess` suggestions and reconcile pending effects at their original destination. Recheck the exact required skill, route, budget and native visibility before dispatch. Carry independent receipts and usage counters forward.
+
 ## Procedure
 
 1. Resolve the project and read the current checkpoint.

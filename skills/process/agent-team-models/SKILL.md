@@ -4,7 +4,7 @@ description: "Discover configured models and choose explicit capability, strengt
 license: MIT
 compatibility: Requires Node.js 22 or newer. Git is optional for handoff snapshots. Model gateways, memory services and native harness CLIs are optional and separately configured.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   tags: "agents, teams, orchestration, coding"
 ---
 
@@ -53,6 +53,10 @@ role frontmatter model setting; DeepSeek team members lack a verified per-member
 override. Use supported invocation/global controls or report the limitation.
 Never add an invented model flag. Report policy, selected ID, unknown metadata,
 price age, and whether native application has actually been verified.
+
+## Staged roster
+
+For a staged assignment call `models-select` with `state`, `project`, `assignmentId` and `roleId`. Inspect the resolved identity, dated evidence, native role binding, rejected candidates, effective deployment limits, remaining budget and eligible fallback. Pair `skill-plan` with the exact route and harness benefit receipt. Bind the accepted choice through the manager’s versioned roster intent. Use the creator’s `references/staged-lifecycle.md` for the review and inventory procedures.
 
 ## Progress Signals
 

@@ -4,7 +4,7 @@ description: "Create, revise, package, and deploy agent-team definitions with st
 license: MIT
 compatibility: Requires Node.js 22 or newer. Git is optional for handoff snapshots. Model gateways, memory services and native harness CLIs are optional and separately configured.
 metadata:
-  version: "1.3.1"
+  version: "1.4.0"
   tags: "agents, teams, orchestration, coding"
 ---
 
@@ -14,6 +14,10 @@ Help the user choose a useful team, then create inspectable definitions. A role
 describes responsibility; a skill provides reusable instructions; a model supplies
 capability; a harness owns execution. Do not turn these into one interchangeable
 concept or start a second agent loop.
+
+## Staged roster
+
+Use the optional staged lifecycle when the operator wants discovery before Plan or needs to change a live roster. Start with the operator goal, then bind the story ID, revision and draft or reviewed status if supplied. Use `guide` with `checkpoint: discovery` for the smallest useful set of authorized questions. Preview and apply each checkpoint, then call `roster-start` before the dependent seat runs. The standalone commands, skill review and recovery procedures are in [Staged agent teams](references/staged-lifecycle.md).
 
 ## Start with the task
 

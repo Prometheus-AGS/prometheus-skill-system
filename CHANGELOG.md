@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.0] - 2026-12-06
+
+- Add opt-in discovery rosters, Plan reconciliation and operator-driven live revisions. Record the accepted writer, settled effects, remaining budget and evidence in the existing team ledger.
+- Resolve authorized model deployments for each assignment and stage vetted, pinned skills in the project. Required roles wait for fresh native discovery.
+- Ship the versioned Full/Mini contract and 41 shared cases. The local comparison retained the single-builder default. Full includes process plugin 1.16.0. [Staged agent teams](skills/process/agent-team-creator/references/staged-lifecycle.md)
+
 ## [1.24.0] - 2026-12-04
 
 - Add opt-in, read-only factory capability planning: versioned requirement/capability/scenario indexes, deterministic next-task and blocked/coverage projections, accepted-evidence preservation, and actual route envelopes with context, output/reasoning, retry, quota, residency, and fallback checks. Existing KBD closure, receipts, and release workflows remain unchanged. [Full #295](https://github.com/Prometheus-AGS/prometheus-skill-system/issues/295)

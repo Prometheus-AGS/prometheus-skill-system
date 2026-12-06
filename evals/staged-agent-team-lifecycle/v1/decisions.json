@@ -1,0 +1,518 @@
+{
+  "schemaVersion": "staged-agent-team-lifecycle-fixtures/v1",
+  "cases": [
+    {
+      "id": "goal-only",
+      "checkpoint": "discovery",
+      "input": {
+        "story": null,
+        "independentQuestions": 0
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "single-agent"
+      }
+    },
+    {
+      "id": "no-throughline",
+      "checkpoint": "discovery",
+      "input": {
+        "throughlineInstalled": false,
+        "independentQuestions": 0
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "single-agent"
+      }
+    },
+    {
+      "id": "legacy",
+      "checkpoint": "discovery",
+      "input": {
+        "manifestVersion": 1,
+        "independentQuestions": 0
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "single-agent"
+      }
+    },
+    {
+      "id": "bounded-discovery",
+      "checkpoint": "discovery",
+      "input": {
+        "storyStatus": "reviewed",
+        "independentQuestions": 1,
+        "allowedEffects": [
+          "own-findings"
+        ]
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "discovery-authorized"
+      }
+    },
+    {
+      "id": "draft-story",
+      "checkpoint": "discovery",
+      "input": {
+        "storyStatus": "draft"
+      },
+      "expected": {
+        "decision": "suggested",
+        "reasonCode": "story-draft"
+      }
+    },
+    {
+      "id": "stale-story",
+      "checkpoint": "discovery",
+      "input": {
+        "storyStatus": "reviewed",
+        "stale": true
+      },
+      "expected": {
+        "decision": "suggested",
+        "reasonCode": "story-stale"
+      }
+    },
+    {
+      "id": "plan-diff",
+      "checkpoint": "plan",
+      "input": {
+        "analyzeSkipped": true,
+        "prior": [
+          "lead",
+          "research",
+          "architecture"
+        ],
+        "next": [
+          "lead",
+          "architecture",
+          "verifier"
+        ],
+        "actions": [
+          "keep",
+          "remove",
+          "reassign",
+          "add"
+        ]
+      },
+      "expected": {
+        "decision": "applied",
+        "reasonCode": "plan-reconciled"
+      }
+    },
+    {
+      "id": "active-writer",
+      "checkpoint": "execute",
+      "input": {
+        "quiesced": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "worker-active"
+      }
+    },
+    {
+      "id": "effect-unsettled",
+      "checkpoint": "execute",
+      "input": {
+        "quiesced": true,
+        "effect": "unknown"
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "effect-uncertain"
+      }
+    },
+    {
+      "id": "transfer",
+      "checkpoint": "execute",
+      "input": {
+        "quiesced": true,
+        "effect": "observed-applied"
+      },
+      "expected": {
+        "decision": "applied",
+        "reasonCode": "transfer-applied"
+      }
+    },
+    {
+      "id": "restart",
+      "checkpoint": "execute",
+      "input": {
+        "sameIntent": true,
+        "samePayload": true
+      },
+      "expected": {
+        "decision": "replayed",
+        "reasonCode": "intent-replayed"
+      }
+    },
+    {
+      "id": "reused-intent",
+      "checkpoint": "execute",
+      "input": {
+        "sameIntent": true,
+        "samePayload": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "intent-conflict"
+      }
+    },
+    {
+      "id": "stale-revision",
+      "checkpoint": "execute",
+      "input": {
+        "expectedRevision": 4,
+        "revision": 5
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "revision-conflict"
+      }
+    },
+    {
+      "id": "stale-publication",
+      "checkpoint": "execute",
+      "input": {
+        "generation": 2,
+        "currentGeneration": 3
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "stale-result"
+      }
+    },
+    {
+      "id": "overlap",
+      "checkpoint": "execute",
+      "input": {
+        "writer": "src/a",
+        "newBoundary": "src/a/sub"
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "writer-conflict"
+      }
+    },
+    {
+      "id": "higher-ceiling",
+      "checkpoint": "execute",
+      "input": {
+        "previousQuota": 12,
+        "newQuota": 24
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "amendment-required"
+      }
+    },
+    {
+      "id": "resume-blocker",
+      "checkpoint": "execute",
+      "input": {
+        "blocker": "duplicate-work",
+        "apply": false
+      },
+      "expected": {
+        "decision": "suggested",
+        "reasonCode": "review-suggested"
+      }
+    },
+    {
+      "id": "alias-limit",
+      "checkpoint": "plan",
+      "input": {
+        "alias": "coding",
+        "registryContext": 64000,
+        "deploymentContext": 4096,
+        "requiredContext": 8192
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-context"
+      }
+    },
+    {
+      "id": "listed-only",
+      "checkpoint": "plan",
+      "input": {
+        "listed": true,
+        "entitled": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-unauthorized"
+      }
+    },
+    {
+      "id": "public-leader",
+      "checkpoint": "plan",
+      "input": {
+        "publicRank": 1,
+        "localOnly": true,
+        "local": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-policy"
+      }
+    },
+    {
+      "id": "unsupported-override",
+      "checkpoint": "plan",
+      "input": {
+        "requiresOverride": true,
+        "supportsOverride": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-binding"
+      }
+    },
+    {
+      "id": "over-budget",
+      "checkpoint": "plan",
+      "input": {
+        "quota": 1,
+        "requiredQuota": 2
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-budget"
+      }
+    },
+    {
+      "id": "no-tools",
+      "checkpoint": "plan",
+      "input": {
+        "requiredTool": "read",
+        "tools": []
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-capability"
+      }
+    },
+    {
+      "id": "same-verifier-context",
+      "checkpoint": "plan",
+      "input": {
+        "requiresIndependence": true,
+        "reusedWriterContext": true
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "route-independence"
+      }
+    },
+    {
+      "id": "visible",
+      "checkpoint": "execute",
+      "input": {
+        "project": "match",
+        "visible": true
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "skill-present"
+      }
+    },
+    {
+      "id": "global-only",
+      "checkpoint": "execute",
+      "input": {
+        "project": "missing",
+        "global": "match",
+        "fetch": "pinned",
+        "discovered": true
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "skill-installed"
+      }
+    },
+    {
+      "id": "wrong-version",
+      "checkpoint": "execute",
+      "input": {
+        "project": "other"
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-version-conflict"
+      }
+    },
+    {
+      "id": "offline-cache",
+      "checkpoint": "execute",
+      "input": {
+        "offline": true,
+        "cache": "match",
+        "discovered": true
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "skill-installed"
+      }
+    },
+    {
+      "id": "offline-miss",
+      "checkpoint": "execute",
+      "input": {
+        "offline": true,
+        "cache": "missing"
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-cache-miss"
+      }
+    },
+    {
+      "id": "changed-bytes",
+      "checkpoint": "execute",
+      "input": {
+        "digestMatches": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-digest-mismatch"
+      }
+    },
+    {
+      "id": "denied",
+      "checkpoint": "execute",
+      "input": {
+        "approved": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-denied"
+      }
+    },
+    {
+      "id": "popular-invalid",
+      "checkpoint": "execute",
+      "input": {
+        "stars": 6000,
+        "nameMatches": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-format"
+      }
+    },
+    {
+      "id": "unknown-license",
+      "checkpoint": "execute",
+      "input": {
+        "licenseReviewed": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-provenance"
+      }
+    },
+    {
+      "id": "excess-effects",
+      "checkpoint": "execute",
+      "input": {
+        "effects": [
+          "unapproved-write"
+        ]
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-effects"
+      }
+    },
+    {
+      "id": "unpinned-transitive",
+      "checkpoint": "execute",
+      "input": {
+        "dependencyPinned": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-dependency"
+      }
+    },
+    {
+      "id": "no-benefit",
+      "checkpoint": "execute",
+      "input": {
+        "baselineCorrect": 1,
+        "assistedCorrect": 1,
+        "overheadIncreased": true
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-no-benefit"
+      }
+    },
+    {
+      "id": "native-invisible",
+      "checkpoint": "execute",
+      "input": {
+        "project": "match",
+        "visible": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-not-visible"
+      }
+    },
+    {
+      "id": "unsupported",
+      "checkpoint": "execute",
+      "input": {
+        "supportsProjectSkills": false
+      },
+      "expected": {
+        "decision": "blocked",
+        "reasonCode": "skill-unsupported"
+      }
+    },
+    {
+      "id": "explicit-optional",
+      "checkpoint": "execute",
+      "input": {
+        "required": false,
+        "noSkillApproved": true
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "skill-optional"
+      }
+    },
+    {
+      "id": "duplicate-install",
+      "checkpoint": "execute",
+      "input": {
+        "project": "match",
+        "visible": true,
+        "restart": true
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "skill-present"
+      }
+    },
+    {
+      "id": "live-required",
+      "checkpoint": "execute",
+      "input": {
+        "project": "missing",
+        "approved": true,
+        "discovered": true,
+        "sibling": "running"
+      },
+      "expected": {
+        "decision": "ready",
+        "reasonCode": "skill-installed"
+      }
+    }
+  ]
+}

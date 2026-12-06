@@ -32,6 +32,10 @@ Outputs to `.kbd-orchestrator/phases/<phase>/`:
 - `stack-recommendation.md` — only in stack-discovery mode.
 - appends to `decision-log.md`.
 
+## Staged agent teams
+
+Use the provisional roster’s questions, permitted effects and stop conditions. Each authorized specialist writes only its own findings artifact. Preserve findings, assumptions and open questions for Plan, including when Analyze is skipped.
+
 ## The research pipeline
 
 Follow `references/research-pipeline.md` exactly — tiers, budget caps, modes,
