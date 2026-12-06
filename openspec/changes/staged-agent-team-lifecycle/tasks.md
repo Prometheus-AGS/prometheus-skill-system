@@ -2,9 +2,9 @@
 
 ## 1. Portable contract and priority proofs
 
-- [ ] 1.1 Publish the v1 schema, stable reason codes and frozen fixtures. Verify the OpenSpec delta and fixture identities and provide an exact Full branch commit for Mini.
-- [ ] 1.2 Extend the authoritative state writer for a live transfer. Exercise a real pending effect and sibling through the CLI across restart, including stale publication and replay.
-- [ ] 1.3 Materialize an assigned missing skill from a pinned loopback upstream. Observe digest verification, project-only installation, rollback, duplicate requests and fresh target harness discovery before dispatch.
+- [x] 1.1 Publish the v1 schema, stable reason codes and frozen fixtures. Verify the OpenSpec delta and fixture identities and provide an exact Full branch commit for Mini.
+- [x] 1.2 Extend the authoritative state writer for a live transfer. Exercise a real pending effect and sibling through the CLI across restart, including stale publication and replay.
+- [x] 1.3 Materialize an assigned missing skill from a pinned loopback upstream. Observe digest verification, project-only installation, rollback, duplicate requests and fresh target harness discovery before dispatch.
 
 ## 2. Checkpoints and capability selection
 

@@ -9,6 +9,9 @@ import { writeExport } from './export-files.mjs';
 import { installProject } from './project-install.mjs';
 import { bindUiRoles } from './ui-bindings.mjs';
 import { readState, initState, mutateState, mutateStateAsync, acceptStateHandoff, taskAction, completeKbdTask } from './state.mjs';
+import { applyIntentAsync } from './state.mjs';
+import { applyRoster, assess, lifecycleDecision, provisionChanged, admitTask } from './lifecycle.mjs';
+import { canonical, digest, LifecycleBlock } from './lifecycle-policy.mjs';
 import { createHandoff } from './handoff.mjs';
 import { inspectHandoff } from './handoff-provenance.mjs';
 import { discoverModels, selectModel } from './models.mjs';
@@ -80,12 +83,48 @@ async function dispatch(command, input) {
     if (isUarAuthoringCommand(command))
         return dispatchUarAuthoring(command, input);
     switch (command) {
+        case 'roster-start': {
+            const file = stateFile(input);
+            try {
+                return await mutateStateAsync(file, revision(input), state => admitTask(state, input));
+            }
+            catch (error) {
+                if (error instanceof LifecycleBlock)
+                    return lifecycleDecision(readState(file), 'execute', 'blocked', error.reasonCode, error.recovery);
+                throw error;
+            }
+        }
+        case 'roster-assess': return assess(readState(stateFile(input)));
+        case 'roster-preview':
+        case 'roster-apply': {
+            const file = stateFile(input), before = readState(file);
+            try {
+                if (command === 'roster-preview') {
+                    if (before.revision !== revision(input))
+                        throw new LifecycleBlock('revision-conflict', 'Read the current revision before preview.');
+                    const result = applyRoster(structuredClone(before), input);
+                    return { ...result, decision: 'suggested' };
+                }
+                return await applyIntentAsync(file, revision(input), text(input.intentId, 'intent id'), digest(canonical(input)), async (state) => {
+                    const result = applyRoster(state, input);
+                    await provisionChanged(before, state);
+                    return result;
+                });
+            }
+            catch (error) {
+                if (error instanceof LifecycleBlock)
+                    return lifecycleDecision(readState(file), text(input.checkpoint, 'checkpoint'), 'blocked', error.reasonCode, error.recovery);
+                throw error;
+            }
+        }
         case 'guide': return guide(input);
         case 'validate': return { valid: true, team: validateTeam(input.team) };
         case 'init': return initState(stateFile(input), bindUiRoles(validateTeam(input.team)));
         case 'install-project': return installProject(input);
         case 'status': return readState(stateFile(input));
         case 'team-update': return mutateState(stateFile(input), revision(input), state => {
+            if (state.lifecycle)
+                throw Error('Update the referenced immutable team definition and reconcile active assignments through an operator roster intent.');
             const team = validateTeam(input.team);
             if (team.id !== state.team.id)
                 throw Error('team-update cannot change team identity');
@@ -155,7 +194,7 @@ async function dispatch(command, input) {
         default: throw Error(`Unknown command: ${command}`);
     }
 }
-const commands = ['guide', 'validate', 'init', 'status', 'team-update', 'export', 'install-project', 'task', 'complete-kbd', 'handoff-create', 'handoff-inspect', 'handoff-accept', 'models-discover', 'models-select', 'memory-queue', 'memory-publish', 'team-publish', 'team-discover', 'team-request', 'team-intake', ...uarAuthoringCommands, 'uar-capabilities', 'uar-package-preflight', 'uar-package-install', 'uar-package-status', 'uar-binding-preflight', 'uar-binding-install', 'uar-binding-status', 'uar-activate'];
+const commands = ['roster-start', 'roster-assess', 'roster-preview', 'roster-apply', 'guide', 'validate', 'init', 'status', 'team-update', 'export', 'install-project', 'task', 'complete-kbd', 'handoff-create', 'handoff-inspect', 'handoff-accept', 'models-discover', 'models-select', 'memory-queue', 'memory-publish', 'team-publish', 'team-discover', 'team-request', 'team-intake', ...uarAuthoringCommands, 'uar-capabilities', 'uar-package-preflight', 'uar-package-install', 'uar-package-status', 'uar-binding-preflight', 'uar-binding-install', 'uar-binding-status', 'uar-activate'];
 async function main() {
     if (Number(process.versions.node.split('.')[0]) < 22)
         throw Error('Node.js 22 or newer is required');
@@ -195,6 +234,6 @@ async function main() {
         process.exitCode = 2;
 }
 main().catch(error => {
-    process.stderr.write(JSON.stringify({ error: error instanceof Error ? error.message : 'Operation failed' }) + '\n');
+    process.stderr.write(JSON.stringify(error instanceof LifecycleBlock ? { error: error.message, reasonCode: error.reasonCode, recovery: error.recovery } : { error: error instanceof Error ? error.message : 'Operation failed' }) + '\n');
     process.exitCode = 1;
 });

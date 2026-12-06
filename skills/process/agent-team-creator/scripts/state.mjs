@@ -1,7 +1,8 @@
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { integer, validateMutation, validateState } from './state-validation.mjs';
+import { LifecycleBlock } from './lifecycle-policy.mjs';
+import { integer, object, validateMutation, validateState } from './state-validation.mjs';
 import { acceptHandoff, isOriginalAcceptance } from './handoff.mjs';
 export { taskAction } from './state-tasks.mjs';
 export { completeKbdTask } from './state-kbd.mjs';
@@ -106,6 +107,28 @@ function commit(file, before, state) {
     state.revision = before.revision + 1;
     atomicWrite(file, state);
     return state;
+}
+export async function applyIntentAsync(file, expectedRevision, intentId, requestDigest, callback) {
+    const path = statePath(file);
+    const release = lock(path);
+    try {
+        const before = readState(path);
+        const accepted = before.events.find(e => e.kind === 'roster.applied' && e.detail.id === intentId);
+        if (accepted) {
+            if (accepted.detail.requestDigest !== requestDigest)
+                throw new LifecycleBlock('intent-conflict', 'Use a new intent ID after reviewing the accepted receipt.');
+            return { ...object(accepted.detail.result, 'accepted decision'), decision: 'replayed', reasonCode: 'intent-replayed' };
+        }
+        if (before.revision !== expectedRevision)
+            throw new LifecycleBlock('revision-conflict', 'Read current state and preview a new intent against it.');
+        const state = prepare(before, expectedRevision);
+        const result = await callback(state);
+        commit(path, before, state);
+        return result;
+    }
+    finally {
+        release();
+    }
 }
 export function mutateState(file, expectedRevision, callback) {
     const path = statePath(file);

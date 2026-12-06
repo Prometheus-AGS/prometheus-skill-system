@@ -157,6 +157,10 @@ export function validateMutation(before: TeamState, after: TeamState): void {
     if (next.revision !== old.revision + 1) throw new Error('Each changed task must increment its revision once');
     if (!same(old.kbd, next.kbd)) throw new Error('Canonical task identity cannot be reassigned');
     const ownershipChanged = old.owner !== next.owner || old.harness !== next.harness;
+    const priorManaged = Array.isArray(before.lifecycle?.assignments) && before.lifecycle.assignments.some(a => object(a,'roster assignment').id === old.id);
+    const addedEvents = after.events.slice(before.events.length);
+    if (priorManaged && (ownershipChanged || next.status === 'cancelled') && !addedEvents.some(e => e.kind === 'roster.applied')) throw Error('Use the versioned roster intent to change an active assignment');
+    if (priorManaged && next.status === 'running' && old.status !== 'running' && !addedEvents.some(e => e.kind === 'roster.admitted' && e.detail.taskId === old.id)) throw Error('Verify assigned skills and route before role dispatch');
     const allowed = old.status === 'pending'
       ? ['pending', 'running', 'blocked', 'cancelled']
       : old.status === 'running'
