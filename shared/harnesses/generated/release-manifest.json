@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "sourceVersion": "1.25.0",
+  "sourceVersion": "1.25.1",
   "contractSchemaVersion": "hook-contract-v1",
   "dispatcherAbi": "hook-runtime-v1",
   "dispatcherInterpreter": "bash",
@@ -148,7 +148,7 @@
     },
     {
       "path": "shared/scripts/content-grounding.sh",
-      "sha256": "ea77a4bccdd49d5f2d47a75a4a4a0bc36ecee1b427607aaf4a927f3e31dba905",
+      "sha256": "8772268d99cfd403d5b1fbd542db94eda2cffd0bc45dc86fe1f2317c65aec637",
       "executable": true
     },
     {
@@ -607,5 +607,5 @@
       "executable": true
     }
   ],
-  "bundleId": "5eefb11ab8b5de19f11b82eb721bb292cbf2ac41bd57a61bcdc35e67bee254c5"
+  "bundleId": "6ee5a86bb3f89da1a40068f9bba903f119832503a4f8c6efd186a3c0551fd446"
 }

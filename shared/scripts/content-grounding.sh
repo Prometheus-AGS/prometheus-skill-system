@@ -303,55 +303,75 @@ fi
 # ---------------------------------------------------------------------------
 # Tier 4: Web search via Firecrawl
 # ---------------------------------------------------------------------------
+# Both learning queries use the same v2 transport and response validation.
+firecrawl_web_results() {
+  local query="$1" limit="$2" payload response results rc
+  payload="$(jq -cn --arg query "$query" --argjson limit "$limit" \
+    '{query:$query,limit:$limit,sources:[{type:"web"}]}')" || return 1
+
+  if response="$(curl --silent --show-error --fail-with-body --max-time 30 \
+      -X POST "$FIRECRAWL_URL" \
+      -H "Authorization: Bearer ${FIRECRAWL_API_KEY}" \
+      -H "Content-Type: application/json" \
+      -d "$payload" 2>/dev/null)"; then
+    :
+  else
+    rc=$?
+    log_warn "Firecrawl v2 search failed (curl exit $rc); keeping other sources"
+    return 1
+  fi
+
+  if ! results="$(printf '%s' "$response" | jq -c '
+      if .success == true and (.data.web | type == "array")
+      then .data.web[]
+        | select(type == "object")
+        | select((.url | type) == "string" and (.url | test("^https?://")))
+      else error("unexpected Firecrawl v2 response")
+      end' 2>/dev/null)"; then
+    log_warn "Firecrawl v2 search returned an invalid response; keeping other sources"
+    return 1
+  fi
+  if [[ -n "$results" ]]; then printf '%s\n' "$results"; fi
+}
+
 if ! budget_reached; then
   if [[ -z "${FIRECRAWL_API_KEY:-}" ]]; then
     log_warn "FIRECRAWL_API_KEY not set — skipping web search tier"
+  elif ! command -v jq >/dev/null 2>&1; then
+    log_warn "jq not found — skipping Firecrawl web search tier"
   else
-    FIRECRAWL_URL="${FIRECRAWL_BASE_URL:-https://api.firecrawl.dev}/v1/search"
-    log_info "Querying Firecrawl web search at ${FIRECRAWL_URL} ..."
+    FIRECRAWL_BASE="${FIRECRAWL_BASE_URL:-https://api.firecrawl.dev}"
+    FIRECRAWL_BASE="${FIRECRAWL_BASE%/}"
+    FIRECRAWL_BASE="${FIRECRAWL_BASE%/v1}"
+    FIRECRAWL_BASE="${FIRECRAWL_BASE%/v2}"
+    FIRECRAWL_URL="$FIRECRAWL_BASE/v2/search"
+    log_info "Querying Firecrawl v2 web search ..."
 
-    WEB_RESPONSE="$(
-      curl --silent --max-time 30 \
-        -X POST "${FIRECRAWL_URL}" \
-        -H "Authorization: Bearer ${FIRECRAWL_API_KEY}" \
-        -H "Content-Type: application/json" \
-        -d "{\"query\":\"${SUBJECT} ${LEVEL} tutorial reference\",\"limit\":5}" 2>/dev/null
-    )" || true
-
-    if [[ -n "$WEB_RESPONSE" ]] && command -v jq >/dev/null 2>&1; then
+    if WEB_RESULTS="$(firecrawl_web_results "$SUBJECT $LEVEL tutorial reference" 5)" && [[ -n "$WEB_RESULTS" ]]; then
       while IFS= read -r item; do
         budget_reached && break
-        ref="$(echo "$item" | jq -r '.url // .link // "web-result"')"
-        summary="$(echo "$item" | jq -r '.description // .snippet // .markdown // "" | .[0:200]')"
+        ref="$(printf '%s' "$item" | jq -r '.url')"
+        summary="$(printf '%s' "$item" | jq -r '[.description,.snippet,.markdown] | map(select(type == "string" and length > 0)) | first // "" | .[0:200]')"
         [[ -z "$summary" ]] && summary="Web search result on ${SUBJECT}"
-        append_source "$SOURCES_TMP" "$ref" "web_search" "0.65" "false" "$summary"
+        jq -cn --arg ref "$ref" --arg summary "$summary" \
+          '{source_ref:$ref, source_type:"web_search", confidence:0.65, is_misconception:false, content_summary:$summary}' >> "$SOURCES_TMP"
         log_info "  + web_search source: $ref"
-      done < <(echo "$WEB_RESPONSE" | jq -c '.data[]? // .results[]? // empty' 2>/dev/null)
-    else
-      log_warn "Firecrawl returned empty or unparseable response"
+      done <<< "$WEB_RESULTS"
     fi
 
-    # Misconceptions via web search
     if $INCLUDE_MISCONCEPTIONS && ! budget_reached; then
       for query in "common misconceptions about ${SUBJECT}" "wrong beliefs about ${SUBJECT}"; do
         budget_reached && break
-        MISCON_WEB="$(
-          curl --silent --max-time 30 \
-            -X POST "${FIRECRAWL_URL}" \
-            -H "Authorization: Bearer ${FIRECRAWL_API_KEY}" \
-            -H "Content-Type: application/json" \
-            -d "{\"query\":\"${query}\",\"limit\":3}" 2>/dev/null
-        )" || true
-
-        if [[ -n "$MISCON_WEB" ]] && command -v jq >/dev/null 2>&1; then
+        if MISCON_RESULTS="$(firecrawl_web_results "$query" 3)" && [[ -n "$MISCON_RESULTS" ]]; then
           while IFS= read -r item; do
             budget_reached && break
-            ref="$(echo "$item" | jq -r '.url // .link // "web-misconception"')"
-            summary="$(echo "$item" | jq -r '.description // .snippet // "" | .[0:200]')"
+            ref="$(printf '%s' "$item" | jq -r '.url')"
+            summary="$(printf '%s' "$item" | jq -r '[.description,.snippet] | map(select(type == "string" and length > 0)) | first // "" | .[0:200]')"
             [[ -z "$summary" ]] && summary="Common misconception about ${SUBJECT} from web"
-            append_source "$SOURCES_TMP" "$ref" "known_misconception" "0.60" "true" "$summary"
+            jq -cn --arg ref "$ref" --arg summary "$summary" \
+              '{source_ref:$ref, source_type:"known_misconception", confidence:0.60, is_misconception:true, content_summary:$summary}' >> "$SOURCES_TMP"
             log_info "  + misconception source (web): $ref"
-          done < <(echo "$MISCON_WEB" | jq -c '.data[]? // .results[]? // empty' 2>/dev/null)
+          done <<< "$MISCON_RESULTS"
         fi
       done
     fi
