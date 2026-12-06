@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "cliSha256": "7f940831ac3a472a49a8093b5b575e58e796bcdf020bcc6831580b2ed203eed3",
+  "decisions": {
+    "active-writer": {
+      "decision": "blocked",
+      "reasonCode": "worker-active"
+    },
+    "effect-unsettled": {
+      "decision": "blocked",
+      "reasonCode": "effect-uncertain"
+    },
+    "transfer": {
+      "decision": "applied",
+      "reasonCode": "transfer-applied"
+    },
+    "restart": {
+      "decision": "replayed",
+      "reasonCode": "intent-replayed"
+    },
+    "reused-intent": {
+      "decision": "blocked",
+      "reasonCode": "intent-conflict"
+    },
+    "stale-revision": {
+      "decision": "blocked",
+      "reasonCode": "revision-conflict"
+    },
+    "stale-publication": {
+      "decision": "blocked",
+      "reasonCode": "stale-result"
+    },
+    "global-only": {
+      "decision": "ready",
+      "reasonCode": "skill-installed"
+    },
+    "live-required": {
+      "decision": "ready",
+      "reasonCode": "skill-installed"
+    },
+    "duplicate-install": {
+      "decision": "ready",
+      "reasonCode": "skill-present"
+    },
+    "goal-only": {
+      "decision": "ready",
+      "reasonCode": "single-agent"
+    },
+    "no-throughline": {
+      "decision": "ready",
+      "reasonCode": "single-agent"
+    },
+    "legacy": {
+      "decision": "ready",
+      "reasonCode": "single-agent"
+    },
+    "bounded-discovery": {
+      "decision": "ready",
+      "reasonCode": "discovery-authorized"
+    },
+    "draft-story": {
+      "decision": "suggested",
+      "reasonCode": "story-draft"
+    },
+    "stale-story": {
+      "decision": "suggested",
+      "reasonCode": "story-stale"
+    },
+    "plan-diff": {
+      "decision": "applied",
+      "reasonCode": "plan-reconciled"
+    },
+    "overlap": {
+      "decision": "blocked",
+      "reasonCode": "writer-conflict"
+    },
+    "higher-ceiling": {
+      "decision": "blocked",
+      "reasonCode": "amendment-required"
+    },
+    "resume-blocker": {
+      "decision": "suggested",
+      "reasonCode": "review-suggested"
+    },
+    "alias-limit": {
+      "decision": "blocked",
+      "reasonCode": "route-context"
+    },
+    "listed-only": {
+      "decision": "blocked",
+      "reasonCode": "route-unauthorized"
+    },
+    "public-leader": {
+      "decision": "blocked",
+      "reasonCode": "route-policy"
+    },
+    "unsupported-override": {
+      "decision": "blocked",
+      "reasonCode": "route-binding"
+    },
+    "over-budget": {
+      "decision": "blocked",
+      "reasonCode": "route-budget"
+    },
+    "no-tools": {
+      "decision": "blocked",
+      "reasonCode": "route-capability"
+    },
+    "same-verifier-context": {
+      "decision": "blocked",
+      "reasonCode": "route-independence"
+    },
+    "visible": {
+      "decision": "ready",
+      "reasonCode": "skill-present"
+    },
+    "wrong-version": {
+      "decision": "blocked",
+      "reasonCode": "skill-version-conflict"
+    },
+    "offline-cache": {
+      "decision": "ready",
+      "reasonCode": "skill-installed"
+    },
+    "offline-miss": {
+      "decision": "blocked",
+      "reasonCode": "skill-cache-miss"
+    },
+    "changed-bytes": {
+      "decision": "blocked",
+      "reasonCode": "skill-digest-mismatch"
+    },
+    "denied": {
+      "decision": "blocked",
+      "reasonCode": "skill-denied"
+    },
+    "popular-invalid": {
+      "decision": "blocked",
+      "reasonCode": "skill-format"
+    },
+    "unknown-license": {
+      "decision": "blocked",
+      "reasonCode": "skill-provenance"
+    },
+    "excess-effects": {
+      "decision": "blocked",
+      "reasonCode": "skill-effects"
+    },
+    "unpinned-transitive": {
+      "decision": "blocked",
+      "reasonCode": "skill-dependency"
+    },
+    "no-benefit": {
+      "decision": "blocked",
+      "reasonCode": "skill-no-benefit"
+    },
+    "native-invisible": {
+      "decision": "blocked",
+      "reasonCode": "skill-not-visible"
+    },
+    "unsupported": {
+      "decision": "blocked",
+      "reasonCode": "skill-unsupported"
+    },
+    "explicit-optional": {
+      "decision": "ready",
+      "reasonCode": "skill-optional"
+    }
+  },
+  "pairedBenefit": {
+    "route": "fixture-local",
+    "deployment": {
+      "routeId": "fixture-local",
+      "alias": "fixture-local",
+      "provider": null,
+      "model": "fixture-local",
+      "revision": "fixture-v1",
+      "accountClass": null,
+      "harness": "codex"
+    },
+    "harness": "codex",
+    "digest": "7cd3afd0afe39e1709e7a9eb8adc291845a6cafc4bc9e43a867d3bbe04347fa4",
+    "checkRef": "receipt-label/r1/pending",
+    "receipt": "paired/receipt-label-v1",
+    "passed": true,
+    "baselineCorrect": 0,
+    "assistedCorrect": 1,
+    "regressions": 0,
+    "baseline": {
+      "output": {
+        "id": "r1",
+        "status": "awaiting-proof"
+      },
+      "elapsedMs": 64,
+      "quota": 1,
+      "contextBytes": 37
+    },
+    "assisted": {
+      "output": {
+        "id": "r1",
+        "status": "pending"
+      },
+      "elapsedMs": 52,
+      "quota": 1,
+      "contextBytes": 504
+    },
+    "operatorInterventions": 0,
+    "limitations": "Deterministic local adapter reads one mapping; no model inference or general skill uplift is measured."
+  },
+  "comparison": {
+    "runs": [
+      {
+        "mode": "single-builder",
+        "correct": true,
+        "acceptedCases": 2,
+        "elapsedMs": 560,
+        "quota": 2,
+        "quotaUnit": "offline fixture worker invocation",
+        "budgetCeiling": 6,
+        "costMicros": 0,
+        "humanInterventions": 0,
+        "duplicateWork": 0,
+        "completedWork": [
+          "inspect/one",
+          "inspect/two",
+          "normalize/one",
+          "normalize/two",
+          "verify/one",
+          "verify/two"
+        ],
+        "handoffAttempts": 1,
+        "handoffFailures": 0,
+        "handoffs": [
+          {
+            "producer": "builder",
+            "taskRevision": 2,
+            "sha256": "fc6d564d3970b854688e078ab0ab1ac449f4a7628778c650abf3d3de5bd447ed",
+            "accepted": true
+          }
+        ],
+        "verification": {
+          "owner": "writer-c",
+          "expectedSha256": "16f02dd999644d5dfd3c07c2c4f36fd8ecfafd3f26875957ca1196cf8dbb7a61",
+          "receiptSha256": "1f9df6f450583a592ebebf852758518a87ed8df08e62da78e54fbe67f43cf4af"
+        },
+        "outputSha256": "fc6d564d3970b854688e078ab0ab1ac449f4a7628778c650abf3d3de5bd447ed"
+      },
+      {
+        "mode": "bounded-specialists",
+        "correct": true,
+        "acceptedCases": 2,
+        "elapsedMs": 955,
+        "quota": 4,
+        "quotaUnit": "offline fixture worker invocation",
+        "budgetCeiling": 6,
+        "costMicros": 0,
+        "humanInterventions": 0,
+        "duplicateWork": 0,
+        "completedWork": [
+          "inspect/one",
+          "inspect/two",
+          "normalize/one",
+          "normalize/two",
+          "verify/one",
+          "verify/two"
+        ],
+        "handoffAttempts": 3,
+        "handoffFailures": 0,
+        "handoffs": [
+          {
+            "producer": "research-a",
+            "taskRevision": 2,
+            "sha256": "77aaa335e37a0bfc816d9137682a83ad22838433eea910545278cbb3c08ce12d",
+            "accepted": true
+          },
+          {
+            "producer": "research-b",
+            "taskRevision": 2,
+            "sha256": "8181c2e27b7e7fe1b632ddfdf9308ced65b97827de68ffd33d650df569a31420",
+            "accepted": true
+          },
+          {
+            "producer": "builder",
+            "taskRevision": 2,
+            "sha256": "fc6d564d3970b854688e078ab0ab1ac449f4a7628778c650abf3d3de5bd447ed",
+            "accepted": true
+          }
+        ],
+        "verification": {
+          "owner": "writer-c",
+          "expectedSha256": "16f02dd999644d5dfd3c07c2c4f36fd8ecfafd3f26875957ca1196cf8dbb7a61",
+          "receiptSha256": "1f9df6f450583a592ebebf852758518a87ed8df08e62da78e54fbe67f43cf4af"
+        },
+        "outputSha256": "fc6d564d3970b854688e078ab0ab1ac449f4a7628778c650abf3d3de5bd447ed"
+      }
+    ],
+    "decision": "retain-single-builder-default",
+    "limits": "Two frozen receipt histories and one deterministic run per topology. A handoff measures a consumer checking a producer’s admitted output against its published digest. Duplicate work counts repeated receipt-inspection, normalization or verification steps. The verifier runs independently with predeclared expected rows. Elapsed time includes CLI setup and scheduling. Human preference, token usage and model quality were not measured."
+  }
+}

@@ -14,8 +14,8 @@
 
 ## 3. Local qualification and minor release
 
-- [ ] 3.1 Generate packages, site and release metadata for the next Full minor. Verify local production entry points, generated parity and the established release gates.
-- [ ] 3.2 Obtain independent verification, record the comparison result and resolve any authorized affected checks before release.
+- [x] 3.1 Generate packages, site and release metadata for the next Full minor. Verify local production entry points, generated parity and the established release gates.
+- [x] 3.2 Obtain independent verification, record the comparison result and resolve any authorized affected checks before release.
 
 ## Workflow follow-up
 
