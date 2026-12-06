@@ -10,8 +10,9 @@ import { installProject } from './project-install.mjs';
 import { bindUiRoles } from './ui-bindings.mjs';
 import { readState, initState, mutateState, mutateStateAsync, acceptStateHandoff, taskAction, completeKbdTask } from './state.mjs';
 import { applyIntentAsync } from './state.mjs';
-import { applyRoster, assess, lifecycleDecision, provisionChanged, admitTask } from './lifecycle.mjs';
-import { canonical, digest, LifecycleBlock } from './lifecycle-policy.mjs';
+import { accountUsage, reserveEffect, applyRoster, assess, contextFor, discoveryDraft, planDiff, lifecycleDecision, provisionChanged, admitTask } from './lifecycle.mjs';
+import { authority, canonical, digest, named, routeDecision, LifecycleBlock } from './lifecycle-policy.mjs';
+import { skillPlan, stageCandidate, withProvisioning } from './assigned-skills.mjs';
 import { createHandoff } from './handoff.mjs';
 import { inspectHandoff } from './handoff-provenance.mjs';
 import { discoverModels, selectModel } from './models.mjs';
@@ -83,10 +84,23 @@ async function dispatch(command, input) {
     if (isUarAuthoringCommand(command))
         return dispatchUarAuthoring(command, input);
     switch (command) {
+        case 'skill-plan': {
+            const project = text(input.project, 'project'), st = readState(stateFile(input)), policy = authority(project, st.team.id);
+            const permit = named(policy.assignments, text(input.id, 'assignment id'), 'assignment');
+            const role = named(permit.roles, text(input.owner, 'role'), 'role');
+            const brief = object(role.brief, 'authorized brief'), route = routeDecision(brief, policy, st.team);
+            const active = Array.isArray(st.lifecycle?.assignments) ? st.lifecycle.assignments.map(a => object(a, 'assignment')).find(a => a.id === input.id && a.owner === input.owner) : null;
+            const routeRef = active?.routeRef ?? (route.selected ? object(route.selected, 'selected route').id : null);
+            return { project, assignment: input.id, resolution: await skillPlan(project, { ...brief, routeRef }, policy) };
+        }
+        case 'skill-stage': {
+            const project = text(input.project, 'project'), teamId = readState(stateFile(input)).team.id;
+            return stageCandidate(project, text(input.id, 'candidate ID'), authority(project, teamId));
+        }
         case 'roster-start': {
             const file = stateFile(input);
             try {
-                return await mutateStateAsync(file, revision(input), state => admitTask(state, input));
+                return await withProvisioning(tx => mutateStateAsync(file, revision(input), state => admitTask(state, input, tx)));
             }
             catch (error) {
                 if (error instanceof LifecycleBlock)
@@ -94,7 +108,12 @@ async function dispatch(command, input) {
                 throw error;
             }
         }
-        case 'roster-assess': return assess(readState(stateFile(input)));
+        case 'roster-effect': return mutateState(stateFile(input), revision(input), st => reserveEffect(st, input));
+        case 'roster-account': return mutateState(stateFile(input), revision(input), st => accountUsage(st, input));
+        case 'roster-context': return contextFor(readState(stateFile(input)), text(input.id, 'assignment ID'));
+        case 'roster-draft': return discoveryDraft(readState(stateFile(input)), input);
+        case 'roster-diff': return planDiff(readState(stateFile(input)), input);
+        case 'roster-assess': return assess(readState(stateFile(input)), input);
         case 'roster-preview':
         case 'roster-apply': {
             const file = stateFile(input), before = readState(file);
@@ -105,11 +124,11 @@ async function dispatch(command, input) {
                     const result = applyRoster(structuredClone(before), input);
                     return { ...result, decision: 'suggested' };
                 }
-                return await applyIntentAsync(file, revision(input), text(input.intentId, 'intent id'), digest(canonical(input)), async (state) => {
+                return await withProvisioning(tx => applyIntentAsync(file, revision(input), text(input.intentId, 'intent id'), digest(canonical(input)), async (state) => {
                     const result = applyRoster(state, input);
-                    await provisionChanged(before, state);
+                    await provisionChanged(before, state, tx);
                     return result;
-                });
+                }));
             }
             catch (error) {
                 if (error instanceof LifecycleBlock)
@@ -117,7 +136,10 @@ async function dispatch(command, input) {
                 throw error;
             }
         }
-        case 'guide': return guide(input);
+        case 'guide':
+            if (input.checkpoint === 'discovery')
+                return discoveryDraft(readState(stateFile(input)), input);
+            return guide(input);
         case 'validate': return { valid: true, team: validateTeam(input.team) };
         case 'init': return initState(stateFile(input), bindUiRoles(validateTeam(input.team)));
         case 'install-project': return installProject(input);
@@ -158,7 +180,14 @@ async function dispatch(command, input) {
             });
         }
         case 'models-discover': return discoverModels(input);
-        case 'models-select': return selectModel(validateTeam(input.team), text(input.roleId, 'roleId'), strings(input.skills ?? [], 'skills'), (input.taskPolicy ?? {}), input.catalog);
+        case 'models-select':
+            if (input.assignmentId !== undefined) {
+                const state = readState(stateFile(input)), policy = authority(text(input.project, 'project'), state.team.id);
+                const permit = named(policy.assignments, text(input.assignmentId, 'assignment id'), 'assignment');
+                const role = named(permit.roles, text(input.roleId, 'role'), 'role');
+                return routeDecision(object(role.brief, 'approved role brief'), policy, state.team);
+            }
+            return selectModel(validateTeam(input.team), text(input.roleId, 'roleId'), strings(input.skills ?? [], 'skills'), (input.taskPolicy ?? {}), input.catalog);
         case 'memory-queue': return mutateState(stateFile(input), revision(input), state => { queueMemory(state, withQueueProject(object(input.entry, 'entry'))); });
         case 'memory-publish': {
             let receipt = null;
@@ -194,7 +223,7 @@ async function dispatch(command, input) {
         default: throw Error(`Unknown command: ${command}`);
     }
 }
-const commands = ['roster-start', 'roster-assess', 'roster-preview', 'roster-apply', 'guide', 'validate', 'init', 'status', 'team-update', 'export', 'install-project', 'task', 'complete-kbd', 'handoff-create', 'handoff-inspect', 'handoff-accept', 'models-discover', 'models-select', 'memory-queue', 'memory-publish', 'team-publish', 'team-discover', 'team-request', 'team-intake', ...uarAuthoringCommands, 'uar-capabilities', 'uar-package-preflight', 'uar-package-install', 'uar-package-status', 'uar-binding-preflight', 'uar-binding-install', 'uar-binding-status', 'uar-activate'];
+const commands = ['roster-effect', 'roster-account', 'roster-draft', 'skill-plan', 'skill-stage', 'roster-context', 'roster-diff', 'roster-start', 'roster-assess', 'roster-preview', 'roster-apply', 'guide', 'validate', 'init', 'status', 'team-update', 'export', 'install-project', 'task', 'complete-kbd', 'handoff-create', 'handoff-inspect', 'handoff-accept', 'models-discover', 'models-select', 'memory-queue', 'memory-publish', 'team-publish', 'team-discover', 'team-request', 'team-intake', ...uarAuthoringCommands, 'uar-capabilities', 'uar-package-preflight', 'uar-package-install', 'uar-package-status', 'uar-binding-preflight', 'uar-binding-install', 'uar-binding-status', 'uar-activate'];
 async function main() {
     if (Number(process.versions.node.split('.')[0]) < 22)
         throw Error('Node.js 22 or newer is required');
@@ -230,6 +259,8 @@ async function main() {
         throw Error('Unexpected arguments');
     const result = asJson(await dispatch(command, input));
     process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    if (result && typeof result === 'object' && !Array.isArray(result) && result.decision === 'blocked')
+        process.exitCode = 2;
     if (command === 'install-project' && input.check === true && object(result).clean === false)
         process.exitCode = 2;
 }

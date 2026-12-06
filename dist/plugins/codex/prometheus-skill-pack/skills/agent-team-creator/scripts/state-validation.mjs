@@ -181,6 +181,23 @@ export function validateMutation(before, after) {
     const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
     if (!same(before.events, after.events.slice(0, before.events.length)))
         throw new Error('Event history is append-only');
+    if (after.lifecycle) {
+        const assignments = Array.isArray(after.lifecycle.assignments) ? after.lifecycle.assignments.map(a => object(a, 'roster assignment')) : [];
+        const boundIds = new Set(assignments.map(a => a.id));
+        for (const task of after.tasks) {
+            if (boundIds.has(task.id) || task.status !== 'running')
+                continue;
+            const role = after.team.roles.find(r => r.id === task.owner);
+            for (const owned of role.owns) {
+                const base = owned.split(/[*?[]/u)[0].replace(/\/+$/u, '').toLowerCase();
+                if (assignments.some(a => strings(a.writeBoundaries, 'managed boundaries').some(p => {
+                    const b = p.toLowerCase();
+                    return !base || b === base || b.startsWith(base + '/') || base.startsWith(b + '/');
+                })))
+                    throw Error('writer-conflict: reconcile overlapping legacy and managed work before native dispatch');
+            }
+        }
+    }
     for (const old of before.tasks) {
         const next = after.tasks.find(task => task.id === old.id);
         if (!next)
@@ -194,6 +211,12 @@ export function validateMutation(before, after) {
         if (!same(old.kbd, next.kbd))
             throw new Error('Canonical task identity cannot be reassigned');
         const ownershipChanged = old.owner !== next.owner || old.harness !== next.harness;
+        const priorManaged = Array.isArray(before.lifecycle?.assignments) && before.lifecycle.assignments.some(a => object(a, 'roster assignment').id === old.id);
+        const addedEvents = after.events.slice(before.events.length);
+        if (priorManaged && (ownershipChanged || next.status === 'cancelled') && !addedEvents.some(e => e.kind === 'roster.applied'))
+            throw Error('Use the versioned roster intent to change an active assignment');
+        if (priorManaged && next.status === 'running' && old.status !== 'running' && !addedEvents.some(e => e.kind === 'roster.admitted' && e.detail.taskId === old.id))
+            throw Error('Verify assigned skills and route before role dispatch');
         const allowed = old.status === 'pending'
             ? ['pending', 'running', 'blocked', 'cancelled']
             : old.status === 'running'

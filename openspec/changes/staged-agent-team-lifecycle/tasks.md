@@ -8,9 +8,9 @@
 
 ## 2. Checkpoints and capability selection
 
-- [ ] 2.1 Connect discovery, Plan reconciliation and operator-driven Execute assessment, resume and handoff. Verify the story, no-team, evidence and amendment cases through the published CLI.
-- [ ] 2.2 Apply assignment profile, data policy and deployment limits through the model and skills surfaces. Verify the frozen negative cases and paired benefit decisions.
-- [ ] 2.3 Bind exact references in Assess, Analyze, Plan, Execute, Reflect and handoff. Compare the solo and specialist runs and record applicable metrics and limitations against an identified build.
+- [x] 2.1 Connect discovery, Plan reconciliation and operator-driven Execute assessment, resume and handoff. Verify the story, no-team, evidence and amendment cases through the published CLI.
+- [x] 2.2 Apply assignment profile, data policy and deployment limits through the model and skills surfaces. Verify the frozen negative cases and paired benefit decisions.
+- [x] 2.3 Bind exact references in Assess, Analyze, Plan, Execute, Reflect and handoff. Compare the solo and specialist runs and record applicable metrics and limitations against an identified build.
 
 ## 3. Local qualification and minor release
 

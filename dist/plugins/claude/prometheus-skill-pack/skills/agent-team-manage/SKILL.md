@@ -4,7 +4,7 @@ description: "Manage an existing agent team's active task state: assign dependen
 license: MIT
 compatibility: Requires Node.js 22 or newer. Git is optional for handoff snapshots. Model gateways, memory services and native harness CLIs are optional and separately configured.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   tags: "agents, teams, orchestration, coding"
 ---
 
@@ -62,6 +62,10 @@ of its knowledge bundle. Never manufacture a completion log from a team event.
 
 Finish with actual changes, evidence, remaining work and revision. Do not claim
 native execution, policy enforcement or remote cancellation from local state.
+
+## Staged roster
+
+For staged teams, use the creator CLI's `roster-assess` on request or resume. Show the trigger, supporting evidence and suggested actions. Use `roster-preview` for the exact diff and `roster-apply` only on an operator decision. Read its decision and recovery field before dispatch. Preserve unaffected siblings. Submit usage receipts with `roster-account` and admit the new owner with `roster-start`. See the creator’s `references/staged-lifecycle.md` for the wire format.
 
 ## Progress Signals
 

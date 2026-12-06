@@ -59,6 +59,10 @@ before ordering changes (schema:
 
 When no `library-candidates.json` exists (Analyze skipped), plan as before.
 
+## Staged agent teams
+
+For a staged team, use `roster-diff` with the adopted capability assignments and exact story, Assess, Analyze and Spec references available. Preview the keep/add/remove/reassign decisions and their reasons. Bind the accepted team ID, revision, intent ID and per-slice `roster-context` references into the existing plan and handoff.
+
 ## Capability-led planning (opt-in, read-only)
 
 When an adopted Spec/Plan has a versioned requirement index, use `shared/scripts/factory-capability-plan.mjs` to inspect `ready`, `blocked`, `why`, and `coverage` before ordering changes. Plan chooses the decomposition: one coherent single slice, independent capability slices, dependency-first work, or a bounded design decision for disputed ownership. Rank eligible work by user impact and harm, unblock value, and time to credible evidence, then stable ID. Record reasons and rejected alternatives in `plan.md`.

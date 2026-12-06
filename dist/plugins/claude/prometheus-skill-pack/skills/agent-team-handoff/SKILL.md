@@ -4,7 +4,7 @@ description: "Prepare and accept a durable handoff between agent roles or coding
 license: MIT
 compatibility: Requires Node.js 22 or newer. Git is optional for handoff snapshots. Model gateways, memory services and native harness CLIs are optional and separately configured.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   tags: "agents, teams, orchestration, coding"
 ---
 
@@ -67,6 +67,10 @@ Karpathy progress is recorded only by the existing canonical boundary flow,
 and `pk` owns knowledge bundles. Never write those stores directly or report
 handoff acceptance as successful task completion. Finish with packet ID, current
 owner/revision, acceptance state, evidence and unresolved work.
+
+## Staged roster
+
+For staged assignments obtain the `roster-context` packet, including roster revision, task generation, evidence, remaining budget and resolved skill pins. Prepare the normal handoff with the current generation. Apply ownership changes through the manager’s `roster-preview` and `roster-apply` after host quiescence and effect readback. The destination uses `roster-start` to recheck native discovery and the selected route. A stale source can submit a read-only note to the lead.
 
 ## Progress Signals
 

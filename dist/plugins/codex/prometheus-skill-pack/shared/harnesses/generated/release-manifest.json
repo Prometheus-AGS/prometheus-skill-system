@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "sourceVersion": "1.24.0",
+  "sourceVersion": "1.25.0",
   "contractSchemaVersion": "hook-contract-v1",
   "dispatcherAbi": "hook-runtime-v1",
   "dispatcherInterpreter": "bash",
@@ -607,5 +607,5 @@
       "executable": true
     }
   ],
-  "bundleId": "9edbf6b6591d57d7e08de7ffa0436feac97931d44f7711a70216ec749e6cb14c"
+  "bundleId": "5eefb11ab8b5de19f11b82eb721bb292cbf2ac41bd57a61bcdc35e67bee254c5"
 }

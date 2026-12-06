@@ -65,6 +65,10 @@ still never launches workers or changes inference providers. A dry-run or
 read-only request does not authorize this mutating refresh; report its pending
 preflight and defer it until a writable invocation.
 
+## Staged agent teams
+
+For a staged assignment, obtain its current `roster-context`, then run `roster-start` with the accepted generation and task revision before native dispatch. A blocked skill, disallowed fallback or uncertain effect suspends the affected seat. Keep independent assignments running. Surface `roster-assess` suggestions to the operator, who may preview and apply a revision.
+
 ## Task model dispatch
 
 Read the phase plan's **Task model assignments** and

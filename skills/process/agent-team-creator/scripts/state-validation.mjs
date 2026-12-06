@@ -181,6 +181,23 @@ export function validateMutation(before, after) {
     const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
     if (!same(before.events, after.events.slice(0, before.events.length)))
         throw new Error('Event history is append-only');
+    if (after.lifecycle) {
+        const assignments = Array.isArray(after.lifecycle.assignments) ? after.lifecycle.assignments.map(a => object(a, 'roster assignment')) : [];
+        const boundIds = new Set(assignments.map(a => a.id));
+        for (const task of after.tasks) {
+            if (boundIds.has(task.id) || task.status !== 'running')
+                continue;
+            const role = after.team.roles.find(r => r.id === task.owner);
+            for (const owned of role.owns) {
+                const base = owned.split(/[*?[]/u)[0].replace(/\/+$/u, '').toLowerCase();
+                if (assignments.some(a => strings(a.writeBoundaries, 'managed boundaries').some(p => {
+                    const b = p.toLowerCase();
+                    return !base || b === base || b.startsWith(base + '/') || base.startsWith(b + '/');
+                })))
+                    throw Error('writer-conflict: reconcile overlapping legacy and managed work before native dispatch');
+            }
+        }
+    }
     for (const old of before.tasks) {
         const next = after.tasks.find(task => task.id === old.id);
         if (!next)

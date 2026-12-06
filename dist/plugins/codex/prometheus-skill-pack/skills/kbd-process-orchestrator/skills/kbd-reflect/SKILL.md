@@ -29,6 +29,10 @@ Generates `.kbd-orchestrator/phases/<phase-name>/reflection.md` summarizing:
   `memory-writeback.sh` (Codify as Skill? is never written back)
 - Next Phase Seed for `kbd-next-phase`
 
+## Staged agent teams
+
+If a roster changed, record the identified build, roster revisions, independent verifier result, elapsed time, actual usage or quota, interventions, duplicate work and handoff failures. Describe both gains and regressions. A learning proposal remains advisory and leaves installation and promotion to the operator.
+
 ## Contract accuracy (VLBV)
 
 Reflection measures how accurate the phase's adopted contract was, so the next

@@ -1,6 +1,53 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, sep } from 'node:path';
+import { promisify } from 'node:util';
+import { block, digest, rows } from './lifecycle-policy.mjs';
+import { text } from './state-validation.mjs';
+export function skillTarget(project, harness, id, policy) {
+    if (harness === 'codex') {
+        const directory = join(project, '.agents', 'skills', id);
+        return { directory, discover: () => codexDiscovers(project, id, join(directory, 'SKILL.md')) };
+    }
+    // Native discovery varies by host. Adapters are private operator bindings, never supplied by an artifact.
+    const adapter = rows(policy.discoveryAdapters ?? [], 'native discovery adapters').find(a => a.harness === harness);
+    if (!adapter || adapter.readOnly !== true)
+        block('skill-unsupported', 'Bind a verified native project inventory adapter, or select an available harness.');
+    const prefix = text(adapter.projectDirectory, 'native skills directory');
+    if (![
+        '.agents/skills',
+        '.claude/skills',
+        '.github/skills',
+        '.opencode/skills',
+        '.kimi/skills',
+        '.minimax/skills',
+    ].includes(prefix))
+        block('skill-unsupported', 'Use a supported native project-local skills directory.');
+    const entry = text(adapter.executable, 'native discovery executable');
+    if (!isAbsolute(entry))
+        block('skill-unsupported', 'Pin the trusted host inventory adapter by absolute path and digest.');
+    const executable = realpathSync(entry);
+    if (executable.startsWith(project + sep) || digest(readFileSync(executable)) !== adapter.sha256)
+        block('skill-denied', 'Revalidate the host-owned inventory adapter outside the project.');
+    const directory = join(project, prefix, id);
+    return {
+        directory,
+        discover: async () => {
+            try {
+                const { stdout } = await promisify(execFile)(executable, ['--project', project, '--harness', harness, '--fresh'], { cwd: project, timeout: 15000, maxBuffer: 1048576, shell: false });
+                const report = JSON.parse(stdout);
+                return (report.project === project &&
+                    report.harness === harness &&
+                    report.fresh === true &&
+                    rows(report.skills, 'native skills').some(s => s.id === id && s.scope === 'project' && s.enabled === true && s.path === join(directory, 'SKILL.md')));
+            }
+            catch {
+                return false;
+            }
+        },
+    };
+}
 export async function codexDiscovers(project, id, manifest) {
     // Only discovery RPCs are sent. No thread, turn, model, plugin or shell command is started.
     const child = spawn('codex', ['app-server'], { cwd: project, stdio: ['pipe', 'pipe', 'ignore'], shell: false });
@@ -18,7 +65,9 @@ export async function codexDiscovers(project, id, manifest) {
             child.kill();
             resolve(value);
         }
-        function send(message) { child.stdin.write(JSON.stringify(message) + '\n'); }
+        function send(message) {
+            child.stdin.write(JSON.stringify(message) + '\n');
+        }
         child.on('error', () => finish(false));
         child.on('exit', () => finish(false));
         child.stdin.on('error', () => finish(false));
@@ -44,6 +93,10 @@ export async function codexDiscovers(project, id, manifest) {
                 finish(false);
             }
         });
-        send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'prometheus_skills', version: '1' }, capabilities: { experimentalApi: true } } });
+        send({
+            id: 1,
+            method: 'initialize',
+            params: { clientInfo: { name: 'prometheus_skills', version: '1' }, capabilities: { experimentalApi: true } },
+        });
     });
 }

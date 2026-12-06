@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { sep } from 'node:path';
 import { integer, object, strings, text } from './state-validation.mjs';
+import { selectModel } from './models.mjs';
 export const lifecycleVersion = 'staged-agent-team-lifecycle/v1';
 export class LifecycleBlock extends Error {
     reasonCode;
@@ -12,13 +13,22 @@ export class LifecycleBlock extends Error {
         this.recovery = recovery;
     }
 }
-export function block(code, recovery) { throw new LifecycleBlock(code, recovery); }
-export function digest(bytes) { return createHash('sha256').update(bytes).digest('hex'); }
+export function block(code, recovery) {
+    throw new LifecycleBlock(code, recovery);
+}
+export function digest(bytes) {
+    return createHash('sha256').update(bytes).digest('hex');
+}
 export function canonical(value) {
     if (Array.isArray(value))
         return '[' + value.map(canonical).join(',') + ']';
     if (value !== null && typeof value === 'object')
-        return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
+        return ('{' +
+            Object.keys(value)
+                .sort()
+                .map(key => JSON.stringify(key) + ':' + canonical(value[key]))
+                .join(',') +
+            '}');
     return JSON.stringify(value);
 }
 export function rows(value, label) {
@@ -42,7 +52,9 @@ export function authority(project, teamId) {
     if (file === root || file.startsWith(root + sep) || !statSync(file).isFile())
         block('amendment-required', 'Use an operator-controlled authority file outside the assignment workspace.');
     const value = object(JSON.parse(readFileSync(file, 'utf8')), 'operator authority');
-    if (value.schemaVersion !== 1 || value.teamId !== teamId || realpathSync(text(value.project, 'authority.project')) !== root)
+    if (value.schemaVersion !== 1 ||
+        value.teamId !== teamId ||
+        realpathSync(text(value.project, 'authority.project')) !== root)
         block('amendment-required', 'Bind authority for this exact project and team.');
     return value;
 }
@@ -57,13 +69,37 @@ export function covers(parent, child) {
 }
 export function checkBudget(value, ceiling) {
     const budget = object(value, 'assignment budget'), max = object(ceiling, 'authorized budget');
-    for (const field of ['contextTokens', 'reasoningTokens', 'outputTokens', 'seconds', 'costMicros', 'quota', 'retries']) {
+    for (const field of [
+        'contextTokens',
+        'reasoningTokens',
+        'outputTokens',
+        'seconds',
+        'costMicros',
+        'quota',
+        'retries',
+    ]) {
         if (integer(budget[field], field) > integer(max[field], field))
             block('amendment-required', 'Use the existing amendment procedure for a larger ' + field + ' ceiling.');
     }
     return budget;
 }
-export function routeDecision(brief, policy) {
+export function deploymentIdentity(policy, routeId) {
+    const row = named(policy.routes, routeId, 'configured route');
+    const alias = text(row.alias ?? row.id, 'configured alias');
+    const catalog = policy.catalog
+        ? rows(object(policy.catalog, 'catalog').models, 'catalog models').find(m => m.id === alias)
+        : null;
+    return {
+        routeId,
+        alias,
+        provider: row.provider ?? catalog?.provider ?? null,
+        model: row.model ?? catalog?.catalogId ?? alias,
+        revision: row.modelRevision ?? null,
+        accountClass: row.accountClass ?? null,
+        harness: row.harness,
+    };
+}
+export function routeDecision(brief, policy, team) {
     const req = object(brief.requirements, 'role requirements');
     const budget = object(brief.budget, 'budget');
     const failures = [], eligible = [];
@@ -71,10 +107,50 @@ export function routeDecision(brief, policy) {
     for (const row of rows(policy.routes, 'configured routes')) {
         const id = text(row.id, 'route id');
         const caps = strings(row.capabilities, 'route capabilities');
+        const alias = text(row.alias ?? id, 'configured alias');
+        const catalog = policy.catalog
+            ? rows(object(policy.catalog, 'normalized route catalog').models, 'catalog models').find(m => m.id === alias)
+            : null;
+        const configured = {
+            id: alias,
+            available: row.authorized === true,
+            capabilities: Object.fromEntries(caps.map(cap => [cap, true])),
+            pricing: row.pricing ?? {},
+            tier: row.tier ?? null,
+        };
+        const selected = object(selectModel(team, text(brief.owner, 'owner'), rows(brief.skills, 'skill pins').map(s => text(s.id, 'skill id')), {}, {
+            schemaVersion: 1,
+            models: [catalog ?? configured],
+        }), 'layered role model selection');
+        const prior = rows(policy.routeAdmissions ?? [], 'capability route admissions').find(a => a.sliceId === brief.id && a.role === brief.owner && a.routeId === id);
+        const metadata = rows(row.metadata ?? [], 'registry source snapshots');
+        const registryLimits = metadata
+            .filter(m => typeof m.contextWindow === 'number' &&
+            typeof m.observedAt === 'string' &&
+            Number.isFinite(Date.parse(m.observedAt)))
+            .map(m => Number(m.contextWindow));
+        const effectiveContext = Math.min(integer(row.deploymentContext, 'observed deployment window'), ...registryLimits);
+        const identity = {
+            alias,
+            resolvedProvider: row.provider ?? null,
+            resolvedModel: row.model ?? catalog?.catalogId ?? null,
+            revision: row.modelRevision ?? null,
+            accountClass: row.accountClass ?? null,
+            harness: row.harness,
+            effectiveContext,
+            metadata,
+            provenance: row.receipt ?? null,
+        };
         const data = strings(row.dataClasses, 'allowed data classes');
         let reason = '';
         if (row.authorized !== true || row.entitled !== true || row.invocable !== true)
             reason = 'route-unauthorized';
+        else if (policy.catalog && !catalog)
+            reason = 'route-unauthorized';
+        else if (!selected.selected)
+            reason = 'route-capability';
+        else if (prior && prior.status !== 'ready')
+            reason = prior.reasonCode === 'blocked-data-policy' ? 'route-policy' : 'route-budget';
         else if (!data.includes(text(req.dataClass, 'data class')) || (req.localOnly === true && row.local !== true))
             reason = 'route-policy';
         else if (row.harness !== brief.harness || (req.override === true && row.override !== true))
@@ -83,20 +159,50 @@ export function routeDecision(brief, policy) {
             reason = 'route-capability';
         else if (req.independentOf && (!row.contextId || row.contextId === req.independentOf))
             reason = 'route-independence';
-        else if (integer(budget.contextTokens, 'input') + integer(budget.outputTokens, 'output') + integer(budget.reasoningTokens, 'reasoning') > integer(row.deploymentContext, 'deployment context') || Number(budget.outputTokens) > integer(row.maxOutput, 'max output'))
+        else if (integer(budget.contextTokens, 'input') +
+            integer(budget.outputTokens, 'output') +
+            integer(budget.reasoningTokens, 'reasoning') >
+            effectiveContext ||
+            Number(budget.outputTokens) > integer(row.maxOutput, 'max output'))
             reason = 'route-context';
-        else if (integer(row.worstCaseCostMicros, 'cost estimate') > integer(budget.costMicros, 'cost ceiling') || integer(row.worstCaseQuota, 'quota estimate') > integer(budget.quota, 'quota ceiling') || integer(row.worstCaseSeconds, 'time estimate') > integer(budget.seconds, 'time ceiling'))
+        else if (integer(row.worstCaseCostMicros, 'cost estimate') > integer(budget.costMicros, 'cost ceiling') ||
+            integer(row.worstCaseQuota, 'quota estimate') > integer(budget.quota, 'quota ceiling') ||
+            integer(row.worstCaseSeconds, 'time estimate') > integer(budget.seconds, 'time ceiling'))
             reason = 'route-budget';
         if (reason)
-            failures.push({ id, reasonCode: reason });
+            failures.push({ id, reasonCode: reason, identity });
         else
-            eligible.push(row);
+            eligible.push({
+                id,
+                identity,
+                priorAdmission: prior ?? null,
+                modelRevision: row.modelRevision ?? null,
+                observations: row.observations ?? [],
+                worstCaseCostMicros: row.worstCaseCostMicros,
+                worstCaseSeconds: row.worstCaseSeconds,
+                worstCaseQuota: row.worstCaseQuota,
+            });
     }
     // Only paired observations on this workload and actual harness count for ranking.
     const score = (row) => {
-        const results = rows(row.observations ?? [], 'observations').filter(r => r.profile === req.profile && r.harness === brief.harness && r.routeId === row.id && r.modelRevision === row.modelRevision && typeof r.observedAt === 'string' && Number.isFinite(Date.parse(r.observedAt)));
+        const results = rows(row.observations ?? [], 'observations').filter(r => r.profile === req.profile &&
+            r.harness === brief.harness &&
+            r.routeId === row.id &&
+            r.modelRevision === row.modelRevision &&
+            typeof r.observedAt === 'string' &&
+            Number.isFinite(Date.parse(r.observedAt)));
         return results.length ? results.filter(r => r.correct === true).length / results.length : -1;
     };
-    eligible.sort((a, b) => score(b) - score(a) || Number(a.worstCaseCostMicros) - Number(b.worstCaseCostMicros) || Number(a.worstCaseSeconds) - Number(b.worstCaseSeconds) || String(a.id).localeCompare(String(b.id)));
-    return { selected: eligible[0] ?? null, fallback: eligible[1] ?? null, eligible: eligible.map(r => r.id), rejected: failures, confidence: eligible.length && score(eligible[0]) >= 0 ? 'observed' : 'provisional', reasonCode: eligible.length ? 'route-selected' : failures[0]?.reasonCode ?? 'route-unauthorized' };
+    eligible.sort((a, b) => score(b) - score(a) ||
+        Number(a.worstCaseCostMicros) - Number(b.worstCaseCostMicros) ||
+        Number(a.worstCaseSeconds) - Number(b.worstCaseSeconds) ||
+        String(a.id).localeCompare(String(b.id)));
+    return {
+        selected: eligible[0] ?? null,
+        fallback: eligible[1] ?? null,
+        eligible: eligible.map(r => r.id),
+        rejected: failures,
+        confidence: eligible.length && score(eligible[0]) >= 0 ? 'observed' : 'provisional',
+        reasonCode: eligible.length ? 'route-selected' : (failures[0]?.reasonCode ?? 'route-unauthorized'),
+    };
 }
