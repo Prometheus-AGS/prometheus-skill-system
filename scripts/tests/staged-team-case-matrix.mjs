@@ -9,11 +9,11 @@ export async function qualifyCases(ctx) {
     ctx;
   const defaults = structuredClone(baseline);
   const empty = root => JSON.parse(readFileSync(root));
-  async function setup(label) {
+  async function setup(label, manifest = team) {
     const state = join(host, label + '-' + randomUUID() + '.json');
     const policy = structuredClone(defaults);
     json(policyPath, policy);
-    await call('init', { team, state });
+    await call('init', { team: manifest, state });
     const run = (cmd, input = {}) => call(cmd, { state, project, ...input });
     const apply = async (checkpoint, changes, extra = {}) => {
       const st = empty(state);
@@ -113,6 +113,19 @@ export async function qualifyCases(ctx) {
     assert.equal(empty(state).lifecycle.assignments[0].budget.quota, 3);
   }
   {
+    const manifest = structuredClone(team);
+    manifest.roles.find(r=>r.id==='writer-c').owns = ['./out/report-*.json'];
+    const {state,policy,run,apply}=await setup('legacy-paths',manifest);
+    await run('task',{expectedRevision:0,task:{action:'add',id:'legacy-report',title:'publish report',owner:'writer-c'}});
+    await run('task',{expectedRevision:1,task:{action:'start',id:'legacy-report',owner:'writer-c',expectedTaskRevision:0}});
+    policy.assignments[0].roles[0].brief.writeBoundaries=['out/report-2026.json'];
+    const prior=empty(state);
+    assert.equal((await apply('plan',[change('index','writer-a')])).reasonCode,'writer-conflict');
+    assert.deepEqual(empty(state),prior);
+    policy.assignments[0].roles[0].brief.writeBoundaries=['other/report.json'];
+    assert.equal((await apply('plan',[change('index','writer-a')])).reasonCode,'plan-reconciled');
+  }
+  {
     const { state, policy, run, apply } = await setup('legacy-task-model');
     await run('task', { expectedRevision: 0, task: { action: 'add', id: 'index', title: 'bounded legacy task',
       owner: 'writer-a', modelPolicy: { model: 'required-model' } } });
@@ -167,8 +180,11 @@ export async function qualifyCases(ctx) {
     assert.deepEqual(empty(state), prior);
     right.budget.quota--;
     assert.equal((await apply('execute', split, allocations)).reasonCode, 'transfer-applied');
+    assert.equal((await apply('execute',[change('left','writer-a','keep')])).reasonCode,'transfer-applied');
     const after = empty(state);
-    assert.deepEqual((await run('roster-context',{id:'left'})).evidence, left.evidence);
+    const leftPacket = await run('roster-context',{id:'left'});
+    assert.deepEqual(leftPacket.evidence, left.evidence);
+    assert.deepEqual(leftPacket.remainingBudget, left.budget);
     policy.workers = after.tasks.filter(t=>t.id === 'left' || t.id === 'right').map(observed);
     const merge = [retire('left','merge'), retire('right','merge'), change('combined','writer-c','merge')];
     const combined = { id:'combined', evidence:left.evidence, remaining:[...left.remaining,...right.remaining], budget };

@@ -2,7 +2,7 @@ import { redistribute } from './roster-lineage.mjs';
 import { readFileSync, realpathSync } from 'node:fs';
 import { projectFile } from './project-files.mjs';
 import { relative } from 'node:path';
-import { integer, object, owner, strings, text } from './state-validation.mjs';
+import { checkLegacyClaims, integer, object, owner, strings, text } from './state-validation.mjs';
 import { authority, block, boundedPath, canonical, checkBudget, covers, digest, lifecycleVersion, named, routeDecision, deploymentIdentity, rows, } from './lifecycle-policy.mjs';
 import { validateTeam } from './validation.mjs';
 import { resolveSkills } from './assigned-skills.mjs';
@@ -451,6 +451,7 @@ export function applyRoster(state, request) {
         state.team = validateTeam({ ...state.team, roles: [...state.team.roles, definition] });
     }
     const deployments = new Map(rows(state.lifecycle?.deployments ?? [], 'accepted deployments').map(r => [r.id, r]));
+    const briefCeilings = new Map(rows(state.lifecycle?.briefCeilings ?? [], 'accepted host ceilings').map(entry => [String(entry.id), object(entry.budget, 'host ceiling')]));
     const edits = rows(request.changes, 'roster changes');
     const current = bindings(state), byId = new Map(current.map(a => [a.id, a]));
     if (request.expectedRosterRevision !== integer(state.lifecycle?.revision ?? 0, 'roster revision'))
@@ -486,6 +487,11 @@ export function applyRoster(state, request) {
         }
         if ((action === 'add' && old) || (action === 'keep' && !old))
             throw Error('Action does not match current roster');
+        const previousHostCeiling = briefCeilings.get(id);
+        if (next)
+            briefCeilings.set(id, structuredClone(object(next.budget, 'authorized host ceiling')));
+        else
+            briefCeilings.delete(id);
         if (old && next) {
             next.generation = old.generation;
             if (!amendment) {
@@ -505,10 +511,19 @@ export function applyRoster(state, request) {
                 const consumed = usage.reduce((n, e) => n + integer(object(e.detail.used, 'observed usage')[field], field), 0);
                 const proposedCeiling = integer(budget[field], field);
                 const previousRemaining = integer(prior[field], field);
-                if (!amendment && proposedCeiling > previousRemaining + consumed)
+                const approvedCeiling = previousHostCeiling ? integer(previousHostCeiling[field], field) : previousRemaining + consumed;
+                if (!amendment && proposedCeiling > approvedCeiling)
                     block('amendment-required', 'Bind the authorized amendment for the increased resource ceiling.');
                 const unspent = Math.max(0, proposedCeiling - consumed);
                 budget[field] = amendment?.remainingBudget ? unspent : Math.min(previousRemaining, unspent);
+            }
+            for (const field of ['contextTokens', 'outputTokens', 'reasoningTokens']) {
+                const proposed = integer(budget[field], field);
+                const approved = integer((previousHostCeiling ?? prior)[field], field);
+                if (!amendment && proposed > approved)
+                    block('amendment-required', 'Bind the amendment for the larger token limit.');
+                if (!amendment)
+                    budget[field] = Math.min(proposed, integer(prior[field], field));
             }
             if (amendment?.remainingBudget !== undefined)
                 next.budget = { ...checkBudget(amendment.remainingBudget, budget) };
@@ -599,6 +614,7 @@ export function applyRoster(state, request) {
         checkpoint,
         assignments,
         deployments: [...deployments.values()],
+        briefCeilings: [...briefCeilings].map(([id, budget]) => ({ id, budget })),
         sources: strings(request.sources ?? state.lifecycle?.sources ?? [], 'source references'),
         goal: text(request.goal ?? state.lifecycle?.goal, 'operator goal'),
         findings: strings(request.findings ?? state.lifecycle?.findings ?? [], 'findings'),
@@ -606,6 +622,7 @@ export function applyRoster(state, request) {
         openQuestions: strings(request.openQuestions ?? state.lifecycle?.openQuestions ?? [], 'open questions'),
         ...(origin ? { origin } : {}),
     };
+    checkLegacyClaims(state);
     const why = checkpoint === 'discovery'
         ? origin && object(origin, 'story').stale === true
             ? 'story-stale'

@@ -1,3 +1,6 @@
+import { relative, sep } from 'node:path';
+import { projectFile } from './project-files.mjs';
+import { block, covers, rows } from './lifecycle-policy.mjs';
 import { harnesses } from './types.mjs';
 import { validateTeam } from './validation.mjs';
 import { validateProvenance } from './handoff-provenance-validation.mjs';
@@ -174,6 +177,47 @@ export function validateState(value) {
     }
     return state;
 }
+// A glob can match any descendant of its last fully literal directory. Resolve
+// that directory the same way the managed writer resolves its own boundary.
+function legacyBoundary(project, claim) {
+    if (/^(?:[A-Za-z]:|[/\\])/.test(claim) || claim.includes('\\'))
+        return '';
+    const parts = [];
+    for (const part of claim.split('/')) {
+        if (part === '..')
+            return '';
+        if (!part || part === '.')
+            continue;
+        if (/[?*\[\]{}()!|]/u.test(part))
+            break;
+        parts.push(part);
+    }
+    if (!parts.length)
+        return '';
+    try {
+        return relative(project, projectFile(project, parts.join('/'))).split(sep).join('/').toLowerCase();
+    }
+    catch {
+        return '';
+    }
+}
+export function checkLegacyClaims(state) {
+    if (!state.lifecycle)
+        return;
+    const seats = rows(state.lifecycle.assignments, 'managed assignments');
+    const bound = new Set(seats.map(a => a.id));
+    const managed = seats.flatMap(a => strings(a.writeBoundaries, 'managed boundaries')).map(p => p.toLowerCase());
+    if (!managed.length)
+        return;
+    for (const task of state.tasks) {
+        if (task.status !== 'running' || bound.has(task.id))
+            continue;
+        const role = state.team.roles.find(r => r.id === task.owner);
+        const claims = role.owns.map(claim => legacyBoundary(text(state.lifecycle.project, 'project'), claim));
+        if (!claims.length || claims.some(base => !base || managed.some(path => covers(base, path) || covers(path, base))))
+            block('writer-conflict', 'Reconcile the running legacy ownership scope before granting this managed writer.');
+    }
+}
 export function validateMutation(before, after) {
     if (after.revision !== before.revision || after.team.id !== before.team.id)
         throw new Error('Callback may not change state revision or team identity');
@@ -181,25 +225,7 @@ export function validateMutation(before, after) {
     const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
     if (!same(before.events, after.events.slice(0, before.events.length)))
         throw new Error('Event history is append-only');
-    if (after.lifecycle) {
-        const assignments = Array.isArray(after.lifecycle.assignments) ? after.lifecycle.assignments.map(a => object(a, 'roster assignment')) : [];
-        const boundIds = new Set(assignments.map(a => a.id));
-        for (const task of after.tasks) {
-            if (boundIds.has(task.id) || task.status !== 'running')
-                continue;
-            const role = after.team.roles.find(r => r.id === task.owner);
-            if (!role.owns.length && assignments.some(a => strings(a.writeBoundaries, 'managed boundaries').length))
-                throw Error('writer-conflict: map the running legacy task scope or adopt it as a bounded read-only assignment before dispatch');
-            for (const owned of role.owns) {
-                const base = owned.split(/[*?[]/u)[0].replace(/\/+$/u, '').toLowerCase();
-                if (assignments.some(a => strings(a.writeBoundaries, 'managed boundaries').some(p => {
-                    const b = p.toLowerCase();
-                    return !base || b === base || b.startsWith(base + '/') || base.startsWith(b + '/');
-                })))
-                    throw Error('writer-conflict: reconcile overlapping legacy and managed work before native dispatch');
-            }
-        }
-    }
+    checkLegacyClaims(after);
     for (const old of before.tasks) {
         const next = after.tasks.find(task => task.id === old.id);
         if (!next)
