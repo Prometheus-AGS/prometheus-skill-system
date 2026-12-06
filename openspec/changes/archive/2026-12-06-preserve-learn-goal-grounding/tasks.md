@@ -7,5 +7,5 @@
 ## 2. Qualify and publish Full v1.25.1
 
 - [x] 2.1 Verify offline grounding and prompt migration
-- [ ] 2.2 Complete local release checks and independent review
-- [ ] 2.3 Archive the verified change for publication
+- [x] 2.2 Complete local release checks and independent review
+- [x] 2.3 Archive the verified change for publication
