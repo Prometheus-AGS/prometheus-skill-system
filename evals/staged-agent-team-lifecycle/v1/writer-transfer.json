@@ -1,0 +1,63 @@
+{
+  "teamId": "pack",
+  "revision": 7,
+  "intentId": "transfer-index-01",
+  "tasks": [
+    {
+      "id": "index",
+      "owner": "writer-a",
+      "generation": 3,
+      "status": "blocked",
+      "boundary": "artifacts/index.json",
+      "effects": [
+        "index-published-01"
+      ],
+      "evidence": [
+        "receipt/index-content"
+      ],
+      "remainingQuota": 9,
+      "attempts": 1
+    },
+    {
+      "id": "labels",
+      "owner": "writer-c",
+      "generation": 2,
+      "status": "running",
+      "boundary": "artifacts/labels.json",
+      "effects": [],
+      "evidence": [
+        "receipt/labels"
+      ],
+      "remainingQuota": 12,
+      "attempts": 2
+    }
+  ],
+  "newOwner": "writer-b",
+  "steps": [
+    [
+      "readback-unknown",
+      "effect-uncertain"
+    ],
+    [
+      "readback-applied",
+      "transfer-applied"
+    ],
+    [
+      "restart-repeat",
+      "intent-replayed"
+    ],
+    [
+      "old-writer-publish",
+      "stale-result"
+    ]
+  ],
+  "invariants": {
+    "effectCount": 1,
+    "labels": "byte-identical",
+    "indexOwner": "writer-b",
+    "indexRemainingQuota": 9,
+    "indexEvidence": [
+      "receipt/index-content"
+    ]
+  }
+}

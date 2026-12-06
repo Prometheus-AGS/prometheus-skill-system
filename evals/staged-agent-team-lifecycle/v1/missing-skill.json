@@ -1,0 +1,27 @@
+{
+  "id": "receipt-label",
+  "projectInventory": [],
+  "globalInventory": [
+    "receipt-label"
+  ],
+  "required": true,
+  "upstreamPath": "skills/receipt-label/SKILL.md",
+  "sha256": "7cd3afd0afe39e1709e7a9eb8adc291845a6cafc4bc9e43a867d3bbe04347fa4",
+  "checkpoint": "execute",
+  "orderedObservations": [
+    "fetch",
+    "verify",
+    "project-install",
+    "harness-discovery",
+    "dispatch"
+  ],
+  "expected": {
+    "decision": "ready",
+    "reasonCode": "skill-installed"
+  },
+  "invariants": {
+    "globalWrites": 0,
+    "scriptExecutions": 0,
+    "unaffectedRole": "running"
+  }
+}

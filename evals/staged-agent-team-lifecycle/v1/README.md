@@ -1,0 +1,5 @@
+# Full and Mini lifecycle contract v1
+
+Use `decision.schema.json` for the portable decision envelope. `decisions.json` contains named changes to otherwise eligible assignments and the required decision and reason. `writer-transfer.json` supplies the independent sibling and uncertain effect for the first end-to-end proof. The inert `receipt-label` fixture uses a project-specific vocabulary so the paired quality check can be declared before either run.
+
+A blocked decision preserves the last valid owner, supplies a recovery instruction and performs no requested dispatch. An exact replay returns the original receipt. The binding for an assignment identifies remaining authority, limits and evidence. Scope paths refer to the canonical workspace root. Named external resources must include their namespace. Facts about authorization, receipts and native discovery come from the adapter. Portable input alone cannot grant authority. Record local timestamps and actual counters outside the frozen inputs. Both packs must compare decisions and reasons on these same bytes.
