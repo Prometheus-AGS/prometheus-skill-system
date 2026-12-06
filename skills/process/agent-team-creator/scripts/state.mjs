@@ -1,6 +1,7 @@
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { ProvisioningTransaction, recoverProvisioning } from './provisioning-journal.mjs';
 import { LifecycleBlock } from './lifecycle-policy.mjs';
 import { integer, object, validateMutation, validateState } from './state-validation.mjs';
 import { acceptHandoff, isOriginalAcceptance } from './handoff.mjs';
@@ -100,19 +101,25 @@ function prepare(before, expectedRevision) {
         throw new Error('State revision exhausted');
     return structuredClone(before);
 }
-function commit(file, before, state) {
+function commit(file, before, state, transaction) {
     validateMutation(before, state);
     if (JSON.stringify(before) === JSON.stringify(state))
         return state;
     state.revision = before.revision + 1;
+    transaction?.preparing(state);
     atomicWrite(file, state);
+    return state;
+}
+function readForMutation(file) {
+    const state = readState(file);
+    recoverProvisioning(file, state);
     return state;
 }
 export async function applyIntentAsync(file, expectedRevision, intentId, requestDigest, callback) {
     const path = statePath(file);
     const release = lock(path);
     try {
-        const before = readState(path);
+        const before = readForMutation(path);
         const accepted = before.events.find(e => e.kind === 'roster.applied' && e.detail.id === intentId);
         if (accepted) {
             if (accepted.detail.requestDigest !== requestDigest)
@@ -122,9 +129,15 @@ export async function applyIntentAsync(file, expectedRevision, intentId, request
         if (before.revision !== expectedRevision)
             throw new LifecycleBlock('revision-conflict', 'Read current state and preview a new intent against it.');
         const state = prepare(before, expectedRevision);
-        const result = await callback(state);
-        commit(path, before, state);
-        return result;
+        const transaction = new ProvisioningTransaction(path, before);
+        try {
+            const result = await callback(state, transaction);
+            commit(path, before, state, transaction);
+            return result;
+        }
+        finally {
+            recoverProvisioning(path, readState(path));
+        }
     }
     finally {
         release();
@@ -135,7 +148,7 @@ export function mutateState(file, expectedRevision, callback) {
     const release = lock(path);
     try {
         integer(expectedRevision, 'expectedRevision');
-        const before = readState(path);
+        const before = readForMutation(path);
         const state = prepare(before, expectedRevision);
         const result = callback(state);
         if (result && typeof result.then === 'function')
@@ -151,7 +164,7 @@ export function acceptStateHandoff(file, expectedRevision, id, destination) {
     const release = lock(path);
     try {
         integer(expectedRevision, 'expectedRevision');
-        const before = readState(path);
+        const before = readForMutation(path);
         if (isOriginalAcceptance(before, id, destination, expectedRevision))
             return before;
         const state = prepare(before, expectedRevision);
@@ -167,10 +180,16 @@ export async function mutateStateAsync(file, expectedRevision, callback) {
     const release = lock(path);
     try {
         integer(expectedRevision, 'expectedRevision');
-        const before = readState(path);
+        const before = readForMutation(path);
         const state = prepare(before, expectedRevision);
-        await callback(state);
-        return commit(path, before, state);
+        const transaction = new ProvisioningTransaction(path, before);
+        try {
+            await callback(state, transaction);
+            return commit(path, before, state, transaction);
+        }
+        finally {
+            recoverProvisioning(path, readState(path));
+        }
     }
     finally {
         release();

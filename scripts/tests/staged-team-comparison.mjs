@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -61,8 +61,20 @@ export async function compareTopologies(ctx) {
     const dir = join(project, mode);
     mkdirSync(dir, { recursive: true });
     const inputs = [
-      { id: 'one', status: 'awaiting-proof' },
-      { id: 'two', status: 'complete' },
+      {
+        id: 'one',
+        events: [
+          { sequence: 1, status: 'awaiting-proof', confirmed: true },
+          { sequence: 2, status: 'complete', confirmed: false },
+        ],
+      },
+      {
+        id: 'two',
+        events: [
+          { sequence: 3, status: 'complete', confirmed: true },
+          { sequence: 2, status: 'awaiting-proof', confirmed: true },
+        ],
+      },
     ].map((r, i) => {
       const p = join(dir, 'input-' + i + '.json');
       json(p, r);
@@ -126,6 +138,16 @@ export async function compareTopologies(ctx) {
     });
     assert.equal(decision.reasonCode, 'plan-reconciled');
     let quota = 0;
+    const quotaCeiling = 6;
+    const workIds = [], handoffs = [];
+    async function invoke(action, request) {
+      assert.ok(quota < quotaCeiling, 'Comparison exhausted its common invocation quota');
+      quota++;
+      const { output } = await runFixture(action, request, ctx);
+      workIds.push(...output.workIds);
+      handoffs.push(...(output.handoffs ?? []));
+      return output;
+    }
     async function begin(id) {
       const st = read(),
         task = st.tasks.find(t => t.id === id);
@@ -135,7 +157,7 @@ export async function compareTopologies(ctx) {
         task: { id, owner: roleFor(id), generation: 1, expectedTaskRevision: task.revision },
       });
     }
-    async function complete(id, evidence) {
+    async function complete(id, path, sha256) {
       const st = read(),
         t = st.tasks.find(t => t.id === id);
       await call('task', {
@@ -147,57 +169,69 @@ export async function compareTopologies(ctx) {
           generation: 1,
           expectedTaskRevision: t.revision,
           action: 'complete',
-          evidence: [evidence],
+          evidence: [path, 'sha256:' + sha256],
         },
       });
     }
-    let builderInputs = inputs;
+    async function publishedPacket(id, path) {
+      const packet = await call('roster-context', { state, id });
+      assert.equal(packet.owner, roleFor(id));
+      assert.ok(packet.evidence.includes(path), 'Published file missing from producer evidence');
+      const hashRef = packet.evidence.find(value => /^sha256:[0-9a-f]{64}$/.test(value));
+      assert.ok(hashRef, 'Producer did not publish an exact digest');
+      return { producer: id, taskRevision: packet.taskRevision, path, sha256: hashRef.slice(7) };
+    }
+    let builderRequest = { sources: inputs, destination: actual };
     if (specialists) {
       const ids = ['research-a', 'research-b'];
       for (const id of ids) await begin(id);
-      builderInputs = ids.map(id => join(dir, id + '.json'));
+      const findings = ids.map(id => join(dir, id + '.json'));
       const discovery = await Promise.all(
-        ids.map((id, i) => runFixture('discovery', { source: inputs[i], destination: builderInputs[i] }, ctx))
+        ids.map((id, i) => invoke('discovery', { source: inputs[i], destination: findings[i] }))
       );
-      for (const [i, id] of ids.entries()) {
-        quota += discovery[i].quota;
-        await complete(id, builderInputs[i]);
-      }
+      for (const [i, id] of ids.entries()) await complete(id, findings[i], discovery[i].published);
+      const packets = await Promise.all(ids.map((id, i) => publishedPacket(id, findings[i])));
+      builderRequest = { packets, destination: actual };
     }
     await begin('builder');
-    quota += (await runFixture('build', { inputs: builderInputs, destination: actual }, ctx)).quota;
-    await complete('builder', actual);
+    const build = await invoke('build', builderRequest);
+    assert.ok(build.published, 'Builder rejected an input handoff');
+    await complete('builder', actual, build.published);
+    const packet = await publishedPacket('builder', actual);
     await begin('verification');
-    const verification = await runFixture('verify', { expected, actual }, ctx);
-    quota += verification.quota;
-    assert.equal(verification.output.correct, true);
     const verified = join(dir, 'verification.json');
-    json(verified, verification.output);
-    await complete('verification', verified);
+    const verification = await invoke('verify', { expected, packet, destination: verified });
+    assert.equal(verification.correct, true);
+    const verificationSha256 = createHash('sha256').update(readFileSync(verified)).digest('hex');
+    await complete('verification', verified, verificationSha256);
     const terminal = read();
     assert.ok(terminal.tasks.every(t => t.status === 'complete'));
-    const admissions = terminal.events.filter(e => e.kind === 'roster.admitted');
+    assert.equal(handoffs.length, specialists ? 3 : 1);
+    assert.ok(handoffs.every(handoff => handoff.accepted));
     reports.push({
       mode,
-      correct: verification.output.correct,
-      acceptedCases: verification.output.count,
+      correct: verification.correct,
+      acceptedCases: verification.count,
       elapsedMs: Math.round(performance.now() - start),
       quota,
       quotaUnit: 'offline fixture worker invocation',
-      budgetCeiling: 6,
+      budgetCeiling: quotaCeiling,
       costMicros: 0,
       humanInterventions: 0,
-      duplicateWork: admissions.length - new Set(admissions.map(e => e.detail.taskId)).size,
-      handoffFailures: terminal.tasks.filter(t => t.status === 'blocked').length,
+      duplicateWork: workIds.length - new Set(workIds).size,
+      completedWork: workIds.sort(),
+      handoffAttempts: handoffs.length,
+      handoffFailures: handoffs.filter(handoff => !handoff.accepted).length,
+      handoffs,
+      verification: { owner: roleFor('verification'), expectedSha256: verification.expectedSha256, receiptSha256: verificationSha256 },
       outputSha256: createHash('sha256').update(readFileSync(actual)).digest('hex'),
     });
-    assert.ok(quota <= 6);
   }
   assert.equal(reports[0].outputSha256, reports[1].outputSha256);
   return {
     runs: reports,
     decision: 'retain-single-builder-default',
     limits:
-      'Local deterministic fixture, two receipt cases and one run per topology. Elapsed time includes CLI setup and scheduling. Human preference, token usage and model quality were not measured.',
+      'Two frozen receipt histories and one deterministic run per topology. A handoff measures a consumer checking a producer’s admitted output against its published digest. Duplicate work counts repeated receipt-inspection, normalization or verification steps. The verifier runs independently with predeclared expected rows. Elapsed time includes CLI setup and scheduling. Human preference, token usage and model quality were not measured.',
   };
 }

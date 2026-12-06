@@ -3,7 +3,7 @@ import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { sep } from 'node:path';
 import { integer, object, strings, text } from './state-validation.mjs';
 import { selectModel } from './models.mjs';
-import type { Team, Json, ObjectValue } from './types.mjs';
+import type { TeamState, Json, ObjectValue } from './types.mjs';
 
 export const lifecycleVersion = 'staged-agent-team-lifecycle/v1';
 export class LifecycleBlock extends Error {
@@ -106,7 +106,28 @@ export function deploymentIdentity(policy: ObjectValue, routeId: string): Object
     harness: row.harness!,
   };
 }
-export function routeDecision(brief: ObjectValue, policy: ObjectValue, team: Team): ObjectValue {
+// Native #295 reports bind the slice once at the report root and keep per-role rows inside admissions.
+function admissionRows(value: Json, sliceId: string): ObjectValue[] | null {
+  const reports = Array.isArray(value) ? value : [value];
+  const matches: ObjectValue[] = [];
+  let bound = false;
+  for (const candidate of reports) {
+    const report = object(candidate, 'capability route admission');
+    if (text(report.sliceId, 'admission slice ID') !== sliceId) continue;
+    bound = true;
+    if (report.schemaVersion === 'factory-capability-route-admission/v1') {
+      matches.push(...rows(report.admissions, 'route admissions'));
+    } else {
+      text(report.role, 'admission role');
+      text(report.routeId, 'admission route');
+      matches.push(report);
+    }
+  }
+  return bound ? matches : null;
+}
+export function routeDecision(brief: ObjectValue, policy: ObjectValue, state: TeamState): ObjectValue {
+  const taskPolicy = state.tasks.find(task => task.id === brief.id)?.modelPolicy ?? {};
+  const admissions = admissionRows(policy.routeAdmissions ?? [], text(brief.id, 'assignment'));
   const req = object(brief.requirements, 'role requirements');
   const budget = object(brief.budget, 'budget');
   const failures: ObjectValue[] = [],
@@ -128,10 +149,10 @@ export function routeDecision(brief: ObjectValue, policy: ObjectValue, team: Tea
     };
     const selected = object(
       selectModel(
-        team,
+        state.team,
         text(brief.owner, 'owner'),
         rows(brief.skills, 'skill pins').map(s => text(s.id, 'skill id')),
-        {},
+        taskPolicy,
         {
           schemaVersion: 1,
           models: [catalog ?? configured],
@@ -139,9 +160,8 @@ export function routeDecision(brief: ObjectValue, policy: ObjectValue, team: Tea
       ),
       'layered role model selection'
     );
-    const prior = rows(policy.routeAdmissions ?? [], 'capability route admissions').find(
-      a => a.sliceId === brief.id && a.role === brief.owner && a.routeId === id
-    );
+    const priorRows = admissions?.filter(a => a.role === brief.owner && a.routeId === id) ?? [];
+    const prior = priorRows.length === 1 ? priorRows[0] : undefined;
     const metadata = rows(row.metadata ?? [], 'registry source snapshots');
     const registryLimits = metadata
       .filter(
@@ -172,9 +192,10 @@ export function routeDecision(brief: ObjectValue, policy: ObjectValue, team: Tea
     if (row.authorized !== true || row.entitled !== true || row.invocable !== true) reason = 'route-unauthorized';
     else if (policy.catalog && !catalog) reason = 'route-unauthorized';
     else if (!selected.selected) reason = 'route-capability';
+    else if (admissions && !prior) reason = 'route-unauthorized';
     else if (prior && prior.status !== 'ready')
       reason = prior.reasonCode === 'blocked-data-policy' ? 'route-policy' : 'route-budget';
-    else if (!data.includes(text(req.dataClass, 'data class')) || (req.localOnly === true && row.local !== true))
+    else if (!data.includes(text(req.dataClass, 'data class')) || ((req.localOnly === true || policy.localOnly === true) && row.local !== true))
       reason = 'route-policy';
     else if (row.harness !== brief.harness || (req.override === true && row.override !== true))
       reason = 'route-binding';

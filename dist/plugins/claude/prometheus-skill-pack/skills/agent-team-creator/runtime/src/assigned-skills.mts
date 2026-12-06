@@ -6,12 +6,12 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import type { ProvisioningTransaction } from './provisioning-journal.mjs';
+export type { ProvisioningTransaction } from './provisioning-journal.mjs';
 import {
   boundedPath,
   block,
@@ -327,34 +327,6 @@ export async function skillPlan(
   }
   return plan;
 }
-export interface ProvisioningTransaction {
-  locks: Set<string>;
-  rollback: Array<() => void>;
-}
-export async function withProvisioning<T>(
-  action: (transaction: ProvisioningTransaction) => Promise<T>
-): Promise<T> {
-  const transaction: ProvisioningTransaction = { locks: new Set(), rollback: [] };
-  try {
-    return await action(transaction);
-  } catch (error) {
-    const failed: unknown[] = [];
-    for (const undo of transaction.rollback.reverse())
-      try {
-        undo();
-      } catch (problem) {
-        failed.push(problem);
-      }
-    if (failed.length)
-      throw new AggregateError(
-        [error, ...failed],
-        'Inspect the provisioning journal and changed project files before retrying.'
-      );
-    throw error;
-  } finally {
-    for (const lock of transaction.locks) rmSync(lock, { recursive: true });
-  }
-}
 export async function resolveSkills(
   project: string,
   assignment: ObjectValue,
@@ -383,34 +355,10 @@ export async function resolveSkills(
     if (receiptDir !== join(project, '.agent-team', 'provisioning'))
       block('skill-denied', 'Use a project-owned staging directory outside native discovery.');
     mkdirSync(receiptDir, { recursive: true });
-    const lock = join(receiptDir, id + '.lock');
-    if (!transaction.locks.has(lock))
-      try {
-        mkdirSync(lock);
-        transaction.locks.add(lock);
-        writeFileSync(
-          join(lock, 'owner.json'),
-          JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
-          { flag: 'wx', mode: 0o600 }
-        );
-      } catch {
-        block(
-          'skill-denied',
-          'Another provisioning request holds the project lock. Inspect its receipt before retrying.'
-        );
-      }
+    transaction.lock(project, id);
     let scratch: string | undefined;
     try {
       const receiptPath = join(receiptDir, text(assignment.harness, 'harness') + '-' + id + '.json');
-      const pendingPath = receiptPath + '.pending';
-      const pending = existsSync(pendingPath)
-        ? object(JSON.parse(readFileSync(pendingPath, 'utf8')), 'pending installation')
-        : null;
-      if (pending && (pending.digest !== pin.digest || pending.destination !== dest))
-        block(
-          'skill-version-conflict',
-          'Inspect the interrupted install journal before provisioning a different artifact.'
-        );
       const present = existsSync(dest);
       if (present && !matches(dest, files))
         block('skill-version-conflict', 'Preserve the existing project copy and reconcile its version.');
@@ -420,27 +368,11 @@ export async function resolveSkills(
         mkdirSync(dirname(dest), { recursive: true });
         if (existsSync(dest))
           block('skill-version-conflict', 'Inspect the new project installation before retrying.');
-        if (!pending)
-          writeFileSync(pendingPath, JSON.stringify({ digest: pin.digest, destination: dest, prior: 'missing' }), {
-            flag: 'wx',
-            mode: 0o600,
-          });
-        renameSync(scratch, dest);
+        transaction.install(dest, scratch, files);
         scratch = undefined;
-        transaction.rollback.push(() => {
-          if (existsSync(dest)) {
-            if (!matches(dest, files)) throw Error('Changed project installation: ' + dest);
-            rmSync(dest, { recursive: true });
-          }
-          rmSync(pendingPath, { force: true });
-        });
       }
       if (present) await inspectFormat(dest, id, files);
       if (!(await target.discover()) || !matches(dest, files)) {
-        if ((!present || pending) && matches(dest, files)) {
-          rmSync(dest, { recursive: true });
-          rmSync(pendingPath, { force: true });
-        }
         block(
           'skill-not-visible',
           'Check target project trust and skills/list. Restore fresh native discovery before dispatch.'
@@ -458,7 +390,7 @@ export async function resolveSkills(
         nativeDiscovery:
           assignment.harness === 'codex' ? 'skills/list:repo:enabled' : 'host-adapter:project:enabled',
         roleIsolation: false,
-        prior: present && !pending ? 'matching' : 'missing',
+        prior: present ? 'matching' : 'missing',
         reasonCode: present ? 'skill-present' : 'skill-installed',
       };
       const prior = existsSync(receiptPath)
@@ -476,20 +408,7 @@ export async function resolveSkills(
         rollback:
           'Remove only the recorded project directory when the original state was missing and every digest still matches.',
       };
-      const temp = join(receiptDir, randomUUID() + '.tmp');
-      writeFileSync(temp, JSON.stringify(record, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-      const previousBytes = existsSync(receiptPath) ? readFileSync(receiptPath) : null;
-      const installedDigest = digest(readFileSync(temp));
-      renameSync(temp, receiptPath);
-      transaction.rollback.push(() => {
-        if (!existsSync(receiptPath) || digest(readFileSync(receiptPath)) !== installedDigest)
-          throw Error('Changed project lock receipt: ' + receiptPath);
-        if (previousBytes) {
-          writeFileSync(temp, previousBytes, { flag: 'wx', mode: 0o600 });
-          renameSync(temp, receiptPath);
-        } else rmSync(receiptPath);
-      });
-      rmSync(pendingPath, { force: true });
+      transaction.receipt(receiptPath, JSON.stringify(record, null, 2) + '\n');
       receipts.push(receipt);
     } finally {
       if (scratch) rmSync(scratch, { recursive: true, force: true });

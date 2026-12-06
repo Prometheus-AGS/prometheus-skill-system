@@ -1,14 +1,50 @@
 import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, sep } from 'node:path';
+import { accessSync, constants, readFileSync, realpathSync } from 'node:fs';
+import { delimiter, isAbsolute, join, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { block, digest, rows } from './lifecycle-policy.mjs';
 import { text } from './state-validation.mjs';
+// npm injects project and ancestor node_modules/.bin shims into PATH. Discovery must
+// call the operator's native installation, independently of application dependencies.
+function hostSearchPath(project) {
+    return (process.env.PATH ?? '').split(delimiter).filter(entry => {
+        if (!isAbsolute(entry) || /(?:^|[\\/])node_modules[\\/]\.bin(?:[\\/]|$)/i.test(entry))
+            return false;
+        try {
+            const dir = realpathSync(entry);
+            return dir !== project && !dir.startsWith(project + sep);
+        }
+        catch {
+            return false;
+        }
+    });
+}
+function nativeCodex(project, policy, dirs) {
+    const name = process.platform === 'win32' ? 'codex.exe' : 'codex';
+    const candidates = policy.codexExecutable === undefined
+        ? dirs.map(dir => join(dir, name)) : [text(policy.codexExecutable, 'host Codex executable')];
+    for (const candidate of candidates) {
+        if (!isAbsolute(candidate))
+            continue;
+        try {
+            const executable = realpathSync(candidate);
+            if (executable.startsWith(project + sep))
+                continue;
+            accessSync(executable, constants.X_OK);
+            return executable;
+        }
+        catch { /* Continue searching host-owned locations. */ }
+    }
+    block('skill-unsupported', 'Bind an installed native Codex executable outside the project in operator policy.');
+}
 export function skillTarget(project, harness, id, policy) {
     if (harness === 'codex') {
         const directory = join(project, '.agents', 'skills', id);
-        return { directory, discover: () => codexDiscovers(project, id, join(directory, 'SKILL.md')) };
+        return { directory, discover: () => {
+                const dirs = hostSearchPath(project);
+                return codexDiscovers(project, id, join(directory, 'SKILL.md'), nativeCodex(project, policy, dirs), dirs.join(delimiter));
+            } };
     }
     // Native discovery varies by host. Adapters are private operator bindings, never supplied by an artifact.
     const adapter = rows(policy.discoveryAdapters ?? [], 'native discovery adapters').find(a => a.harness === harness);
@@ -48,9 +84,9 @@ export function skillTarget(project, harness, id, policy) {
         },
     };
 }
-export async function codexDiscovers(project, id, manifest) {
+async function codexDiscovers(project, id, manifest, executable, path) {
     // Only discovery RPCs are sent. No thread, turn, model, plugin or shell command is started.
-    const child = spawn('codex', ['app-server'], { cwd: project, stdio: ['pipe', 'pipe', 'ignore'], shell: false });
+    const child = spawn(executable, ['app-server'], { cwd: project, env: { ...process.env, PATH: path }, stdio: ['pipe', 'pipe', 'ignore'], shell: false });
     return new Promise(resolve => {
         let done = false, bytes = 0;
         const timer = setTimeout(() => finish(false), 15000);

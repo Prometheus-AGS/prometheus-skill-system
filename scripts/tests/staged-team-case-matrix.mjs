@@ -44,6 +44,141 @@ export async function qualifyCases(ctx) {
       r.brief.outputs = [p.findingsPath];
     }
   }
+  // Exercise reservations and transitions through the same operator CLI that dispatches workers.
+  for (const terminal of [false, true]) {
+    const { state, policy, run, apply } = await setup('previous-admission');
+    await apply('plan', [change('index', 'writer-a'), change('labels', 'writer-b')]);
+    const task = () => {
+      const current = empty(state);
+      const a = current.lifecycle.assignments.find(a => a.id === 'index');
+      return { id: 'index', owner: a.owner, generation: a.generation,
+        expectedTaskRevision: current.tasks.find(t => t.id === a.id).revision };
+    };
+    const start = () => run('roster-start', { expectedRevision: empty(state).revision, task: task() });
+    await start();
+    await run('roster-effect', { expectedRevision: empty(state).revision, ...task(), taskId: 'index',
+      effect: 'local-output', effectId: 'original-write' });
+    await run('task', { expectedRevision: empty(state).revision, task: { ...task(),
+      action: terminal ? 'complete' : 'block', reason: 'lost receipt', evidence: ['receipt/observed'] } });
+    const old = empty(state);
+    const attempt = () => terminal ? apply('execute', [change('index', 'writer-a', 'remove')]) : start();
+    assert.equal((await attempt()).reasonCode, 'worker-active');
+    const observation = { task: 'index', owner: 'writer-a', taskRevision: task().expectedTaskRevision,
+      harness: 'codex', effectsComplete: true, fenced: true, receipt: 'host/revoked', effects: [] };
+    policy.workers = [observation];
+    json(policyPath, policy);
+    assert.equal((await attempt()).reasonCode, 'effect-uncertain');
+    assert.deepEqual(empty(state), old);
+    observation.effects.push({ id: 'original-write', outcome: 'applied', receipt: 'verified/receipt' });
+    json(policyPath, policy);
+    await attempt();
+    const after = empty(state);
+    if (terminal) {
+      assert.deepEqual(after.tasks.find(t => t.id === 'index'), old.tasks.find(t => t.id === 'index'));
+      assert(!after.lifecycle.assignments.some(a => a.id === 'index'));
+    } else {
+      assert.equal(task().generation, 2);
+      assert.equal(after.tasks.find(t => t.id === 'index').status, 'running');
+      await assert.rejects(run('task', { expectedRevision: after.revision, task: {
+        ...task(), generation: 1, action: 'complete', evidence: ['late'], remaining: [] } }), /stale-result/);
+    }
+  }
+  {
+    const { state, policy, apply } = await setup('checkpoint-amendment');
+    const edits = [change('index', 'writer-a')];
+    await apply('plan', edits);
+    const prior = empty(state);
+    policy.assignments[0].roles[0].brief.allowedTools.push('new-tool');
+    const wider = change('index', 'writer-a', 'reassign');
+    assert.equal((await apply('plan', [wider])).reasonCode, 'amendment-required');
+    policy.approvedAmendments = ['unrelated-approval'];
+    assert.equal((await apply('execute', [{ ...wider, supersedes: 'unrelated-approval' }])).reasonCode,
+      'amendment-required');
+    assert.deepEqual(empty(state), prior);
+    policy.assignments[0].roles[0].brief.allowedTools.pop();
+    await apply('execute', [change('index', 'writer-a', 'keep')]);
+    assert.equal((await apply('plan', [change('index', 'writer-a', 'keep')])).reasonCode, 'revision-conflict');
+  }
+  {
+    const { state, policy, run, apply } = await setup('spent-budget');
+    await apply('plan', [change('index', 'writer-a')]);
+    policy.usage = [{ id: 'quota-used', taskId: 'index', generation: 1, routeRef: 'fixture-local',
+      used: {quota: 2, seconds: 0, costMicros: 0, retries: 0} }];
+    json(policyPath, policy);
+    await run('roster-account', {receiptId: 'quota-used', expectedRevision: empty(state).revision});
+    policy.assignments[0].roles[0].brief.budget.quota = 5;
+    policy.workers = [{task: 'index', owner: 'writer-a', taskRevision: 0, harness: 'codex',
+      fenced: true, effectsComplete: true, receipt: 'host/no-active-worker', effects: []}];
+    assert.equal((await apply('execute', [change('index', 'writer-a', 'reassign')])).reasonCode, 'transfer-applied');
+    assert.equal(empty(state).lifecycle.assignments[0].budget.quota, 3);
+  }
+  {
+    const { state, policy, run, apply } = await setup('legacy-task-model');
+    await run('task', { expectedRevision: 0, task: { action: 'add', id: 'index', title: 'bounded legacy task',
+      owner: 'writer-a', modelPolicy: { model: 'required-model' } } });
+    const result = await run('models-select', { assignmentId: 'index', roleId: 'writer-a' });
+    assert.equal(result.selected, null);
+    const prior = empty(state);
+    assert.equal((await apply('plan', [change('index', 'writer-a')])).reasonCode, 'route-capability');
+    assert.deepEqual(empty(state), prior);
+    policy.routes[0].alias = 'required-model';
+    policy.assignments[0].roles[0].brief.requirements.localOnly = false;
+    policy.routes[0].local = false;
+    assert.equal((await apply('plan', [change('index', 'writer-a')])).reasonCode, 'route-policy');
+    policy.routes[0].local = true;
+    policy.routeAdmissions = {schemaVersion: 'factory-capability-route-admission/v1', sliceId: 'index',
+      admissions: [{role: 'writer-a', routeId: 'fixture-local', status: 'blocked', reasonCode: 'blocked-data-policy'}]};
+    assert.equal((await apply('plan', [change('index', 'writer-a')])).reasonCode, 'route-policy');
+    policy.routeAdmissions.admissions[0].status = 'ready';
+    assert.equal((await apply('plan', [change('index', 'writer-a')])).reasonCode, 'plan-reconciled');
+  }
+  {
+    const { state, policy, run, apply } = await setup('redistribution');
+    const template = policy.assignments[0];
+    policy.assignments = ['bundle', 'left', 'right', 'combined'].map(id => {
+      const permit = structuredClone(template);
+      permit.id = id;
+      for (const role of permit.roles) {
+        role.brief.id = id;
+        role.brief.writeBoundaries = id === 'left' || id === 'right' ? ['out/' + id] : ['out/left', 'out/right'];
+      }
+      return permit;
+    });
+    await apply('plan', [change('bundle', 'writer-a')]);
+    await run('roster-start', { expectedRevision: empty(state).revision, task: { id: 'bundle', owner: 'writer-a', generation: 1, expectedTaskRevision: 0 } });
+    policy.usage = [{id: 'bundle-first', taskId: 'bundle', generation: 1, routeRef: 'fixture-local', used: {seconds: 2, costMicros: 0, quota: 1, retries: 0}}];
+    json(policyPath, policy);
+    await run('roster-account', {expectedRevision: empty(state).revision, receiptId: 'bundle-first'});
+    await run('task', {expectedRevision: empty(state).revision, task: {id:'bundle', owner:'writer-a', expectedTaskRevision:1, generation:1,
+      action:'block', reason:'pending input', remaining:['check left'], evidence:['checked/header']}});
+    const retired = empty(state).tasks.find(t => t.id === 'bundle');
+    const observed = task => ({ task: task.id, owner: task.owner, taskRevision: task.revision, harness: task.harness,
+      fenced:true, effectsComplete:true, receipt:'fixture/quiesced/' + task.id, effects:[] });
+    policy.workers = [observed(retired)];
+    const budget = empty(state).lifecycle.assignments[0].budget;
+    const retire = (id, action) => ({id, action, retire:true, reason:'move unfinished work'});
+    const split = [retire('bundle','split'), change('left','writer-a','split'), change('right','writer-b','split')];
+    const left = { id:'left', evidence:['checked/header'], remaining:['check left'], budget:{...budget, seconds:14, quota:4, retries:0} };
+    const right = { id:'right', evidence:[], remaining:['pending input'], budget:{...budget, seconds:14, quota:4, retries:1} };
+    const allocations = { redistributions:[{from:['bundle'], to:[left, right]}] };
+    right.budget.quota++;
+    const prior = empty(state);
+    assert.equal((await apply('execute', split, allocations)).reasonCode, 'amendment-required');
+    assert.deepEqual(empty(state), prior);
+    right.budget.quota--;
+    assert.equal((await apply('execute', split, allocations)).reasonCode, 'transfer-applied');
+    const after = empty(state);
+    assert.deepEqual((await run('roster-context',{id:'left'})).evidence, left.evidence);
+    policy.workers = after.tasks.filter(t=>t.id === 'left' || t.id === 'right').map(observed);
+    const merge = [retire('left','merge'), retire('right','merge'), change('combined','writer-c','merge')];
+    const combined = { id:'combined', evidence:left.evidence, remaining:[...left.remaining,...right.remaining], budget };
+    assert.equal((await apply('execute', merge, {redistributions:[{from:['left','right'],to:[combined]}]})).reasonCode,'transfer-applied');
+    const packet = await run('roster-context',{id:'combined'});
+    assert.deepEqual(packet.remainingBudget,budget);
+    assert.deepEqual(packet.remaining,combined.remaining);
+    assert.deepEqual(packet.evidence,left.evidence);
+    assert.deepEqual(empty(state).events.find(e=>e.kind==='roster.usage'),prior.events.find(e=>e.kind==='roster.usage'));
+  }
   for (const c of cases.filter(c => c.checkpoint === 'discovery')) {
     const { state, policy, run } = await setup(c.id);
     policy.assignments = policy.assignments.slice(0, 1 + (c.input.independentQuestions ?? 0));
@@ -63,11 +198,15 @@ export async function qualifyCases(ctx) {
       ...draft,
       intentId: c.id,
       findings: ['findings/index.md'],
+      assumptions: ['The input uses fixture labels.'],
       openQuestions: ['Which labels remain unknown?'],
     });
     check(c.id, result);
     const recovered = await run('roster-context', { id: 'index' });
     assert.deepEqual(recovered.findings, ['findings/index.md']);
+    assert.deepEqual(recovered.origin, origin);
+    assert.deepEqual(recovered.assumptions, ['The input uses fixture labels.']);
+    assert.deepEqual(recovered.openQuestions, ['Which labels remain unknown?']);
     const st = empty(state);
     assert.ok(st.lifecycle.assignments.every(a => a.allowedEffects.every(e => e === 'own-findings')));
     assert.equal(st.lifecycle.openQuestions.length, 1);

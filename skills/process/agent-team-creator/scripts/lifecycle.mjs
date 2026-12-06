@@ -1,3 +1,4 @@
+import { redistribute } from './roster-lineage.mjs';
 import { readFileSync, realpathSync } from 'node:fs';
 import { projectFile } from './project-files.mjs';
 import { relative } from 'node:path';
@@ -107,7 +108,7 @@ function briefFor(state, requested, policy, project, checkpoint) {
             paths.some(p => p !== permit.findingsPath) ||
             rolePermit.discoveryReadOnly !== true))
         block('amendment-required', 'Limit discovery to read-only tools and the assigned findings artifact.');
-    const route = routeDecision(brief, policy, state.team);
+    const route = routeDecision(brief, policy, state);
     if (!route.selected)
         block(String(route.reasonCode), 'Select an eligible authorized route or revise the assignment within the existing policy.');
     const selected = object(route.selected, 'selected route');
@@ -189,7 +190,7 @@ async function provision(state, assignment, transaction) {
     checked.budget = remaining;
     const permit = named(policy.assignments, String(assignment.id), 'assignment');
     const role = named(permit.roles, String(assignment.owner), 'role');
-    const effective = routeDecision({ ...object(role.brief, 'brief'), budget: remaining }, policy, state.team);
+    const effective = routeDecision({ ...object(role.brief, 'brief'), budget: remaining }, policy, state);
     if (!strings(effective.eligible, 'eligible routes').includes(String(assignment.routeRef))) {
         const rejected = rows(effective.rejected, 'rejected routes').find(r => r.id === assignment.routeRef);
         block(String(rejected?.reasonCode ?? 'route-budget'), 'Refit the assignment and remaining budget before dispatch.');
@@ -203,7 +204,7 @@ async function provision(state, assignment, transaction) {
     });
     const receipts = await resolveSkills(project, assignment, policy, transaction);
     if (receipts.length)
-        recordEvent(state, 'roster.skills-observed', { taskId: assignment.id, receipts });
+        recordEvent(state, 'roster.skills-observed', { taskId: assignment.id, generation: assignment.generation, receipts });
 }
 export async function provisionChanged(before, state, transaction) {
     for (const a of bindings(state)) {
@@ -222,12 +223,23 @@ export async function admitTask(state, input, transaction) {
     const active = state.tasks.find(t => t.id === task.id);
     if (!active || active.revision !== task.expectedTaskRevision)
         block('stale-result', 'Re-read this assignment before dispatch.');
+    const previousAdmission = active.status === 'blocked' && state.events.some(e => e.kind === 'roster.admitted' && e.detail.taskId === active.id && e.detail.generation === assignment.generation);
+    if (previousAdmission) {
+        const policy = authority(text(state.lifecycle.project, 'project'), state.team.id);
+        const obs = observedTask(policy, active, state);
+        recordEvent(state, 'roster.redispatch-reconciled', {
+            taskId: active.id, generation: assignment.generation, workerReceipt: obs.receipt, effects: obs.effects,
+        });
+    }
     // Validate the ordinary start transition before project installation.
     taskAction(state, { ...task, action: 'start' });
-    await provision(state, assignment, transaction);
+    const admitted = named(state.lifecycle.assignments, active.id, 'assignment');
+    if (previousAdmission)
+        admitted.generation = integer(admitted.generation, 'generation') + 1;
+    await provision(state, admitted, transaction);
     recordEvent(state, 'roster.admitted', {
         taskId: task.id,
-        generation: assignment.generation,
+        generation: admitted.generation,
         owner: assignment.owner,
         routeRef: assignment.routeRef,
     });
@@ -318,7 +330,7 @@ export function contextFor(state, id) {
     const install = state.events
         .slice()
         .reverse()
-        .find(e => e.kind === 'roster.skills-observed' && e.detail.taskId === id);
+        .find(e => e.kind === 'roster.skills-observed' && e.detail.taskId === id && e.detail.generation === assignment.generation);
     return {
         teamId: state.team.id,
         rosterRevision: state.lifecycle.revision,
@@ -338,6 +350,9 @@ export function contextFor(state, id) {
         skillReceipts: install?.detail.receipts ?? [],
         sources: state.lifecycle.sources ?? [],
         findings: state.lifecycle.findings ?? [],
+        origin: state.lifecycle.origin ?? null,
+        assumptions: state.lifecycle.assumptions ?? [],
+        openQuestions: state.lifecycle.openQuestions ?? [],
     };
 }
 // Compare the next accepted capability assignments against the existing roster without launching work.
@@ -417,6 +432,9 @@ export function applyRoster(state, request) {
         throw Error('Unknown checkpoint');
     if (checkpoint === 'discovery' && state.lifecycle?.checkpoint && state.lifecycle.checkpoint !== 'discovery')
         block('revision-conflict', 'Use an execution reassessment for an existing plan.');
+    if (state.lifecycle?.checkpoint === 'execute' && checkpoint === 'plan')
+        block('revision-conflict', 'Apply live changes at the execution checkpoint.');
+    const liveRevision = state.lifecycle?.checkpoint === 'plan' || state.lifecycle?.checkpoint === 'execute';
     const project = realpathSync(text(request.project, 'project'));
     const policy = authority(project, state.team.id);
     if (state.lifecycle && state.lifecycle.project !== project)
@@ -440,9 +458,6 @@ export function applyRoster(state, request) {
     const touched = new Set(), receipts = [];
     for (const edit of edits) {
         const id = text(edit.id, 'assignment'), action = text(edit.action, 'action');
-        if (edit.supersedes &&
-            !strings(policy.approvedAmendments ?? [], 'approved amendments').includes(text(edit.supersedes, 'amendment reference')))
-            block('amendment-required', 'Resolve the proposed change through the existing amendment workflow.');
         if (touched.has(id))
             throw Error('Multiple edits for the same assignment');
         touched.add(id);
@@ -457,28 +472,46 @@ export function applyRoster(state, request) {
         if (retiring && !old)
             throw Error('Cannot retire an unknown assignment');
         const next = retiring ? null : briefFor(state, edit, policy, project, checkpoint);
+        let amendment;
+        if (edit.supersedes) {
+            const grants = Array.isArray(policy.approvedAmendments) ? policy.approvedAmendments : [];
+            const assignmentDigest = digest(canonical(next));
+            const matching = grants.filter((g) => !!g && typeof g === 'object' && !Array.isArray(g) && g.id === edit.supersedes &&
+                g.assignmentId === id && g.rosterRevision === request.expectedRosterRevision &&
+                g.action === action && g.owner === (next?.owner ?? old?.owner) &&
+                g.assignmentDigest === assignmentDigest);
+            if (matching.length !== 1)
+                block('amendment-required', 'Bind the approved amendment to this roster revision, assignment, action, owner and proposed assignment digest ' + assignmentDigest + '.');
+            amendment = matching[0];
+        }
         if ((action === 'add' && old) || (action === 'keep' && !old))
             throw Error('Action does not match current roster');
         if (old && next) {
             next.generation = old.generation;
-            if (!edit.supersedes) {
-                if (checkpoint === 'execute') {
+            if (!amendment) {
+                if (liveRevision || checkpoint === 'execute') {
                     const addedEffects = strings(next.allowedEffects, 'effects').filter(e => !strings(old.allowedEffects, 'granted effects').includes(e));
                     const addedTools = strings(next.allowedTools, 'tools').filter(t => !strings(old.allowedTools, 'granted tools').includes(t));
                     const widerScope = strings(next.writeBoundaries, 'boundaries').some(path => !strings(old.writeBoundaries, 'granted boundaries').some(prior => covers(prior, path)));
                     if (addedEffects.length || addedTools.length || widerScope)
                         block('amendment-required', 'Bind the approved permission or scope amendment before changing this live assignment.');
                 }
-                const budget = object(next.budget, 'proposed budget'), prior = object(old.budget, 'remaining budget');
-                const beforeUsage = state.events.filter(e => e.kind === 'roster.usage' && e.detail.taskId === id);
-                for (const field of spendFields) {
-                    const consumed = beforeUsage.reduce((n, e) => n + integer(object(e.detail.used, 'observed usage')[field], field), 0);
-                    if (integer(budget[field], field) > integer(prior[field], field) + consumed)
-                        block('amendment-required', 'Bind the authorized amendment for the increased resource ceiling.');
-                }
-                for (const field of spendFields)
-                    budget[field] = Math.min(integer(prior[field], field), integer(budget[field], field));
             }
+            // Preserve observed consumption across both ordinary revisions and explicit ceiling amendments.
+            const budget = object(next.budget, 'proposed budget');
+            const prior = object(old.budget, 'remaining budget');
+            const usage = state.events.filter(e => e.kind === 'roster.usage' && e.detail.taskId === id);
+            for (const field of spendFields) {
+                const consumed = usage.reduce((n, e) => n + integer(object(e.detail.used, 'observed usage')[field], field), 0);
+                const proposedCeiling = integer(budget[field], field);
+                const previousRemaining = integer(prior[field], field);
+                if (!amendment && proposedCeiling > previousRemaining + consumed)
+                    block('amendment-required', 'Bind the authorized amendment for the increased resource ceiling.');
+                const unspent = Math.max(0, proposedCeiling - consumed);
+                budget[field] = amendment?.remainingBudget ? unspent : Math.min(previousRemaining, unspent);
+            }
+            if (amendment?.remainingBudget !== undefined)
+                next.budget = { ...checkBudget(amendment.remainingBudget, budget) };
         }
         const identity = next ? deploymentIdentity(policy, text(next.routeRef, 'selected route')) : null;
         const deployed = deployments.get(id);
@@ -495,6 +528,11 @@ export function applyRoster(state, request) {
             block('amendment-required', 'Preview the changed brief, route, budget or skill as an explicit revision.');
         if (task) {
             if (['complete', 'cancelled'].includes(task.status)) {
+                if (old && retiring && state.events.some(e => e.detail.taskId === id &&
+                    e.detail.generation === old.generation && ['roster.admitted', 'roster.effect-reserved'].includes(e.kind))) {
+                    const obs = observedTask(policy, task, state);
+                    receipts.push({ task: id, workerReceipt: obs.receipt, effects: obs.effects });
+                }
                 if (!retiring)
                     block('revision-conflict', 'Preserve terminal evidence and create a separate assignment for follow-up work.');
             }
@@ -507,7 +545,7 @@ export function applyRoster(state, request) {
                 if (next) {
                     if (old) {
                         const remaining = object(old.budget, 'remaining budget'), proposed = object(next.budget, 'revised budget');
-                        if (!edit.supersedes)
+                        if (!amendment)
                             checkBudget(proposed, remaining);
                     }
                     task.owner = owner(state, next.owner);
@@ -542,6 +580,7 @@ export function applyRoster(state, request) {
             byId.delete(id);
     }
     const assignments = [...byId.values()];
+    redistribute(state, current, assignments, edits, request);
     checkConflicts(assignments);
     if (!assignments.length)
         block('amendment-required', 'Retain a lead or use the existing no-team path.');
@@ -589,6 +628,7 @@ export function applyRoster(state, request) {
         requestDigest: digest(canonical(request)),
         changes: edits,
         observations: receipts,
+        redistributions: request.redistributions ?? [],
         result,
     });
     return result;

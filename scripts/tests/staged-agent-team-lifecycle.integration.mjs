@@ -171,7 +171,7 @@ function request(checkpoint, changes) {
   };
 }
 const baseline = structuredClone(policy);
-let worker, upstream;
+let worker, siblingWorker, upstream;
 try {
   await exec('git', ['init', '-q', project], { env });
   writeFileSync(
@@ -235,6 +235,15 @@ try {
     },
   });
   st = read();
+  siblingWorker = spawn(process.execPath, ['-e',
+    "let sequence=0;process.on('message',()=>process.send({pid:process.pid,sequence:++sequence}));"
+  ], {cwd: project, env, stdio:['ignore','ignore','inherit','ipc']});
+  const tick = async () => {
+    const reply = once(siblingWorker, 'message');
+    siblingWorker.send('continue');
+    return (await reply)[0];
+  };
+  assert.deepEqual(await tick(), {pid:siblingWorker.pid, sequence:1});
   const sibling = st.tasks.find(t => t.id === 'labels'),
     siblingBinding = st.lifecycle.assignments.find(t => t.id === 'labels');
   const eventCount = st.events.length;
@@ -276,6 +285,7 @@ try {
   json(policyPath, policy);
   check('transfer', await call('roster-apply', swap));
   check('restart', await call('roster-apply', swap));
+  assert.deepEqual(await tick(), {pid:siblingWorker.pid, sequence:2});
   check('reused-intent', await call('roster-apply', { ...swap, goal: 'changed' }));
   check('stale-revision', await call('roster-apply', { ...swap, intentId: 'another' }));
   await assert.rejects(
@@ -427,8 +437,48 @@ try {
   brief.skills.pop();
   json(policyPath, policy);
   fetches = 0;
+  // Observe an actual rename, then terminate only this sandbox CLI. Exercise
+  // both sides of the durable state commit without a production crash switch.
+  const crashObserver = join(host, 'observe-rename.mjs');
+  writeFileSync(crashObserver, [
+    "import fs from 'node:fs';",
+    "import {syncBuiltinESMExports} from 'node:module';",
+    "const rename = fs.renameSync;",
+    "fs.renameSync = (from,to) => {rename(from,to); if (to === process.env.OBSERVED_DEST) process.kill(process.pid,'SIGKILL')};",
+    "syncBuiltinESMExports();",
+  ].join('\n'));
+  const receipt = join(project, '.agent-team/provisioning/codex-' + pin.id + '.json');
+  const projectSkill = join(project, '.agents/skills', pin.id);
+  async function interruptInstall(destination) {
+    const input = join(host,'interrupted-roster.json');
+    json(input,addPin);
+    const child = spawn(process.execPath, ['--import', crashObserver, cli, 'roster-apply','--input',input], {
+      env:{...env, OBSERVED_DEST:destination}, cwd:project, stdio:['ignore','ignore','inherit']
+    });
+    const [, signal] = await once(child,'exit');
+    assert.equal(signal,'SIGKILL');
+    const held = JSON.parse(readFileSync(state+'.lock','utf8'));
+    assert.equal(held.pid,child.pid);
+    assert.throws(()=>process.kill(held.pid,0),{code:'ESRCH'});
+    // Existing manual recovery procedure, restricted to our exited sandbox PID.
+    rmSync(state+'.lock');
+    assert.ok(existsSync(state+'.provisioning-pending'));
+  }
+  await interruptInstall(receipt);
+  assert.deepEqual(read(),beforeFailedBatch);
+  assert.ok(existsSync(projectSkill));
+  const staleRetry = {...addPin, expectedRevision:0, intentId:randomUUID()};
+  assert.equal((await call('roster-apply',staleRetry)).reasonCode,'revision-conflict');
+  assert.ok(!existsSync(projectSkill) && !existsSync(receipt));
+  assert.ok(!existsSync(state+'.provisioning-pending'));
+  fetches = 0;
+  await interruptInstall(state);
+  assert.equal(read().revision,beforeFailedBatch.revision+1);
+  assert.ok(existsSync(projectSkill));
   const change = await call('roster-apply', addPin);
-  assert.equal(change.reasonCode, 'transfer-applied', JSON.stringify(change));
+  assert.equal(change.reasonCode,'intent-replayed',JSON.stringify(change));
+  assert.ok(!existsSync(state+'.provisioning-pending'));
+  assert.ok(!existsSync(join(project,'.agent-team/provisioning',pin.id+'.lock')));
   policy.routes[0].modelRevision = 'fixture-v2';
   json(policyPath, policy);
   const beforeRemap = read();
@@ -485,6 +535,7 @@ try {
   console.log('PASS ' + observed.size + ' shared expectations, paired benefit and both bounded topologies');
 } finally {
   if (worker && worker.exitCode === null && !worker.killed) worker.kill();
+  if (siblingWorker && siblingWorker.exitCode === null && !siblingWorker.killed) siblingWorker.kill();
   if (upstream) await new Promise(resolve => upstream.close(resolve));
   rmSync(sandbox, { recursive: true, force: true });
 }

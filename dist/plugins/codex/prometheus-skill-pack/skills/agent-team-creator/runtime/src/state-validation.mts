@@ -155,6 +155,8 @@ export function validateMutation(before: TeamState, after: TeamState): void {
     for(const task of after.tasks){
       if(boundIds.has(task.id) || task.status!=='running')continue;
       const role=after.team.roles.find(r=>r.id===task.owner)!;
+      if (!role.owns.length && assignments.some(a => strings(a.writeBoundaries, 'managed boundaries').length))
+        throw Error('writer-conflict: map the running legacy task scope or adopt it as a bounded read-only assignment before dispatch');
       for(const owned of role.owns){
         const base=owned.split(/[*?[]/u)[0]!.replace(/\/+$/u,'').toLowerCase();
         if(assignments.some(a=>strings(a.writeBoundaries,'managed boundaries').some(p=>{

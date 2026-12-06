@@ -12,7 +12,7 @@ import { readState, initState, mutateState, mutateStateAsync, acceptStateHandoff
 import { applyIntentAsync } from './state.mjs';
 import { accountUsage, reserveEffect, applyRoster, assess, contextFor, discoveryDraft, planDiff, lifecycleDecision, provisionChanged, admitTask } from './lifecycle.mjs';
 import { authority, canonical, digest, named, routeDecision, LifecycleBlock } from './lifecycle-policy.mjs';
-import { skillPlan, stageCandidate, withProvisioning } from './assigned-skills.mjs';
+import { skillPlan, stageCandidate } from './assigned-skills.mjs';
 import { createHandoff } from './handoff.mjs';
 import { inspectHandoff } from './handoff-provenance.mjs';
 import { discoverModels, selectModel } from './models.mjs';
@@ -88,7 +88,7 @@ async function dispatch(command, input) {
             const project = text(input.project, 'project'), st = readState(stateFile(input)), policy = authority(project, st.team.id);
             const permit = named(policy.assignments, text(input.id, 'assignment id'), 'assignment');
             const role = named(permit.roles, text(input.owner, 'role'), 'role');
-            const brief = object(role.brief, 'authorized brief'), route = routeDecision(brief, policy, st.team);
+            const brief = object(role.brief, 'authorized brief'), route = routeDecision(brief, policy, st);
             const active = Array.isArray(st.lifecycle?.assignments) ? st.lifecycle.assignments.map(a => object(a, 'assignment')).find(a => a.id === input.id && a.owner === input.owner) : null;
             const routeRef = active?.routeRef ?? (route.selected ? object(route.selected, 'selected route').id : null);
             return { project, assignment: input.id, resolution: await skillPlan(project, { ...brief, routeRef }, policy) };
@@ -100,7 +100,7 @@ async function dispatch(command, input) {
         case 'roster-start': {
             const file = stateFile(input);
             try {
-                return await withProvisioning(tx => mutateStateAsync(file, revision(input), state => admitTask(state, input, tx)));
+                return await mutateStateAsync(file, revision(input), (state, tx) => admitTask(state, input, tx));
             }
             catch (error) {
                 if (error instanceof LifecycleBlock)
@@ -124,11 +124,11 @@ async function dispatch(command, input) {
                     const result = applyRoster(structuredClone(before), input);
                     return { ...result, decision: 'suggested' };
                 }
-                return await withProvisioning(tx => applyIntentAsync(file, revision(input), text(input.intentId, 'intent id'), digest(canonical(input)), async (state) => {
+                return await applyIntentAsync(file, revision(input), text(input.intentId, 'intent id'), digest(canonical(input)), async (state, tx) => {
                     const result = applyRoster(state, input);
                     await provisionChanged(before, state, tx);
                     return result;
-                }));
+                });
             }
             catch (error) {
                 if (error instanceof LifecycleBlock)
@@ -185,7 +185,7 @@ async function dispatch(command, input) {
                 const state = readState(stateFile(input)), policy = authority(text(input.project, 'project'), state.team.id);
                 const permit = named(policy.assignments, text(input.assignmentId, 'assignment id'), 'assignment');
                 const role = named(permit.roles, text(input.roleId, 'role'), 'role');
-                return routeDecision(object(role.brief, 'approved role brief'), policy, state.team);
+                return routeDecision(object(role.brief, 'approved role brief'), policy, state);
             }
             return selectModel(validateTeam(input.team), text(input.roleId, 'roleId'), strings(input.skills ?? [], 'skills'), (input.taskPolicy ?? {}), input.catalog);
         case 'memory-queue': return mutateState(stateFile(input), revision(input), state => { queueMemory(state, withQueueProject(object(input.entry, 'entry'))); });
