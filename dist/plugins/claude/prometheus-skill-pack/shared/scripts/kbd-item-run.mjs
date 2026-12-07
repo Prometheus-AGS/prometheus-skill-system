@@ -10,6 +10,10 @@
 //   kbd-item-run.mjs worklist --phase <id> [--compose <file>] [--views-only]
 //   kbd-item-run.mjs run      --phase <id> --item <scenarioId> [--grant <sha256> [--resume-zero-start]]
 //   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --entry <file> [--attempt <attemptId>]
+//   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --verdict <verdict> --attempted <text>
+//       --observed <text> --evidence <captured-output>... --source <project-file>... [--attempt <attemptId>]
+//       [--harness <name> --harness-version <version> --model <name>]
+//       [--budget-source <text> --budget <dimension>=<measured|estimate>:<value>...]
 //   kbd-item-run.mjs record   --phase <id> --item <scenarioId> --receipt <checkerGateId> [--reviewer-judgment <file>] [--budget-file <file>]
 //   kbd-item-run.mjs settle   --phase <id> --item <scenarioId> --reason <text> [--gate <gateId>]
 //   Every form accepts --project <dir>.
@@ -25,17 +29,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { preserveZeroStart } from './lib/kbd-worklist-zero-start.mjs';
+import { decideExecution, executionMode, recordExecutionDecision } from './lib/vlbv-execution-gate.mjs';
+import { classicItemEntries, eligibleRepair } from './lib/kbd-owner-decision.mjs';
 import {
   ATTEMPT_SCHEMA, CLOSURE_INPUT, LEDGER_DIR, OBSERVATION_SCHEMA, VERDICTS, composeEvidence, candidateDispatchBlocked, deriveWorklist, gateId,
   focusedAttemptSelection, focusedBindingBlocker, focusedCommands, focusedGrantFor, focusedInputBlocker,
-  focusedPassBlocker, focusedReceiptFor, focusedRecoveryBlocker, focusedSourceDigestMatches, frozenRepairApproval,
-  hashFile, isDigest, isSafeId, prerequisiteMarker, readJson, readLedger, receiptFor, renderLines, repairAttemptCount, selectCommands,
-  sha256, spentAuthorizations, stableJson, supportsItems, writeAtomic, writeViews,
+  focusedPassBlocker, focusedReceiptFor, focusedRecoveryBlocker, focusedSourceDigestMatches,
+  hashFile, isDigest, isSafeId, prerequisiteMarker, readJson, readLedger, receiptFor, renderLines, selectCommands,
+  sha256, stableJson, supportsItems, writeAtomic, writeViews, legacyControlComparison,
 } from './lib/kbd-worklist.mjs';
 
 const EXIT = { ok: 0, usage: 1, refused: 2, state: 3, open: 8 };
 const GATE_JSON_MARKER = '{\n  "gateId": "';
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+const methodModule = ['skills/process/kbd-process-orchestrator', 'skills/kbd-process-orchestrator']
+  .map(skill => new URL(`../../${skill}/shared/method-context.mjs`, import.meta.url)).find(url => fs.existsSync(url));
+const discoverMethod = methodModule ? (await import(methodModule)).discoverMethodContext : null;
 
 const argv = process.argv.slice(2);
 const command = argv[0];
@@ -44,12 +53,31 @@ const opt = name => {
   return index >= 0 ? argv[index + 1] : undefined;
 };
 const flag = name => argv.includes(name);
+const controlled = command === 'run' || command === 'record';
+let control;
+let diagnosed = false;
+
+function checkControl(authorized, nextAction, state = control?.state, reportOnly = false) {
+  if (!control) return;
+  const { mode, phase, directory } = control;
+  const result = decideExecution({ mode, phase, state, action: command + ':' + opt('--item'), authorized, nextAction });
+  if (result.record) {
+    try { recordExecutionDecision(directory, result); }
+    catch (error) { process.stderr.write(`EXECUTION-GATE audit storage unavailable: ${error.message}\n`); }
+    process.stderr.write(`EXECUTION-GATE ${result.decision.toUpperCase()} phase=${phase} state=${state} action=${result.action} mode=${mode} reason=${result.reason} next=${nextAction}\n`);
+    if (result.reason === 'authority-required') diagnosed = true;
+  }
+  if (result.decision === 'refuse' && !reportOnly) process.exit(EXIT.refused);
+}
+
 const fail = (code, message) => {
+  if (control && code === EXIT.state && !diagnosed) checkControl(false, 'Restore canonical state: ' + message, 'unknown');
   process.stderr.write(`kbd-item-run: ${message}\n`);
   process.exit(code);
 };
 const refuse = message => {
   process.stdout.write(`REFUSED ${message}\n`);
+  if (control && !diagnosed) checkControl(false, message);
   process.exit(EXIT.refused);
 };
 
@@ -100,20 +128,43 @@ const hasFocusedAttempts = ledger => Object.values(ledger.attempts).some(entries
 /** Canonical status, binding, verified bound snapshot, ledger and classic results for one phase. */
 function loadContext(phase, requireFocus = false) {
   const root = projectRoot();
+  if (controlled) {
+    control = { phase, directory: path.join(root, '.kbd-orchestrator'), state: 'unknown', mode: executionMode(root) };
+  }
   const canonical = kbdJson(root, ['status', '--json'], 'canonical status');
   const disposition = kbdJson(root, ['phase', 'disposition', '--id', phase, '--json'], `disposition of ${phase}`);
   const binding = disposition.binding;
-  if (!binding?.contractDigest) fail(EXIT.state, `phase ${phase} is not contract-bound`);
   const helper = fileURLToPath(new URL('./lib/kbd-phase-directory.mjs', import.meta.url));
   const directory = spawnSync(process.execPath, [helper, root, phase], { input: JSON.stringify(canonical), encoding: 'utf8' });
   if (directory.status !== 0) fail(EXIT.state, directory.stderr?.trim() || 'cannot resolve the registered phase directory');
   const phaseDir = directory.stdout.trimEnd();
   const base = { root, phase, status: canonical, disposition, binding, phaseDir };
+  if (controlled) {
+    const changes = Object.values(canonical.phases?.[phase]?.changes ?? {});
+    control.directory = phaseDir;
+    control.state = changes.length && changes.every(change => change.implementationStatus === 'complete') ? 'ready' : 'generation';
+    if (discoverMethod && Object.values(canonical.decisions ?? {}).some(decision => decision.summary?.startsWith('KBD-METHOD '))) {
+      try {
+        const method = discoverMethod({ project: root, phase, canonicalStatus: canonical, disposition });
+        control.mode = executionMode(root, method);
+      } catch (error) {
+        checkControl(false, 'Restore method references: ' + error.message, 'unknown');
+      }
+    }
+  }
+  if (!binding?.contractDigest) {
+    const next = `Adopt a contract for phase ${phase} before requesting boundary authority`;
+    if (controlled) checkControl(false, next);
+    fail(controlled ? EXIT.refused : EXIT.state, next);
+  }
   const journalOperation = ['worklist', 'record', 'close-admitted'].includes(command);
   if (binding.scenarioAdmission != null && journalOperation) return { ...base, journal: true };
   const snapshotFile = path.join(phaseDir, 'adopted', `${binding.contractDigest}.json`);
   if (hashFile(snapshotFile) !== binding.contractDigest) fail(EXIT.state, `bound snapshot ${snapshotFile} does not hash to the bound digest`);
-  const snapshot = readJson(snapshotFile);
+  let snapshot;
+  try { snapshot = readJson(snapshotFile); }
+  catch (error) { fail(EXIT.state, `cannot read bound snapshot: ${error.message}`); }
+  if (controlled && snapshot.status?.implementationComplete !== true) control.state = 'generation';
   const journal = Object.hasOwn(snapshot, 'scenarioAdmission') || binding.scenarioAdmission != null;
   if (journal && journalOperation) return { ...base, journal };
   const classicFile = path.join(phaseDir, 'boundary-results.json');
@@ -160,6 +211,10 @@ function mutate(context, args) {
   process.stdout.write(result.stdout ?? '');
   process.stderr.write(result.stderr ?? '');
   if (result.status === 0) return;
+  if (command === 'record' && !diagnosed) {
+    if (result.error || result.status === null) checkControl(false, 'Reread phase readiness after uncertain admission', 'unknown', true);
+    else checkControl(false, 'Consult phase readiness and submit the checker receipt for the selected item', control.state, true);
+  }
   if (result.error) process.stderr.write(result.error.message + '\n');
   if (result.status !== 7) process.stderr.write(JSON.stringify(readiness(context)) + '\n');
   process.exit(result.status ?? EXIT.state);
@@ -259,33 +314,11 @@ function authorizationEvents(context) {
   return Array.isArray(record.events) ? record.events : [];
 }
 
-function repairCeiling(snapshot) {
-  const budgets = snapshot.budgets ?? {};
-  const extensions = Array.isArray(budgets.extensions) ? budgets.extensions : [];
-  const resulting = extensions.map(extension => extension.resultingCeilings).filter(Boolean).at(-1);
-  if (resulting) return resulting.repairAttempts ?? 0;
-  return (budgets.repairAttempts ?? 0) + extensions.reduce((sum, extension) => sum + (extension.repairAttempts ?? 0), 0);
-}
-
-function requireRepairApproval(context, scenarioId, event, view) {
-  if (!context.status.validationFreeze) return;
-  if (event.item !== scenarioId) refuse(`${scenarioId}: frozen B5 needs an exact same-item authorization`);
-  const proof = frozenRepairApproval({ ...context, scenarioId, authorizer: event.authorizer, readiness: view });
-  if (!proof.approval) refuse(`${scenarioId}: ${proof.reason}`);
-  if (stableJson(proof.approval) !== stableJson(event.validationRepair)) {
-    refuse(`${scenarioId}: the B5 event does not match the current signed repair and failed gate`);
-  }
-}
-
-const repairForItem = (context, scenarioId, event) => event.boundary === 'B5' && (context.status.validationFreeze
-  ? event.item === scenarioId && event.validationRepair : !event.item || event.item === scenarioId);
-
 /** The authorization event that permits this attempt, or a refusal. */
 function authorize(context, scenarioId, view) {
   const events = authorizationEvents(context).filter(event => event.contractDigest === context.binding.contractDigest);
-  const attempts = (context.ledger.attempts[scenarioId] ?? []).filter(entry => !entry.name.startsWith('focused-'));
-  const classicEntry = (context.classic?.scenarios ?? []).some(entry => entry.id === scenarioId || String(entry.id).startsWith(`${scenarioId}-`));
-  if (!attempts.length && !classicEntry && view?.nextAction !== 'repair') {
+  const classicEntry = classicItemEntries(context.classic, context.binding, scenarioId).length > 0;
+  if (!(context.ledger.attempts[scenarioId]?.length) && !classicEntry && view?.nextAction !== 'repair') {
     const event = events.find(candidate => candidate.boundary === 'B4');
     if (!event) refuse(`${scenarioId}: no B4 authorization for bound contract ${context.binding.contractDigest}; record it with kbd-boundary-authorize.mjs`);
     const changes = Object.values(context.status.phases?.[context.phase]?.changes ?? {});
@@ -294,19 +327,9 @@ function authorize(context, scenarioId, view) {
     if (context.snapshot.status?.implementationComplete !== true) refuse(`${scenarioId}: B4 needs the bound contract amended to implementationComplete`);
     return { boundary: 'B4', event };
   }
-  const lastAt = attempts.length
-    ? attempts.at(-1).attempt?.createdAt ?? new Date(0).toISOString()
-    : classicEntry ? fs.statSync(context.classicFile).mtime.toISOString() : new Date(0).toISOString();
-  // One B5 event backs one rerun: an event already recorded on any attempt is spent.
-  const spent = spentAuthorizations(context.ledger);
-  const event = events.filter(candidate => repairForItem(context, scenarioId, candidate))
-    .find(candidate => candidate.authorizedAt > lastAt && !spent.has(sha256(JSON.stringify(candidate))));
-  if (!event) refuse(`${scenarioId}: a rerun is a B5 repair and needs an owner B5 authorization newer than ${lastAt} that no other rerun has used (kbd-boundary-authorize.mjs --boundary B5 --item ${scenarioId})`);
-  requireRepairApproval(context, scenarioId, event, view);
-  const used = repairAttemptCount(context.ledger);
-  const ceiling = repairCeiling(context.snapshot);
-  if (used >= ceiling) refuse(`${scenarioId}: repair budget exhausted (${used} of ${ceiling} repairAttempts used)`);
-  return { boundary: 'B5', event };
+  const repair = eligibleRepair(context, scenarioId, view);
+  if (!repair.event) refuse(`${scenarioId}: ${repair.reason}`);
+  return { boundary: 'B5', event: repair.event };
 }
 
 function candidateIdentity(root) {
@@ -397,6 +420,7 @@ function runFocused(context, scenarioId, digest) {
   }
   const changed = focusedInputBlocker(record);
   if (changed) refuse(`${scenarioId}: ${changed}`);
+  checkControl(true, 'Dispatch only the commands bound to this signed focused grant');
 
   const name = `focused-${digest}`;
   const attemptDir = path.join(context.phaseDir, LEDGER_DIR, scenarioId, name);
@@ -463,6 +487,12 @@ function runItem() {
   if (!phase || !scenarioId) fail(EXIT.usage, 'run needs --phase <id> --item <scenarioId>');
   if (flag('--grant') && !isDigest(grant)) fail(EXIT.usage, '--grant requires a focused SHA-256 digest');
   const context = loadContext(phase, grant !== undefined);
+  // A signed focus or B5 can cover a bounded item before parent completion.
+  // Both still pass through the exact native/legacy authority check below.
+  if (control.state === 'generation' && !grant && !context.status.validationFreeze &&
+      !eligibleRepair(context, scenarioId).event) {
+    checkControl(false, 'Continue authorized generation; complete and bind production before requesting B4');
+  }
   requireItems(context);
   if (context.status.activePath?.phaseId !== phase) refuse(`phase ${phase} is not the active phase; gates record against the active phase`);
   const selected = requireScenario(context, scenarioId);
@@ -471,6 +501,7 @@ function runItem() {
   if (view) {
     if (view.selectedId !== scenarioId || !['dispatch', 'repair'].includes(view.nextAction)) {
       printView(view);
+      checkControl(false, `Follow canonical readiness: ${view.nextAction} for ${view.selectedId ?? phase}`);
       process.exit(EXIT.refused);
     }
     if (view.nextAction === 'repair') {
@@ -495,10 +526,16 @@ function runItem() {
   if (grant) return runFocused(context, scenarioId, grant);
   if (!selected.scenario.length || !selected.control) refuse(`${scenarioId}: the bound packet has no scenario command or no negative control for it`);
   const authority = authorize(context, scenarioId, view);
+  checkControl(true, `Dispatch the authorized ${authority.boundary} item`);
   const candidate = candidateIdentity(context.root);
 
   const sequence = (context.ledger.attempts[scenarioId] ?? []).length + 1;
-  const attemptId = sha256([phase, scenarioId, sha256(JSON.stringify(authority.event)), sequence, context.status.revision].join('\0'));
+  const repairProof = authority.event.ownerApproval?.manifest ?? authority.event.validationRepair?.authoritySha256;
+  // A signed repair for the same failure can start once even if two sessions
+  // read different revisions or the authority event is submitted twice.
+  const attemptId = authority.boundary === 'B5'
+    ? sha256([phase, scenarioId, 'B5', repairProof].join('\0'))
+    : sha256([phase, scenarioId, sha256(JSON.stringify(authority.event)), sequence, context.status.revision].join('\0'));
   const name = `${String(sequence).padStart(4, '0')}-${attemptId.slice(0, 12)}`;
   const attemptDir = path.join(context.phaseDir, LEDGER_DIR, scenarioId, name);
   fs.mkdirSync(path.dirname(attemptDir), { recursive: true });
@@ -564,17 +601,87 @@ function findAttempt(context, scenarioId, attemptId) {
   return entry;
 }
 
+// Resolve only real project files. The writer, rather than the recording
+// model, computes the digests of the sources cited on the command line.
+function observationFromFlags(root) {
+  const values = name => argv.flatMap((word, index) => {
+    if (word !== name) return [];
+    const value = argv[index + 1];
+    if (!value || value.startsWith('--')) fail(EXIT.usage, `${name} requires a value`);
+    return [value];
+  });
+  const sources = values('--source').map(input => {
+    const relative = path.relative(root, path.resolve(root, input));
+    const file = path.join(root, relative);
+    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+      || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()
+      || fs.realpathSync(file) !== path.join(fs.realpathSync(root), relative)) {
+      refuse(`--source must name a regular project file: ${input}`);
+    }
+    const digest = hashFile(file);
+    if (!digest) refuse(`cannot hash --source ${input}`);
+    return [relative, digest];
+  });
+  const scalar = name => {
+    const result = values(name);
+    if (result.length !== 1) fail(EXIT.usage, `record needs exactly one ${name}`);
+    return result[0];
+  };
+  const entry = { status: scalar('--verdict'), attempted: scalar('--attempted'), observed: scalar('--observed'),
+    evidence: values('--evidence'), sourceDigests: Object.fromEntries(sources) };
+  if (['--harness', '--harness-version', '--model'].some(flag)) {
+    entry.executedBy = { harness: scalar('--harness'), version: scalar('--harness-version'), model: scalar('--model') };
+  }
+  if (flag('--budget') || flag('--budget-source')) {
+    const meters = new Map();
+    for (const meter of values('--budget')) {
+      const match = /^(timeMinutes|toolCalls|repairAttempts|noProgress|tokens)=(measured|estimate):(\d+)$/.exec(meter);
+      if (!match || !Number.isSafeInteger(Number(match[3])) || meters.has(match[1])) {
+        fail(EXIT.usage, 'each --budget must name a distinct dimension, class, and nonnegative integer');
+      }
+      meters.set(match[1], { class: match[2], value: Number(match[3]) });
+    }
+    entry.budgetConsumption = { source: scalar('--budget-source'), values: Object.fromEntries(meters) };
+  }
+  return entry;
+}
+
 function recordObservation() {
   const phase = opt('--phase');
   const scenarioId = opt('--item');
   const entryFile = opt('--entry');
   if (!phase || !scenarioId) fail(EXIT.usage, 'record needs --phase <id> --item <scenarioId>');
   const context = loadContext(phase);
-  if (context.journal) return admitReceipt(context, scenarioId);
-  if (!entryFile) fail(EXIT.usage, 'legacy recording needs --entry <file>');
+  const observationFlags = ['--verdict', '--attempted', '--observed', '--source', '--evidence', '--harness',
+    '--harness-version', '--model', '--budget', '--budget-source'].some(flag);
+  if (context.journal) {
+    if (observationFlags) refuse('journal admission requires the exact checker receipt; a supplied verdict has no authority');
+    const receipt = opt('--receipt');
+    const ledger = context.status.scenarioLedger;
+    const start = ledger?.starts?.[receipt];
+    const recorded = ledger?.decisions?.[phase]?.[scenarioId];
+    const authorized = Boolean(receipt && ((start?.phaseId === phase && start.scenarioId === scenarioId &&
+      start.receipt?.gateId === receipt && start.contractDigest === context.binding.contractDigest) ||
+      (recorded?.receiptId === receipt && recorded.contractDigest === context.binding.contractDigest)));
+    // Older status projections can omit receipt history. Native admission remains
+    // authoritative on such a projection, including exact historical replays.
+    checkControl(authorized, 'Submit the exact retained checker receipt for this scenario', ledger ? control.state : 'unknown');
+    return admitReceipt(context, scenarioId);
+  }
+  if (entryFile && observationFlags) fail(EXIT.usage, 'choose observation flags or --entry, not both');
+  if (!entryFile && !observationFlags) fail(EXIT.usage, 'legacy recording needs --verdict and evidence flags, or --entry <file>');
   requireItems(context);
   requireScenario(context, scenarioId);
   const { attempt, dir, observation } = findAttempt(context, scenarioId, opt('--attempt'));
+  if (!attempt.focusedGrantSha256) {
+    const original = attempt.authorization;
+    const event = authorizationEvents(context).find(candidate => sha256(JSON.stringify(candidate)) === original?.sha256);
+    if (!event || event.contractDigest !== attempt.contractDigest || event.boundary !== attempt.boundary ||
+        event.authorizedAt > attempt.createdAt || (event.boundary === 'B5' &&
+        (event.item !== scenarioId || !(event.validationRepair || event.ownerApproval)))) {
+      refuse(`${scenarioId}: retrieve the boundary event that authorized this attempt before recording its evidence`);
+    }
+  }
   let focused;
   if (attempt.focusedGrantSha256 !== undefined) {
     try {
@@ -587,9 +694,10 @@ function recordObservation() {
   }
   if (observation || fs.existsSync(path.join(dir, 'observation.json'))) refuse(`${scenarioId}: attempt ${attempt.attemptId} already has an observation; observations are never rewritten`);
   if (attempt.state !== 'dispatched') refuse(`${scenarioId}: attempt ${attempt.attemptId} is unsettled`);
+  checkControl(true, 'Record the observed verdict against this authorized attempt');
   let entry;
   try {
-    entry = readJson(path.resolve(entryFile));
+    entry = entryFile ? readJson(path.resolve(entryFile)) : observationFromFlags(context.root);
   } catch (error) {
     fail(EXIT.usage, `cannot read entry ${entryFile}: ${error.message}`);
   }
@@ -612,6 +720,7 @@ function recordObservation() {
     const matches = focused ? focusedSourceDigestMatches(context.root, source, digest) : hashFile(path.join(context.root, source)) === digest;
     if (!matches) refuse(`source digest for ${source} does not match the file on disk`);
   }
+  let controlComparison;
   if (entry.status === 'PASS') {
     let commands;
     if (focused) {
@@ -624,6 +733,12 @@ function recordObservation() {
       commands = [...selected.scenario, selected.control];
     }
     const ran = new Map(attempt.commands.map(facts => [facts.commandId, facts]));
+    const rejection = context.snapshot.scenarioMatrix.find(s => s.id === scenarioId).negativeControl;
+    const control = commands.find(c => c?.id === rejection.commandRef && c.kind === 'negativeControl');
+    controlComparison = legacyControlComparison(context.status, attempt, control, rejection.expectedExit);
+    if (!controlComparison?.matched) {
+      refuse('PASS refused: the exact control receipt must match its adopted negativeControl.expectedExit; output predicates require native scenario admission');
+    }
     for (const required of commands) {
       const facts = ran.get(required.id);
       if (!facts?.gateId || facts.outcome === 'blocked' || facts.outcome === 'unknown') refuse(`PASS refused: ${required.id} has no finished gate receipt`);
@@ -631,14 +746,28 @@ function recordObservation() {
       if (!cited.includes(facts.stdout.path) && !cited.includes(facts.stderr.path)) refuse(`PASS refused: evidence does not cite the output of ${required.id}`);
     }
   }
-  writeAtomic(path.join(dir, 'observation.json'), stableJson({
-    schema: OBSERVATION_SCHEMA, attemptId: attempt.attemptId, recordedAt: new Date().toISOString(),
-    entry: { id: scenarioId, status: entry.status, attempted: entry.attempted, observed: entry.observed,
-      evidence: evidenceFiles.map(file => `${file.path} sha256:${file.sha256}`).join('; ') },
-    evidenceFiles, sourceDigests: entry.sourceDigests,
-    budgetConsumption: entry.budgetConsumption ?? { source: 'not reported', values: {} },
-    ...(entry.executedBy ? { executedBy: entry.executedBy } : {}),
-  }));
+  // Publish once even if two callers record the same attempt concurrently.
+  // The hard link publishes complete bytes with no overwrite window.
+  const temporary = fs.mkdtempSync(path.join(dir, '.record-'));
+  const staged = path.join(temporary, 'observation.json');
+  let conflict = false;
+  try {
+    fs.writeFileSync(staged, stableJson({
+      schema: OBSERVATION_SCHEMA, attemptId: attempt.attemptId, recordedAt: new Date().toISOString(),
+      entry: { id: scenarioId, status: entry.status, attempted: entry.attempted, observed: entry.observed,
+        evidence: evidenceFiles.map(file => `${file.path} sha256:${file.sha256}`).join('; ') },
+      evidenceFiles, sourceDigests: entry.sourceDigests, ...(controlComparison ? {controlComparison} : {}),
+      budgetConsumption: entry.budgetConsumption ?? { source: 'not reported', values: {} },
+      ...(entry.executedBy ? { executedBy: entry.executedBy } : {}),
+    }));
+    fs.linkSync(staged, path.join(dir, 'observation.json'));
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    conflict = true;
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+  if (conflict) refuse(`${scenarioId}: attempt ${attempt.attemptId} already has an observation`);
   process.stdout.write(`RECORDED phase=${phase} item=${scenarioId} attempt=${attempt.attemptId} status=${entry.status}\n`);
   showWorklist(context);
 }
@@ -683,11 +812,9 @@ function settle() {
   if (attempt.state === 'dispatched' && !active.length) refuse(`${scenarioId}: attempt ${attempt.attemptId} is not unsettled`);
   const wanted = opt('--gate');
   if (wanted && !active.some(gate => gate.id === wanted)) refuse(`${scenarioId}: gate ${wanted} is not an unsettled start of this attempt`);
-  const event = authorizationEvents(context).filter(candidate => candidate.contractDigest === context.binding.contractDigest
-    && repairForItem(context, scenarioId, candidate))
-    .find(candidate => candidate.authorizedAt > attempt.createdAt);
-  if (!event) refuse(`${scenarioId}: settling a lost run needs an owner B5 authorization newer than ${attempt.createdAt}`);
-  requireRepairApproval(context, scenarioId, event);
+  const repair = eligibleRepair(context, scenarioId, context.journal ? readiness(context) : null);
+  if (!repair.event) refuse(`${scenarioId}: ${repair.reason}`);
+  const event = repair.event;
   const settledGates = [];
   for (const gate of active) {
     const out = kbd(context.root, ['gate', 'settle', '--id', gate.id, '--reason', reason.trim()]);

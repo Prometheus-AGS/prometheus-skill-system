@@ -66,6 +66,15 @@ else
   exit 0
 fi
 
+# Source and installed packs place the matrix beside shared/scripts. A partial
+# installation (or no Node runtime) still receives the full standing rule.
+matrix="$(dirname "${BASH_SOURCE[0]}")/../harnesses/capability-matrix.mjs"
+if [ -r "$matrix" ] && command -v node >/dev/null 2>&1; then
+  if rules="$(node "$matrix" rules --harness "${PROMETHEUS_HARNESS:-}" --model "${PROMETHEUS_MODEL:-}" 2>/dev/null)" && [ -n "$rules" ]; then
+    printf '%s\n%s\n' "$scope" "$rules"
+    exit 0
+  fi
+fi
 cat <<RULE
 ${scope}
 Applies whenever you test, build, lint, type-check or otherwise validate code written in this session, unless the operator names a different method.

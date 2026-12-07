@@ -274,6 +274,11 @@
           "type": "integer",
           "minimum": 1
         },
+        "firstRunFailures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Owner-selected ceiling for distinct first-run failures. Required at new adoption. Historical bindings may omit it."
+        },
         "repairAttempts": {
           "type": "integer",
           "minimum": 0

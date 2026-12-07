@@ -38,7 +38,7 @@ How elicitation works on each AI platform:
 | **Claude Code** | `AskUserQuestion` built-in tool | Synchronous — no checkpoint file needed | Immediate; optionally write `result.json` for audit trail, then call `pmpo-elicit-resume.sh` |
 | **Codex CLI** | `request-prompt.txt` displayed after agent stops | Async file-based | User writes `result.json`; re-invoke `codex` to continue |
 | **OpenCode** | `update_goal` tool surfaces question in goal state | Async file-based | Next agent tick polls `result.json` |
-| **Kimi Code** | `kbd-goal-check` detects `pending_elicitation` in `goal.json`; queues response step | Async file-based | `kbd-goal-check` reads `result.json`, unblocks `/goal next` queue |
+| **Kimi Code** | `kbd-goal-check` records STOP AWAITING_OWNER for pending elicitation | Async file-based | `kbd-goal-check` runs after owner resolution and allows a successor only on CONTINUE |
 | **Zed (standalone)** | `request-prompt.txt` in workspace; background task paused | Async file-based | User writes `result.json`; re-arm the background task |
 | **Zed (ACP-connected)** | Delegates to the connected agent's native UI | Depends on connected agent | Depends on connected agent |
 

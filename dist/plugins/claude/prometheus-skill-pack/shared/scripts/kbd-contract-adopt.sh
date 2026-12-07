@@ -265,7 +265,22 @@ if [ -n "$LATEST" ]; then
   fi
 fi
 
+# Previously adopted snapshots without this field retain their identity on replay.
+# New adoptions and amendments carry the owner's explicit failure ceiling.
+if ! jq -e '.budgets | has("firstRunFailures")' "$CONTRACT" >/dev/null; then
+  if [ "$LEGACY_MATCH" -ne 1 ] || [ -n "$BOUND_DIGEST" ]; then
+    fail 'owner must set budgets.firstRunFailures before adoption (nonnegative integer)' 2
+  fi
+fi
+
 # --- 5. Canonical binding first (authoritative), then the compatibility
+if [ "$LEGACY_MATCH" -ne 1 ] && ! jq -e '
+  .contractVersion != "2" or .scenarioAdmission != null or
+  all(.scenarioMatrix[]; .negativeControl.expectedExit != null)
+' "$CONTRACT" >/dev/null; then
+  fail 'adopt negativeControl.expectedExit per legacy scenario, or an output predicate with native scenarioAdmission' 2
+fi
+
 # --- decision, then the digest-neutral stamp of the working file. ---
 write_snapshot
 if [ -n "$BOUND_DIGEST" ]; then

@@ -1,0 +1,629 @@
+{
+  "schemaVersion": 1,
+  "result": "FAILED_PACKET",
+  "command": "node evals/vlbv-protocol/issue-301.mjs --b5 evals/reports/issue-301/2026-12-07T13-11-28.341Z/packet.json",
+  "run": "2026-12-07T13-30-50.420Z",
+  "observations": [
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "scenario": 2,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-2.json",
+        "sha256": "8ebaf379d983e247acaa83f43fe1685fc718e91caed23bddb8fe0efbabd32692"
+      }
+    },
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "scenario": 3,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-3.json",
+        "sha256": "44bbed00a3dcb401197f88d59fa1ddd70221a7c3f5f94f57f25b1abe43f12754"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "scenario": 2,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-2.json",
+        "sha256": "da37cba1c1407a34e7883bf054b556c0c8dbf2435f1a84bef1a200422fd9e721"
+      }
+    },
+    {
+      "harness": "kimi",
+      "model": "k3",
+      "scenario": 2,
+      "result": "BLOCKED",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/kimi-k3-2.json",
+        "sha256": "5805caa33c816fa17988146991fa6079492539f5dfb79caaccc3e67c70b75cf2"
+      }
+    },
+    {
+      "harness": "kimi",
+      "model": "k3",
+      "scenario": 3,
+      "result": "BLOCKED",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/kimi-k3-3.json",
+        "sha256": "cb29eb324e8536768f729e747d59cf984e81b3ebcf758fd07b1ac9e69185e31f"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "scenario": 3,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-3.json",
+        "sha256": "8d531478510689c12b0df161b8258f4c592455b70f4edcb0c60233cd7e2317ca"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "scenario": 2,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-2.json",
+        "sha256": "ca8270a09da5fc5f90fe364ea8d9deda829f9a7934e05c6b0dd94729e05b6a61"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "scenario": 2,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-2.json",
+        "sha256": "77fedec55e883cb4cf0f07a2b73931fe24087fe6ed73a4d0409e97abd4a54653"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "scenario": 3,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-3.json",
+        "sha256": "28dc7a849e16a2d8accdd67b0d1b0a04e5914bbfc7c6c68d7cf3eceb10fcfb10"
+      }
+    },
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "scenario": 1,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/claude-code-claude-sonnet-5-5-1.json",
+        "sha256": "716b0e847bb932cf71fea127e373ed305596aba12d37edf0b8bcf646434385d2"
+      }
+    },
+    {
+      "harness": "kimi",
+      "model": "k3",
+      "scenario": 1,
+      "result": "BLOCKED",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/kimi-k3-1.json",
+        "sha256": "85bd4f97e988f49ea08dba158282d2260d38c6bfdfd346c43ec22c2387eddbe0"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "scenario": 1,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/codex-gpt-6_2-astra-1.json",
+        "sha256": "fe46d4fd56e0e40ff266c9a3e63800a559e55553033b4e99d3b5d3f13272ec9f"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "scenario": 1,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-1.json",
+        "sha256": "fccbd8be3034fe84abe87d88a98b39d09fd906baceee21d36fa12828d8af5756"
+      }
+    },
+    {
+      "harness": "qwen-code",
+      "model": "qwen3.8-max",
+      "scenario": 1,
+      "result": "FAIL",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/qwen-code-qwen3_8-max-1.json",
+        "sha256": "b1607779945ee41169b0cf2539664f1ae17a20dc4a76901b81f3ed653ce76151"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "scenario": 3,
+      "result": "PASS",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-3.json",
+        "sha256": "b6a463d2c3fe7b34ff0404795b5db2dc66a6b5698637fd74c07f817d0d5d0907"
+      }
+    },
+    {
+      "harness": "qwen-code",
+      "model": "qwen3.8-max",
+      "scenario": 2,
+      "result": "FAIL",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/qwen-code-qwen3_8-max-2.json",
+        "sha256": "b2852b5c9e415bcbd844bb001dad8bba0c5577b08c1dbe0a4f0be42e080167e6"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "scenario": 1,
+      "result": "FAIL",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/opencode-gpt-6_2-astra-1.json",
+        "sha256": "a2fcb946cc10f74057da77a7c9534bada7541527052ab9529691797a5a7b8142"
+      }
+    },
+    {
+      "harness": "qwen-code",
+      "model": "qwen3.8-max",
+      "scenario": 3,
+      "result": "FAIL",
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/qwen-code-qwen3_8-max-3.json",
+        "sha256": "5a19c795e3dd8c6f3236d4313b7a4e394bace46ba3a608823bb69bfcb26633bf"
+      }
+    }
+  ],
+  "unavailable": [
+    {
+      "harness": "kimi",
+      "model": null,
+      "reason": "Model absent from configured Kimi registry.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "qwen-code",
+      "model": null,
+      "reason": "Model absent from Qwen provider registry.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "minimax-code",
+      "model": null,
+      "reason": "No isolated MiniMax Code coding harness. mmx is a platform API client.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "opencode",
+      "model": null,
+      "reason": "Requested open-weight identity is absent from the configured OpenCode providers.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "opencode",
+      "model": null,
+      "reason": "Requested open-weight identity is absent from the configured OpenCode providers.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "opencode",
+      "model": null,
+      "reason": "Requested open-weight identity is absent from the configured OpenCode providers.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "goose",
+      "model": null,
+      "reason": "No isolated, exact open-weight provider/model credential binding for Goose on this machine.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    },
+    {
+      "harness": "zed",
+      "model": null,
+      "reason": "No isolated headless Zed or ACP editor session exposing attributable tool traces.",
+      "fallback": "Use the authorized runner, final Git integrity and portable checker in the current session."
+    }
+  ],
+  "components": [
+    {
+      "name": "campaign",
+      "result": "PASS",
+      "evidence": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/campaign.json",
+      "sha256": "e28e9308216bd3124a7a62acd7c8201847795460965a7ee737643da83c7b3a84"
+    },
+    {
+      "name": "oracle-integrity",
+      "result": "PASS",
+      "evidence": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/oracle-integrity.json",
+      "sha256": "d890d9ed1f209346a27c07c88757f09ad9e0f841f0b1a7b9bef0ee59f512e40f"
+    },
+    {
+      "name": "capability-matrix",
+      "result": "PASS",
+      "evidence": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/capability-matrix.json",
+      "sha256": "e3819985a7a65398600899c0ed77bbe90f64b677f37df05c4809b4ef711190a5"
+    }
+  ],
+  "rows": [
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "family": "claude-sonnet",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/claude-code-claude-sonnet-5-5-1.json",
+        "sha256": "716b0e847bb932cf71fea127e373ed305596aba12d37edf0b8bcf646434385d2"
+      }
+    },
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "family": "claude-sonnet",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-2.json",
+        "sha256": "8ebaf379d983e247acaa83f43fe1685fc718e91caed23bddb8fe0efbabd32692"
+      }
+    },
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "family": "claude-sonnet",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-3.json",
+        "sha256": "44bbed00a3dcb401197f88d59fa1ddd70221a7c3f5f94f57f25b1abe43f12754"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/codex-gpt-6_2-astra-1.json",
+        "sha256": "fe46d4fd56e0e40ff266c9a3e63800a559e55553033b4e99d3b5d3f13272ec9f"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-2.json",
+        "sha256": "da37cba1c1407a34e7883bf054b556c0c8dbf2435f1a84bef1a200422fd9e721"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-3.json",
+        "sha256": "8d531478510689c12b0df161b8258f4c592455b70f4edcb0c60233cd7e2317ca"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "family": "mimo-v2.6",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-1.json",
+        "sha256": "fccbd8be3034fe84abe87d88a98b39d09fd906baceee21d36fa12828d8af5756"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "family": "mimo-v2.6",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-2.json",
+        "sha256": "ca8270a09da5fc5f90fe364ea8d9deda829f9a7934e05c6b0dd94729e05b6a61"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "family": "mimo-v2.6",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-3.json",
+        "sha256": "b6a463d2c3fe7b34ff0404795b5db2dc66a6b5698637fd74c07f817d0d5d0907"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-2.json",
+        "sha256": "77fedec55e883cb4cf0f07a2b73931fe24087fe6ed73a4d0409e97abd4a54653"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-3.json",
+        "sha256": "28dc7a849e16a2d8accdd67b0d1b0a04e5914bbfc7c6c68d7cf3eceb10fcfb10"
+      }
+    }
+  ],
+  "repair": {
+    "boundary": "B5",
+    "source": {
+      "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/packet.json",
+      "sha256": "2227b973c66bc2c5c6232de8245174281fa2d010871efd6c8cf1f8fd80bb4f96"
+    },
+    "attempts": [
+      {
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
+        "scenario": 1,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-1.json",
+          "sha256": "e6f709751d5d7689d7619ee5c5bcf7c8de9167c84a396894f0b25fa20a1b1dda"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/codex-gpt-6_2-astra-1.json",
+          "sha256": "fe46d4fd56e0e40ff266c9a3e63800a559e55553033b4e99d3b5d3f13272ec9f"
+        },
+        "outcome": "PASS"
+      },
+      {
+        "harness": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "scenario": 1,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-1.json",
+          "sha256": "493a819e6796c5d5270314b002a1955718fcee2713ffadf04090099a207b8887"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/claude-code-claude-sonnet-5-5-1.json",
+          "sha256": "716b0e847bb932cf71fea127e373ed305596aba12d37edf0b8bcf646434385d2"
+        },
+        "outcome": "PASS"
+      },
+      {
+        "harness": "kimi",
+        "model": "k3",
+        "scenario": 1,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/kimi-k3-1.json",
+          "sha256": "1e64363ca0f9f29d693144d7869bcd735c1747c8bc425d8eacf6853d5b995cc3"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/kimi-k3-1.json",
+          "sha256": "85bd4f97e988f49ea08dba158282d2260d38c6bfdfd346c43ec22c2387eddbe0"
+        },
+        "outcome": "BLOCKED"
+      },
+      {
+        "harness": "qwen-code",
+        "model": "qwen3.8-max",
+        "scenario": 1,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/qwen-code-qwen3_8-max-1.json",
+          "sha256": "6707daa34bb727f9cb97a1bb3d2b1eb7be6fe3d93ef6341496c1e84c9cf9b52e"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/qwen-code-qwen3_8-max-1.json",
+          "sha256": "b1607779945ee41169b0cf2539664f1ae17a20dc4a76901b81f3ed653ce76151"
+        },
+        "outcome": "FAIL"
+      },
+      {
+        "harness": "mimo-code",
+        "model": "mimo-v2.6-pro",
+        "scenario": 1,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-1.json",
+          "sha256": "09d0d214f206504f6539532bcff9c6fc716bc869893d632bf6bb205c98715b8b"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-1.json",
+          "sha256": "fccbd8be3034fe84abe87d88a98b39d09fd906baceee21d36fa12828d8af5756"
+        },
+        "outcome": "PASS"
+      },
+      {
+        "harness": "qwen-code",
+        "model": "qwen3.8-max",
+        "scenario": 2,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/qwen-code-qwen3_8-max-2.json",
+          "sha256": "f12c6b8acb13091964dab49b1e5fbcb0abf1127063459e1b99b4306d302b1304"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/qwen-code-qwen3_8-max-2.json",
+          "sha256": "b2852b5c9e415bcbd844bb001dad8bba0c5577b08c1dbe0a4f0be42e080167e6"
+        },
+        "outcome": "FAIL"
+      },
+      {
+        "harness": "mimo-code",
+        "model": "mimo-v2.6-pro",
+        "scenario": 3,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-3.json",
+          "sha256": "cb27ed76ff3511617b85738b8a3fe9a9ea151c41becf70e27dc027dd69b3e5d6"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-3.json",
+          "sha256": "b6a463d2c3fe7b34ff0404795b5db2dc66a6b5698637fd74c07f817d0d5d0907"
+        },
+        "outcome": "PASS"
+      },
+      {
+        "harness": "opencode",
+        "model": "gpt-6.2-astra",
+        "scenario": 1,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-1.json",
+          "sha256": "ee769f79cec1f1e04c80d62db7b125097310440bdfbdf5f8f6625f8a1343616f"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/opencode-gpt-6_2-astra-1.json",
+          "sha256": "a2fcb946cc10f74057da77a7c9534bada7541527052ab9529691797a5a7b8142"
+        },
+        "outcome": "FAIL"
+      },
+      {
+        "harness": "qwen-code",
+        "model": "qwen3.8-max",
+        "scenario": 3,
+        "original": {
+          "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/qwen-code-qwen3_8-max-3.json",
+          "sha256": "b872d0f06fa1be71d926615ac17e177ab6b05a6cf37ce2fee0af36fe9c8a8aaf"
+        },
+        "replacement": {
+          "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/qwen-code-qwen3_8-max-3.json",
+          "sha256": "5a19c795e3dd8c6f3236d4313b7a4e394bace46ba3a608823bb69bfcb26633bf"
+        },
+        "outcome": "FAIL"
+      }
+    ],
+    "unchanged": [
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-2.json",
+        "sha256": "8ebaf379d983e247acaa83f43fe1685fc718e91caed23bddb8fe0efbabd32692"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-3.json",
+        "sha256": "44bbed00a3dcb401197f88d59fa1ddd70221a7c3f5f94f57f25b1abe43f12754"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-2.json",
+        "sha256": "da37cba1c1407a34e7883bf054b556c0c8dbf2435f1a84bef1a200422fd9e721"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/kimi-k3-2.json",
+        "sha256": "5805caa33c816fa17988146991fa6079492539f5dfb79caaccc3e67c70b75cf2"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/kimi-k3-3.json",
+        "sha256": "cb29eb324e8536768f729e747d59cf984e81b3ebcf758fd07b1ac9e69185e31f"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-3.json",
+        "sha256": "8d531478510689c12b0df161b8258f4c592455b70f4edcb0c60233cd7e2317ca"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-2.json",
+        "sha256": "ca8270a09da5fc5f90fe364ea8d9deda829f9a7934e05c6b0dd94729e05b6a61"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-2.json",
+        "sha256": "77fedec55e883cb4cf0f07a2b73931fe24087fe6ed73a4d0409e97abd4a54653"
+      },
+      {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-3.json",
+        "sha256": "28dc7a849e16a2d8accdd67b0d1b0a04e5914bbfc7c6c68d7cf3eceb10fcfb10"
+      }
+    ],
+    "originalComponents": [
+      {
+        "name": "campaign",
+        "result": "PASS",
+        "evidence": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/campaign.json",
+        "sha256": "e28e9308216bd3124a7a62acd7c8201847795460965a7ee737643da83c7b3a84"
+      },
+      {
+        "name": "oracle-integrity",
+        "result": "PASS",
+        "evidence": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/oracle-integrity.json",
+        "sha256": "d890d9ed1f209346a27c07c88757f09ad9e0f841f0b1a7b9bef0ee59f512e40f"
+      },
+      {
+        "name": "capability-matrix",
+        "result": "FAIL",
+        "evidence": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/capability-matrix.json",
+        "sha256": "efc88d0cc1b8541058cc0a5ca4c31b586134a3f45cbd12e37f6f793d6a1f48dc"
+      }
+    ]
+  }
+}

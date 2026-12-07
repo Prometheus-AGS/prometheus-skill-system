@@ -2,8 +2,8 @@
 
 The Specification phase turns a selected idea into a spec precise enough to
 drive the Creation loop's stopping condition. A spec-writer drafts `SPEC.md`;
-`kbd-spec-reviewer` stress-tests it adversarially; the writer revises; the loop
-ends only when the reviewer returns PASS. Then a human gate approves `SPEC.md`.
+`kbd-spec-reviewer` stress-tests it adversarially; the writer may revise on CONTINUE.
+Reviewer PASS opens the approval gate. The existing review limits can also end the session.
 
 ## Why This Phase Matters
 
@@ -29,7 +29,7 @@ IDEAS.md (selected idea)
         • Explicit non-goals
     │
     ▼
-[2] kbd-spec-reviewer subagent (adversarial Sonnet)
+[2] kbd-spec-reviewer (independent reviewer)
     - Reads SPEC.md
     - Tests each acceptance criterion: is it machine-verifiable?
     - Returns {verdict: PASS|FAIL, gaps[], verdict_reason}
@@ -37,23 +37,22 @@ IDEAS.md (selected idea)
     ▼
 [3] Convergence check
     - reviewer verdict == PASS → write final SPEC.md → human gate
-    - reviewer verdict == FAIL → writer reads gaps[], revises SPEC.md → repeat
+    - Submit the turn ID, review result and stable unresolved gap IDs to kbd-goal-check.
+    - CONTINUE permits revision. STOP ends the session with the named owner decision.
     │
-    ▼ (on PASS)
+    ▼ (on reviewer approval)
 [4] Human gate
     - SPEC.md surfaced to user
     - User approves or requests changes
     - On approval: phase marked complete; Creation phase begins
-      (SPEC.md acceptance criteria become the per-task stopping conditions)
+      (the approved criteria inform the adopted creation-phase contract)
 ```
 
 ## Stopping Condition
 
 `kbd-spec-reviewer returns PASS on SPEC.md`
 
-Hard limit: `max_turns_per_phase` (default 50). After 3 consecutive reviewer
-cycles with the same gap unfixed, loop escalates to human with the stuck gap
-highlighted.
+At `max_turns_per_phase` (default 50), record STOP BUDGET with the owner’s choice to extend or end review. After three consecutive reviews with the same unresolved gap, record STOP AWAITING_OWNER. Name the gap and ask the owner to resolve it or end specification.
 
 ## Spec-Writer Instructions
 
@@ -108,10 +107,10 @@ Invoke kbd-spec-reviewer with:
 
 Read the JSON response:
 - `verdict == PASS`: proceed to human gate
-- `verdict == FAIL`: read `gaps[]`; revise `SPEC.md` addressing each gap; repeat
+- `verdict == FAIL`: report the gaps to the checker with stable IDs and the completed turn ID. Only CONTINUE authorizes revision.
 
 ## Platform Notes
 
 This phase is always KBD-owned. The reviewer runs as a KBD subagent on all
 5 platforms. The `SPEC.md` acceptance criteria table becomes the stopping
-condition input for the Creation phase's `kbd-goal-evaluator` checks.
+condition input for adoption of the Creation phase contract. The portable checker reads its canonical readiness.

@@ -323,6 +323,9 @@ case "$ANALYSIS" in
   PASS*)      SCOPE_NOTE="${ANALYSIS#PASS}" ;;
   *)          refuse BLOCKED 2 "evidence-analysis-error" ;;
 esac
+if [ "$WORKLIST_MODE" -eq 0 ] && jq -e 'any(.scenarioMatrix[]; .negativeControl | type == "object" and has("expectedExit"))' "$SNAPSHOT" >/dev/null; then
+  refuse BLOCKED 2 "control-receipt-required(record the exact item observations and close through the worklist)"
+fi
 
 # --- budget predicate (bound ceilings vs self-reported cumulative consumption) ---
 # Ceilings come from the bound snapshot: base budgets plus additive extensions;

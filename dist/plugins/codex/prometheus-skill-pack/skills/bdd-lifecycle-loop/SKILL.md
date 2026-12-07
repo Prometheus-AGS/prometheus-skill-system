@@ -62,6 +62,16 @@ without its existing signed approval.
 
 ## Phase 1: Author (outside-in)
 
+After production is complete, the coordinator exports one brief per adopted
+scenario with `node shared/scripts/kbd-oracle-author-input.mjs --project .
+--phase PHASE --item SCENARIO`. Give the brief to a fresh session in an empty
+workspace, with no inherited messages, source checkout, repository tools,
+implementation diff, or earlier run output. The author returns the proposed
+feature and step files. Select a checker from a different model family where
+team policy permits; record the actual maker and checker families and any
+policy or capability limitation. If the harness cannot isolate the author,
+hand the brief to a separate session before authoring.
+
 Work outside-in: begin from the observable user outcome, not from step code that
 mirrors the implementation. Write the features, assertions and oracle mapping
 from the adopted scenario IDs, and stop after static inspection.

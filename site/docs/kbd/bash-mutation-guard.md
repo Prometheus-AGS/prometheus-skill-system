@@ -26,7 +26,19 @@ Protected BDD integrity is checked at final local certification by
 `scripts/verify-protected-tests.mjs`. It compares committed Git states, so it
 detects content changes, deletion, rename, or mode changes regardless of which
 tool caused them. Intentional changes require an SSH-signed canonical approval
-manifest. Missing approval does not block creative work; it fails certification.
+manifest in the `prometheus-test-change` namespace. The default allowed-signers
+file comes from the certified base. Supply the KBD phase to include paths from
+a binding whose snapshot is local to the project.
+
+```bash
+node scripts/verify-protected-tests.mjs --base "$BASE" --candidate "$CANDIDATE" --phase "$PHASE"
+```
+
+The verifier includes exact paths declared in `scenarioMatrix[].oracle.paths`
+and conventional feature and step inputs named by native admission. A changed
+protected file fails certification until the owner signs the manifest for
+that commit pair and diff. The pack item runner separately evaluates boundary
+authority when a session requests execution. [Boundary authorization](./boundary-authorization.md)
 
 ## Why the fence was removed
 

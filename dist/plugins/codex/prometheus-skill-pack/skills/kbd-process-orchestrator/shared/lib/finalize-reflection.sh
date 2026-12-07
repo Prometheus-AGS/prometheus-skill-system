@@ -61,6 +61,9 @@ if [[ -f "$dir/progress.json" ]]; then
   jq -e '(.reflect_gate // "") != "rejected"' "$dir/progress.json" >/dev/null || die 'reflection rejected or progress unreadable'
 fi
 pack="$(kbd_package_root)"
+if [[ "$token" != UNBOUND ]]; then
+  node "$pack/shared/scripts/kbd-reflect-first-run.mjs" . "$phase" || die 'cannot record first-run failure evidence'
+fi
 review="$pack/shared/scripts/sycophancy-check-artifact.sh"
 [[ -f "$review" ]] || die "installation missing $review"
 jq -nc --arg file "$report" '{tool_input:{file_path:$file}}' | bash "$review" || die 'reflection review failed'

@@ -2,8 +2,10 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { adoptedOraclePaths, boundOracleContract, snapshotFromBytes } from '../shared/scripts/lib/kbd-oracle-contract.mjs';
 
 const NAMESPACE = 'prometheus-test-change';
 const args = process.argv.slice(2);
@@ -30,6 +32,7 @@ function canonical(value) {
 
 function protectedPath(path) {
   if (!path) return false;
+  if (adopted.has(path)) return true;
   if (/(^|\/)tests\/features\/drafts\//.test(path)) return false;
   return (
     /(^|\/)tests\/steps\/.*\.steps\.ts$/.test(path) ||
@@ -39,7 +42,7 @@ function protectedPath(path) {
 }
 
 function blob(commit, path) {
-  if (!path || !protectedPath(path)) return null;
+  if (!path) return null;
   const result = spawnSync('git', ['show', `${commit}:${path}`], {
     cwd: repository,
     encoding: 'buffer',
@@ -82,8 +85,30 @@ function protectedChanges(base, candidate) {
 const repository = execFileSync('git', ['rev-parse', '--show-toplevel'], {
   encoding: 'utf8',
 }).trim();
-const base = git('rev-parse', option('--base', 'HEAD^')).toString('utf8').trim();
-const candidate = git('rev-parse', option('--candidate', 'HEAD')).toString('utf8').trim();
+const commit = ref => git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').toString('utf8').trim();
+const base = commit(option('--base', 'HEAD^'));
+const candidate = commit(option('--candidate', 'HEAD'));
+const adopted = new Set();
+const blobs = new Map();
+for (const revision of new Set([base, candidate])) {
+  const tree = git('ls-tree', '-r', '-z', revision, '--', '.kbd-orchestrator').toString('utf8').split('\0');
+  for (const entry of tree) {
+    const match = /^100(?:644|755) blob ([0-9a-f]+)\t(\.kbd-orchestrator\/.+\/adopted\/([0-9a-f]{64})\.json)$/.exec(entry);
+    if (!match) continue;
+    // A candidate declaration can only add protected paths. Earlier snapshots
+    // are read from the certified base regardless of candidate removals.
+    const [, object, file, digest] = match;
+    if (!blobs.has(object + digest)) {
+      blobs.set(object + digest, adoptedOraclePaths(snapshotFromBytes(git('show', revision + ':' + file), digest)));
+    }
+    for (const p of blobs.get(object + digest)) adopted.add(p);
+  }
+}
+if (args.includes('--phase')) {
+  const phase = option('--phase');
+  if (!phase) throw new Error('--phase requires the registered phase ID');
+  for (const p of adoptedOraclePaths(boundOracleContract(repository, phase).snapshot)) adopted.add(p);
+}
 const changes = protectedChanges(base, candidate);
 
 if (args.includes('--template')) {
@@ -109,10 +134,6 @@ if (changes.length === 0) {
 }
 
 const approvalPath = option('--approval');
-const allowedSigners = resolve(
-  repository,
-  option('--allowed-signers', 'config/protected-test-allowed-signers'),
-);
 if (!approvalPath) {
   console.error(
     `protected-test certification failed: ${changes.length} protected change(s) require an SSH-signed approval manifest`,
@@ -141,22 +162,21 @@ if (
 }
 
 const signature = option('--signature', `${approvalPath}.sig`);
-const verified = spawnSync(
-  'ssh-keygen',
-  [
-    '-Y',
-    'verify',
-    '-f',
-    allowedSigners,
-    '-I',
-    manifest.approver,
-    '-n',
-    NAMESPACE,
-    '-s',
-    resolve(repository, signature),
-  ],
-  { cwd: repository, input: `${raw}\n`, encoding: 'utf8' },
-);
+// The default trust store belongs to the certified base. Keep the explicit
+// authority-file option for a separately supplied certification trust root.
+const external = option('--allowed-signers');
+const temp = external ? null : mkdtempSync(resolve(tmpdir(), 'protected-oracle-signers-'));
+const allowedSigners = external ? resolve(repository, external) : resolve(temp, 'allowed-signers');
+let verified;
+try {
+  if (!external) writeFileSync(allowedSigners, git('show', base + ':config/protected-test-allowed-signers'), {mode:0o600});
+  verified = spawnSync('ssh-keygen', [
+    '-Y', 'verify', '-f', allowedSigners, '-I', manifest.approver, '-n', NAMESPACE,
+    '-s', resolve(repository, signature),
+  ], {cwd:repository, input:`${raw}\n`, encoding:'utf8'});
+} finally {
+  if (temp) rmSync(temp, {recursive:true, force:true});
+}
 if (verified.status !== 0) {
   process.stderr.write(verified.stderr || 'SSH approval signature verification failed\n');
   process.exit(1);

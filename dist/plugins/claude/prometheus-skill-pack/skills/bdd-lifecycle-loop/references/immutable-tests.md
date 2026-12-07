@@ -17,6 +17,15 @@ The verifier detects content changes, deletion, renames, and mode changes in:
 - `tests/support/*.ts`
 - non-draft `tests/features/*.feature`
 
+Adopt custom feature and step files in each scenario's `oracle.paths`.
+Final certification also reads those paths, and conventional feature and step
+paths named by native admission, from digest-checked snapshots in both Git
+revisions. Include `--phase PHASE` on certification and approval-template
+commands for a KBD phase, including phases whose snapshots live only in the
+canonical binding. Supply the last certified base and the actual candidate
+commit. The default signer list comes from the certified base. A separate
+certification operator can supply a trusted `--allowed-signers` file.
+
 New scenarios under `tests/features/drafts/` remain unprotected candidates.
 The check is method-independent: the Git result is the same whether Bash,
 Python, Edit, Write, an IDE, or a formatter produced it.

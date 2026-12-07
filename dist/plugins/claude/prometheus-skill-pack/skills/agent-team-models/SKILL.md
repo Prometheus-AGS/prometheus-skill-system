@@ -68,3 +68,13 @@ Completed agent-team-models — <team-id or role> (<selected>/<requested> roles 
 ```
 
 Report unresolved roles explicitly; a tier label alone is not a selected model.
+
+## Measured KBD role fit
+
+For KBD implementation, boundary verification, close-out and review, run the pack's measured selector with the ordinary `models-select` inputs. Add `harness`, `work` (one of `implement`, `boundary-verify`, `close-out`, `review`) and the `models-discover` catalog. For checking roles also pass the maker's family ID as `makerFamily`.
+
+```sh
+node <pack>/shared/harnesses/capability-matrix.mjs route --input selection.json
+```
+
+The selector applies team, role, skill and task constraints first. It ranks eligible candidates with attributable local role measurements, uses measured first-run failure rate to separate tied implementation scores and applies the existing price ordering to equal finalists, and requires a distinct maker/checker lineage for verification, review and close-out. An empty selection names the missing fit or family evidence. Keep the owner's existing team assignment visible and request independent assignment when the measured route cannot establish one. Use the same evidence rules on gateway aliases; aliases require an explicit catalog identity.

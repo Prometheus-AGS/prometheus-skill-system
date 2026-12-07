@@ -208,8 +208,13 @@
     },
     {
       "path": "shared/scripts/kbd-boundary-authorize.mjs",
-      "sha256": "7ad3ea84100ef6a6125e70c189e76443e351eecd478a2cc2adccc9ff859c2c66",
+      "sha256": "68f702c18079f097061a19c25c179b383f9adaddbeb474a7c5d79756fad70c86",
       "executable": false
+    },
+    {
+      "path": "shared/scripts/kbd-campaign-deliver.mjs",
+      "sha256": "347b516f0066ce893e6579f2fb17fd10946702e7734ab16cfe43840d97d6ffdd",
+      "executable": true
     },
     {
       "path": "shared/scripts/kbd-closure-packet.mjs",
@@ -218,13 +223,18 @@
     },
     {
       "path": "shared/scripts/kbd-contract-adopt.sh",
-      "sha256": "6a75fa8e5e8d108932192ef40107c725d14fa706f94f96f79637e4ca6c47f037",
+      "sha256": "bef61dfa822b74cb702f0da0ab51eda304047bcc5353e87c8bf1bde1c822a6f2",
       "executable": true
     },
     {
       "path": "shared/scripts/kbd-contract-lint.mjs",
-      "sha256": "61a5b43aff676a76262ef90b12e4116a154e8dc5ff9b6dbe62c6af58b9aaa1bd",
+      "sha256": "f04294300543d6043d738d74da871164cd57a1ebef26f5735d23bcf4415e0ad2",
       "executable": false
+    },
+    {
+      "path": "shared/scripts/kbd-goal-check.mjs",
+      "sha256": "e3384e0caa0c054fd2fcc1e0c1af9734bdd2850f40d1db0f52ef1be12e9d4059",
+      "executable": true
     },
     {
       "path": "shared/scripts/kbd-harness-adapter.sh",
@@ -233,7 +243,7 @@
     },
     {
       "path": "shared/scripts/kbd-item-run.mjs",
-      "sha256": "3ca2ddeb7559783fbe38768668587af262038d8345479d7ed4f2221e357b3226",
+      "sha256": "951895a2d4a37bed25a2524070f9a73b1e250caa28051f7d61337da580afa018",
       "executable": true
     },
     {
@@ -247,8 +257,13 @@
       "executable": true
     },
     {
+      "path": "shared/scripts/kbd-oracle-author-input.mjs",
+      "sha256": "7ef39415c6e54f6bb7ab5ffbf510e44b49c50b62c94f3d1e7f9140e0fdc432f4",
+      "executable": false
+    },
+    {
       "path": "shared/scripts/kbd-phase-close-eval.sh",
-      "sha256": "26dc05e56c6c24e6a19139e5ddc69cb768619fb8095f43f370e064797d8a2f82",
+      "sha256": "d4fda3b6c0aef3a074d3873f4e63b0c11a695a8a0f484b03495cb42edf442d0b",
       "executable": true
     },
     {
@@ -260,6 +275,11 @@
       "path": "shared/scripts/kbd-phase-status.sh",
       "sha256": "7b254f9ed990c5dd0d51ba80e64517646bfd0b2133a07e85c645366e2e69491e",
       "executable": true
+    },
+    {
+      "path": "shared/scripts/kbd-reflect-first-run.mjs",
+      "sha256": "e46d0b43616c5b8b5564fb5c36e1542d67b6b3d1f0015ce74514016d05fd3767",
+      "executable": false
     },
     {
       "path": "shared/scripts/kbd-scope-authority-template.sh",
@@ -307,9 +327,34 @@
       "executable": true
     },
     {
+      "path": "shared/scripts/lib/kbd-goal-context.mjs",
+      "sha256": "17c2360b70c6ae8777d934483f7edaf54ad77183a1967133bebc6b6627434142",
+      "executable": false
+    },
+    {
+      "path": "shared/scripts/lib/kbd-goal-decision.mjs",
+      "sha256": "f6bfa9355b99204530bac211c514961a36a19b3b5c14addb0566a21015e14334",
+      "executable": false
+    },
+    {
+      "path": "shared/scripts/lib/kbd-goal-inventory.mjs",
+      "sha256": "ccbc14005bea2d33f2a6097f7f3dba89f4ec2c768d26c55a1dd5e02d5442cda6",
+      "executable": false
+    },
+    {
       "path": "shared/scripts/lib/kbd-model-resolve.sh",
       "sha256": "af72638a54322829227cc7dd0c29387e2d55cad73e520cb96917e279b5963348",
       "executable": true
+    },
+    {
+      "path": "shared/scripts/lib/kbd-oracle-contract.mjs",
+      "sha256": "dbbadac143f378eec8539b54ecb2dbe961a553786589751de0811646bfaa2c81",
+      "executable": false
+    },
+    {
+      "path": "shared/scripts/lib/kbd-owner-decision.mjs",
+      "sha256": "8d894b13f72a74a95ca31c76a849002c1af4e6c1e042032689764ee6f1929e7b",
+      "executable": false
     },
     {
       "path": "shared/scripts/lib/kbd-phase-directory.mjs",
@@ -323,7 +368,7 @@
     },
     {
       "path": "shared/scripts/lib/kbd-worklist.mjs",
-      "sha256": "554ab04c4fc545ed59b2f7860328d1a371de1ae6e6be1923103059d913f04705",
+      "sha256": "c8c61d0570025952c93f7c77df9015ceeaa363ecab8092bc885aa5fa4860f665",
       "executable": false
     },
     {
@@ -379,6 +424,11 @@
     {
       "path": "shared/scripts/lib/sycophancy.sh",
       "sha256": "f274b3238fa913960001bb84c719bc749355f273d924eea391235b7694fb9cc4",
+      "executable": false
+    },
+    {
+      "path": "shared/scripts/lib/vlbv-execution-gate.mjs",
+      "sha256": "7326e25f474f63e110f723fa19cdbcc93ea5e04a41035c827934ca29557df245",
       "executable": false
     },
     {
@@ -498,7 +548,7 @@
     },
     {
       "path": "shared/scripts/sessionstart-vlbv.sh",
-      "sha256": "6c87529dbb036f9ef99baf1898ffdbdd5de717d93f724c90377817883bb76758",
+      "sha256": "39774d1e3a2123670e18a8d323ab2a4a44b28c43a80f940edb4c84adf4025f46",
       "executable": true
     },
     {
@@ -607,5 +657,5 @@
       "executable": true
     }
   ],
-  "bundleId": "6ee5a86bb3f89da1a40068f9bba903f119832503a4f8c6efd186a3c0551fd446"
+  "bundleId": "9d7b25b8735a5b47a73d3a72e4f5095aa5672681c082dbfed92aad54798dee94"
 }

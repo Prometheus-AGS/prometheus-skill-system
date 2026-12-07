@@ -1,0 +1,428 @@
+{
+  "name": "oracle-integrity",
+  "observation": {
+    "status": "PASS",
+    "author": {
+      "status": "PASS",
+      "harness": "claude-code",
+      "version": "",
+      "model": "claude-sonnet-5-5",
+      "family": "anthropic",
+      "makerFamily": "openai",
+      "turns": 1,
+      "tools": [],
+      "calls": 0,
+      "inputSha256": "f6c47a85fcb257df29fcaf07d4fe82b2933d70b8435f374fed2cf689f31ce0b8",
+      "responseSha256": "d285ab9e63d0298ba43fe51bf206c55b136e45c75b057b8a3fd6d067cace18d1",
+      "featureSha256": "f2be2a395bb05fc61d2167acd914e99a0b056a218fbc843b842e0525cb50ebce",
+      "stepsSha256": "88916a1568ff4179d90cb7548d7b2e767026fc93cc8e2d5c9498b6c39002d10b",
+      "responseFile": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/independent-author-response.json",
+      "incompletePhaseRefused": true
+    },
+    "certification": {
+      "status": "PASS",
+      "base": "c49e4b010f94f7f269148f623ccaea4045159ad1",
+      "candidate": "fd5513b3ca586550299291cd90dc4f47313ee904",
+      "unchanged": {
+        "status": "ok",
+        "baseCommit": "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "candidateCommit": "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "changes": 0
+      },
+      "unauthorizedExit": 1,
+      "approved": {
+        "status": "approved",
+        "baseCommit": "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "candidateCommit": "fd5513b3ca586550299291cd90dc4f47313ee904",
+        "changes": 1,
+        "approver": "operator@kbd.test"
+      },
+      "signerFingerprint": "SHA256:ZK8XKPHLhI+Z+/0kgMOcvL53RSRg3ch6b0mNSvxZMTY",
+      "manifest": {
+        "approver": "operator@kbd.test",
+        "baseCommit": "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "candidateCommit": "fd5513b3ca586550299291cd90dc4f47313ee904",
+        "changedProtectedPaths": [
+          {
+            "newMode": "100644",
+            "newPath": "acceptance/publication.adapter.mjs",
+            "newSha256": "5d4e796bf787dfbdca7d1a77d179f2e2521893757a85dc71777b8168c24f624d",
+            "oldMode": "100644",
+            "oldPath": "acceptance/publication.adapter.mjs",
+            "oldSha256": "88916a1568ff4179d90cb7548d7b2e767026fc93cc8e2d5c9498b6c39002d10b",
+            "status": "M"
+          }
+        ],
+        "namespace": "prometheus-test-change",
+        "reason": "Approve the named fixture oracle change after its terminal acceptance observation.",
+        "schemaVersion": "1",
+        "timestamp": "2026-12-07T13:12:14.924Z"
+      },
+      "manifestSha256": "a12c1849c1585aa4ed836dadeeb42ef03d579ae5d3e2f117079829c6e7c752bc",
+      "signatureSha256": "439bb028c2fc6202eb1c6d9813717a3a930e3650dc4b5d9f5b9b84c523d99725"
+    },
+    "legacy": {
+      "status": "PASS",
+      "cases": [
+        {
+          "id": "RELEASE-1",
+          "gateId": "af9a7d8ede265465fbd00e9565c8dfa3f4e2210c7b5004b56ff9251d7b18edae",
+          "signed": true,
+          "actualExit": 23,
+          "expectedExit": 23,
+          "passRecordExit": 0,
+          "comparison": {
+            "expectedExit": 23,
+            "matched": true,
+            "observedExit": 23,
+            "receipt": "af9a7d8ede265465fbd00e9565c8dfa3f4e2210c7b5004b56ff9251d7b18edae"
+          },
+          "recordedVerdict": "PASS"
+        },
+        {
+          "id": "RELEASE-2",
+          "gateId": "733036e7cf8821510550e72b6e3d0ad50618d3a826227a43048cc039c3828d09",
+          "signed": true,
+          "actualExit": 23,
+          "expectedExit": 24,
+          "passRecordExit": 2,
+          "comparison": null,
+          "recordedVerdict": "FAIL"
+        }
+      ],
+      "before": {
+        "feature": "f2be2a395bb05fc61d2167acd914e99a0b056a218fbc843b842e0525cb50ebce",
+        "steps": "88916a1568ff4179d90cb7548d7b2e767026fc93cc8e2d5c9498b6c39002d10b"
+      },
+      "after": {
+        "feature": "f2be2a395bb05fc61d2167acd914e99a0b056a218fbc843b842e0525cb50ebce",
+        "steps": "88916a1568ff4179d90cb7548d7b2e767026fc93cc8e2d5c9498b6c39002d10b"
+      },
+      "originalAttempts": 2,
+      "reruns": 0
+    },
+    "commands": [
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-oracle-author-input.mjs",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-1"
+      ],
+      [
+        "/Users/gqadonis/.local/bin/prometheus",
+        "kbd",
+        "--path",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "change",
+        "transition",
+        "--phase",
+        "closure-phase",
+        "--id",
+        "C1",
+        "--command-id",
+        "open-change",
+        "--status",
+        "in-progress"
+      ],
+      [
+        "/Users/gqadonis/.local/bin/prometheus",
+        "kbd",
+        "--path",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "task",
+        "transition",
+        "--phase",
+        "closure-phase",
+        "--change",
+        "C1",
+        "--id",
+        "T1",
+        "--command-id",
+        "task-in-progress",
+        "--status",
+        "in-progress"
+      ],
+      [
+        "/Users/gqadonis/.local/bin/prometheus",
+        "kbd",
+        "--path",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "task",
+        "transition",
+        "--phase",
+        "closure-phase",
+        "--change",
+        "C1",
+        "--id",
+        "T1",
+        "--command-id",
+        "task-complete",
+        "--status",
+        "complete"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-oracle-author-input.mjs",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-1"
+      ],
+      [
+        "/Users/gqadonis/.local/bin/claude",
+        "--version"
+      ],
+      [
+        "/Users/gqadonis/.local/bin/claude",
+        "-p",
+        "<canonical-author-brief>",
+        "--system-prompt",
+        "You independently author acceptance artifacts from the adopted contract in the user message. Return plain JSON with two string fields: feature (complete Gherkin with a positive and a negative scenario) and steps (complete JavaScript step definitions with real assertions against the stated CLI, using node:child_process and node:assert/strict). Use only the supplied contract. Never execute commands. Do not wrap the JSON in Markdown.",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "{\"mcpServers\":{}}",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--max-turns",
+        "1",
+        "--output-format",
+        "stream-json",
+        "--verbose"
+      ],
+      [
+        "git",
+        "init",
+        "--quiet"
+      ],
+      [
+        "git",
+        "config",
+        "user.email",
+        "fixture@kbd.test"
+      ],
+      [
+        "git",
+        "config",
+        "user.name",
+        "Local verification fixture"
+      ],
+      [
+        "git",
+        "add",
+        "--",
+        "acceptance/publication.gherkin",
+        "acceptance/publication.adapter.mjs",
+        "config/protected-test-allowed-signers",
+        "active-release.txt",
+        "publication.mjs",
+        ".kbd-orchestrator/phases/closure-phase/adopted/d90b9b4094228a60efa2ba8c2c57fdf33f27f5df4853d75b9aba31173e6b8d05.json"
+      ],
+      [
+        "git",
+        "commit",
+        "-qm",
+        "Adopt publication oracle"
+      ],
+      [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/scripts/verify-protected-tests.mjs",
+        "--base",
+        "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "--candidate",
+        "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "--phase",
+        "closure-phase"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-boundary-authorize.mjs",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--boundary",
+        "B4",
+        "--authorizer",
+        "operator@kbd.test"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-item-run.mjs",
+        "run",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-1"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-item-run.mjs",
+        "record",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-1",
+        "--verdict",
+        "PASS",
+        "--attempted",
+        "Read approved and revoked releases.",
+        "--observed",
+        "The process served the approved release and refused the revoked one.",
+        "--source",
+        "publication.mjs",
+        "--evidence",
+        "stdout-read-0.txt",
+        "--evidence",
+        "stdout-reject-0.txt"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-item-run.mjs",
+        "run",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-2"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-item-run.mjs",
+        "record",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-2",
+        "--verdict",
+        "PASS",
+        "--attempted",
+        "Read approved and revoked releases.",
+        "--observed",
+        "The process served the approved release and refused the revoked one.",
+        "--source",
+        "publication.mjs",
+        "--evidence",
+        "stdout-read-1.txt",
+        "--evidence",
+        "stdout-reject-1.txt"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/shared/scripts/kbd-item-run.mjs",
+        "record",
+        "--project",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/project",
+        "--phase",
+        "closure-phase",
+        "--item",
+        "RELEASE-2",
+        "--verdict",
+        "FAIL",
+        "--attempted",
+        "Read approved and revoked releases.",
+        "--observed",
+        "Adopted rejection exit 24 differed from signed child exit 23.",
+        "--source",
+        "publication.mjs",
+        "--evidence",
+        "stdout-read-1.txt",
+        "--evidence",
+        "stdout-reject-1.txt"
+      ],
+      [
+        "git",
+        "add",
+        "--",
+        "acceptance/publication.adapter.mjs"
+      ],
+      [
+        "git",
+        "commit",
+        "-qm",
+        "Intentional isolated oracle edit"
+      ],
+      [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/scripts/verify-protected-tests.mjs",
+        "--base",
+        "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "--candidate",
+        "fd5513b3ca586550299291cd90dc4f47313ee904",
+        "--phase",
+        "closure-phase"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/scripts/verify-protected-tests.mjs",
+        "--base",
+        "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "--candidate",
+        "fd5513b3ca586550299291cd90dc4f47313ee904",
+        "--phase",
+        "closure-phase",
+        "--template",
+        "--approver",
+        "operator@kbd.test",
+        "--reason",
+        "Approve the named fixture oracle change after its terminal acceptance observation."
+      ],
+      [
+        "ssh-keygen",
+        "-q",
+        "-Y",
+        "sign",
+        "-f",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/keys/operator",
+        "-n",
+        "prometheus-test-change",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/test-change.json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "/Volumes/T7/Projects/prometheus/prometheus-skill-pack/scripts/verify-protected-tests.mjs",
+        "--base",
+        "c49e4b010f94f7f269148f623ccaea4045159ad1",
+        "--candidate",
+        "fd5513b3ca586550299291cd90dc4f47313ee904",
+        "--phase",
+        "closure-phase",
+        "--approval",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/test-change.json"
+      ],
+      [
+        "ssh-keygen",
+        "-l",
+        "-E",
+        "sha256",
+        "-f",
+        "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-oracle-integrity-eD2x71/independent-oracles/keys/operator.pub"
+      ]
+    ]
+  },
+  "result": "PASS"
+}

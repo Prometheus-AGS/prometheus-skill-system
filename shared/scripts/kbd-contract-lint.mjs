@@ -10,6 +10,7 @@
 //                                    [--review <findings.json>] [--owner-decision <id>]
 // Exit 0: no defect. Exit 2: one line per defect on stderr, "<code>: <message>".
 import fs from 'node:fs';
+import { relativeOraclePath } from './lib/kbd-oracle-contract.mjs';
 
 const args = process.argv.slice(2);
 const opt = name => {
@@ -42,6 +43,13 @@ const scenarios = Array.isArray(contract.scenarioMatrix) ? contract.scenarioMatr
 const v2 = contract.contractVersion === '2';
 const ID = /^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]+$/;
 const VERDICTS = ['PASS', 'FAIL', 'BLOCKED', 'NOT_EXERCISED'];
+
+// Existing bound snapshots predate this ceiling. The adoption writer requires it
+// for a new binding or amendment, after checking for an identical replay.
+if (Object.hasOwn(contract.budgets ?? {}, 'firstRunFailures')
+    && (!Number.isSafeInteger(contract.budgets.firstRunFailures) || contract.budgets.firstRunFailures < 0)) {
+  add('first-run-failure-budget', 'budgets.firstRunFailures must be a nonnegative safe integer selected by the owner');
+}
 
 // --- every version -------------------------------------------------------
 for (const s of scenarios)
@@ -162,10 +170,18 @@ if (v2) {
       );
   }
   for (const s of scenarios) {
+    const paths = s.oracle?.paths;
+    if (paths !== undefined && (!Array.isArray(paths) || !paths.every(relativeOraclePath) || new Set(paths).size !== paths.length)) {
+      add('oracle-paths', s.id + ': oracle.paths must be distinct, exact project-relative file names');
+    }
     // Each scenario has a scenario command and a negative-control command in the packet.
     if (!commands.some(c => c?.kind === 'scenario' && (c.scenarioIds ?? []).includes(s.id)))
       add('scenario-command', `${s.id}: no boundaryPacket command of kind scenario lists it`);
     const ref = s.negativeControl?.commandRef;
+    const expectedExit = s.negativeControl?.expectedExit;
+    if (expectedExit !== undefined && (!Number.isInteger(expectedExit) || expectedExit < 1 || expectedExit > 125 || contract.scenarioAdmission)) {
+      add('negative-control-rule', s.id + ': use one exact child rejection exit (1–125) on the legacy path or a native controlPredicate');
+    }
     const neg = ref ? byId.get(ref) : null;
     if (!ref) add('negative-control-command', `${s.id}: negativeControl.commandRef is missing`);
     else if (!neg || neg.kind !== 'negativeControl')

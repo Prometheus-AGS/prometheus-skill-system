@@ -2,12 +2,9 @@
 name: kbd-goal
 license: MIT
 description: >
-  Platform-agnostic goal-driven iterative loop. State a goal; KBD orchestrates
-  Ideation → Specification → Creation phases autonomously until the goal is met,
-  a budget is exhausted, or human approval is needed. Works identically on Claude
-  Code, Codex CLI, OpenCode, Kimi Code, and Zed — routing to each platform's
-  native /goal primitive where available, implementing the evaluator pattern
-  where not.
+  Manage ideation, specification and creation on Claude Code, Codex, OpenCode,
+  Kimi and Zed. Use the portable checker before continuing. End a satisfied
+  goal or hand a failed, blocked, owner-pending or exhausted session to its owner.
 metadata:
   version: '1.0.0'
   author: Prometheus AGS
@@ -70,7 +67,7 @@ Emit to plain response text — no tool call needed.
 ```
 /kbd-goal "build a weekly standup generator CLI in Go"
 /kbd-goal "add dark mode to the dashboard" --phases spec,creation
-/kbd-goal "refactor auth module" --phases creation --stop "all tests pass, lint clean"
+/kbd-goal "refactor auth module" --phases creation
 ```
 
 ## Invocation Modes
@@ -93,21 +90,20 @@ Specify which phases to run. `deployment` requires `--deploy-target <env>`.
 ```
 /kbd-goal "<description>" --phases creation --stop "<stopping condition>"
 ```
-Skip Ideation and Specification — you supply the stopping condition directly.
-On Claude Code and Codex, this delegates to native `/goal` for the execution loop.
+Skip ideation and specification. An optional `--stop` describes the desired outcome. The portable checker decides when to end from canonical state, including for older goals with a pass-only condition.
 
 ### 4. With budget
 ```
 /kbd-goal "<description>" --tokens 200000 --max-turns 30
 ```
-Sets a token ceiling and turn limit across all phases.
+Sets the token ceiling and the per-phase turn limit.
 
 ## What Happens at Start
 
 1. **Skill/MCP discovery** — `kbd-goal-discover.sh` prints recommended skills
    and MCP servers for your goal's domain (advisory, non-blocking).
 2. **Goal state created** — `.kbd-orchestrator/goals/<slug>/goal.json` written.
-3. **Child phases spawned** — one KBD child phase per requested phase.
+3. **Phase registration** — use approved KBD scope and its registered phase ID for canonical readiness. A task failure creates no new phase.
 4. **Platform routing** — active tool detected; platform-specific strategy selected.
 5. **Loop starts** — first phase begins; completed delivery boundaries govern build and functional operation.
 
@@ -118,19 +114,21 @@ The skill reads `$TOOL` env var → `.kbd-orchestrator/current-waypoint.json →
 
 | Detected Tool | Strategy |
 |---|---|
-| `claude-code` | Single-phase Creation → native `/goal`. Multi-phase → KBD orchestrates, delegates Creation per-phase. Ideation/Spec always KBD-owned. |
-| `codex` | KBD writes `goals/continuation.md` + `goals/budget_limit.md`; invokes `codex /goal "<phase-condition>"` per phase. |
-| `opencode` | Requires `@prevalentware/opencode-goal-plugin` (auto-installed). KBD sets goal via `create_goal` tool; manages phase transitions via `update_goal`. |
-| `kimi` | Uses `/goal next` to queue phases. `kbd-goal-check` skill evaluates stopping condition after each turn. |
-| `zed` | ACP-connected to Claude Code/Codex → delegates to their bridge. Standalone → KBD drives loop via `session/prompt` + `kbd-goal-evaluator` subagent. |
+| `claude-code` | For a native creation goal, end on the checker's PASS or STOP in the transcript. |
+| `codex` | Continuation and budget prompts publish the checker output and schedule work only on CONTINUE. |
+| `opencode` | The plugin consumes the checker result before deciding whether another turn is due. |
+| `kimi` | Keep the successor unqueued until the checker identifies an authorized action. |
+| `zed` | Propagate the result through the ACP bridge. Standalone Zed emits another prompt only on CONTINUE. |
 
-## Evaluator Pattern (Bias Resistance)
+## Evaluate before continuing
 
-During implementation keep evaluators and reviewers dormant. Inspect progress through canonical state without running verification. At the completed boundary use actual build and functional-run evidence. A native goal tool owns its own continuation and budget; discover capabilities rather than assuming identical behavior across harnesses.
+Use the installed `kbd-goal-check` skill at turn end, before dispatching any successor, and on resume. Print its complete output, including canonical readiness, before ending a turn that a transcript-only evaluator will read. A plain session uses the same procedure. Use a native controller only when it can end on both PASS and STOP without scheduling more work.
+
+A completed ideation or specification turn supplies a stable turn ID and its actual critic or reviewer observations. A read without a turn ID only inspects the existing decision. Preserve independent review and keep scenario execution at B4 and owner-authorized B5.
 
 ## Goal State Files
 
-All goal state lives in `.kbd-orchestrator/goals/<slug>/`:
+The goal definition and planning files live in `.kbd-orchestrator/goals/<slug>/`. The checker points to the durable session handoff in its `record` field.
 
 | File | Contents |
 |---|---|
@@ -142,46 +140,27 @@ All goal state lives in `.kbd-orchestrator/goals/<slug>/`:
 
 ## Ideation Phase
 
-> Converges on 3 validated candidates before proceeding.
-
-See [references/templates/ideation-phase.md](references/templates/ideation-phase.md)
-
-**Loop:** discovery agent proposes candidates → `kbd-idea-critic` (Sonnet) scores
-each on 4 rubric dimensions → loop continues until ≥3 candidates score ≥7.0
-aggregate → human selects from `IDEAS.md`.
+Three candidates scoring at least 7.0 qualify for owner selection. At the per-phase turn ceiling (default 50), return `STOP BUDGET` and ask the owner whether to extend or end ideation. After `max_no_progress_turns` consecutive turns (default three) without a new qualifying candidate, return `STOP AWAITING_OWNER` and ask the owner to redirect discovery or end ideation. [Ideation template](references/templates/ideation-phase.md)
 
 ## Specification Phase
 
-> Ends only when adversarial reviewer returns PASS.
-
-See [references/templates/spec-phase.md](references/templates/spec-phase.md)
-
-**Loop:** spec-writer drafts `SPEC.md` → `kbd-spec-reviewer` stress-tests for
-ambiguity and untestable criteria → writer revises → repeat until PASS →
-human approves `SPEC.md`.
+Reviewer PASS opens the existing approval gate. Reaching the turn ceiling (default 50) records `STOP BUDGET` with the choice to extend or end specification. Three consecutive review cycles with the same unresolved gap record `STOP AWAITING_OWNER`; name the gap and ask the owner to resolve it or end review. [Specification template](references/templates/spec-phase.md)
 
 ## Creation Phase
 
-> Complete the approved production increment, then build and operate it at its delivery boundary.
+Implement the full approved increment, then run its authorized boundary packet. Report every adopted scenario as PASS, FAIL, BLOCKED or NOT_EXERCISED on the current candidate. When the owner holds the next authorized action, record STOP with the reason and decision. A B4 mismatch ends the session with `STOP FAIL`, the retained observation, and the owner's choice of bounded B5 repair or closing unmet. [Creation template](references/templates/creation-phase.md)
 
-See [references/templates/creation-phase.md](references/templates/creation-phase.md)
+## Child scope after repeated failure
 
-**Loop:** decompose approved scope, implement every production task, then build the deliverable and run its actual function. Fix boundary failures before promoting work-ahead. Do not run per-task tests or verifier loops. Use delivery-cadence for timed, independently usable deliveries.
+On the third task failure, retain the unresolved parent failure. Write the existing elicitation checkpoint under `goals/<slug>/elicitations/<id>/` with the task ID, proposed child scope and the owner's choice to approve that scope or leave the task unresolved. Run the checker and end on its STOP. Only the owner's explicit approval authorizes the promotion helper to create a child and mark the parent task promoted.
 
-## Inner-Loop Auto-Promotion
+For the owner's review, `scripts/kbd-goal-promote.sh <goal> <task> --print-authorization --authorizer <principal>` prints the requested scope. After the owner independently signs it, supply `--authorization <file> --signature <sig>` to the helper. A goal flag or failure count cannot sign that approval.
 
-When a task fails 3+ times, `kbd-goal-promote.sh` automatically spawns a child
-KBD phase (`kbd-new-child <task-slug>`) with full context in `handoff-in.md`.
-The parent loop marks the task `[~] promoted` and continues with other tasks.
+## Stopping conditions
 
-## Stopping Conditions
-
-The loop stops when ANY of:
-- All phases complete (`goal.json → status = complete`)
-- Token budget exhausted (`--tokens` ceiling)
-- Turn limit reached (`--max-turns`)
-- `max_no_progress_turns` consecutive turns with no STATE.md change
-- Human escalation triggered (ambiguity, security concern, or explicit pause)
+- `PASS` ends a satisfied goal.
+- `CONTINUE` permits its named action. For a running job it permits waiting only within the owner's stated deadline.
+- `STOP FAIL`, `STOP BLOCKED`, `STOP AWAITING_OWNER` and `STOP BUDGET` end the current session. Show the affected evidence, owner and decision. Leave the phase and the original attempts available for that decision.
 
 ## Skill/MCP Discovery
 
@@ -199,14 +178,14 @@ Goals are resumable across sessions:
 ```
 /kbd-goal --resume <slug>
 ```
-Reads `goal.json` + `STATE.md`, picks up from the last incomplete task.
+Resume reads the durable checker decision first. An unchanged STOP returns the same handoff and schedules no work. On CONTINUE take only the authorized action.
 
 ## Human Gates
 
-Each phase ends with a human gate (unless `--auto-gates` is set). Gates use
+The ideation and specification transitions use human gates (unless `--auto-gates` is set). The flag supplies no B5 or child-scope authority. Gates use
 `/pmpo-elicit` to collect the decision with provenance and record it in `goal.json`.
 
-### Ideation → Spec gate (after evaluator PASS)
+### Ideation → Spec gate after three qualifying candidates
 
 When `--auto-gates` is NOT set:
 
@@ -216,9 +195,10 @@ When `--auto-gates` is NOT set:
    - `criticality`: high
    - `caller`: kbd-goal/ideation
 
-   On Claude Code: use `AskUserQuestion` with candidate options.
-   On other platforms: call `pmpo-elicit-checkpoint.sh`, write checkpoint to
-   `goals/<slug>/elicitations/<id>/`, pause the goal loop.
+   Preserve the pending question with `pmpo-elicit-checkpoint.sh` under
+   `goals/<slug>/elicitations/<id>/`. Publish the pending checkpoint through
+   the checker and end on STOP AWAITING_OWNER. Present the choice through the
+   current harness's owner interface.
 
 2. On result:
    - Record in `goal.json → phases[ideation].human_gate_result`:
@@ -229,7 +209,7 @@ When `--auto-gates` is NOT set:
 When `--auto-gates` IS set:
    - Record: `{"decision": "auto-approved", "provenance": "implicit", "elicitation_id": null}`
 
-### Spec → Creation gate (after evaluator PASS)
+### Spec → Creation gate after reviewer approval
 
 When `--auto-gates` is NOT set:
 
@@ -239,10 +219,13 @@ When `--auto-gates` is NOT set:
    - `criticality`: high
    - `caller`: kbd-goal/spec
 
+   Save the pending question through the same checkpoint writer. Print the
+   checker result before ending the turn.
+
 2. On result:
    - "Approve — begin Creation": record approved, proceed to Creation phase
    - "Request revision": re-enter Spec loop with revision notes as evaluator feedback
-   - "Stop here": write goal state summary, set `goal.json → status = "stopped-at-spec"`
+   - "Stop here": write the goal state summary, set `goal.json → status = "paused"` and retain the owner's decision
    - Record in `goal.json → phases[spec].human_gate_result` (same structure as above)
 
 ### STATE.md escalations[] — Creation phase
@@ -250,7 +233,7 @@ When `--auto-gates` is NOT set:
 When any elicitation is triggered during the Creation phase (ambiguity, security concern,
 or blocked task):
 
-- On checkpoint written: append to `STATE.md → escalations[]`:
+- On checkpoint written: call the checker to record STOP AWAITING_OWNER with the actual owner decision. Retain the elicitation reference in `STATE.md → escalations[]`:
   `{"id": "<elicitation-id>", "question": "<question>", "status": "pending", "task_id": "<active-task>"}`
 - On result received: update the entry:
   `{"status": "resolved", "provenance": "<provenance>", "answer": "<answer>"}`
@@ -283,6 +266,6 @@ When a cadence binding exists, use delivery-cadence `child enter` after the cano
 
 Use the authored dispatch contract to retain the named capability, complete featureOperation, approved creation task when needed, source/output ownership and candidate/work-ahead references. A child or change split cannot silently move the only operation to a later delivery. KBD owns scope revisions and completion; Cadence dispatch metadata does not authorize either.
 
-After the completed current candidate is frozen, admit at most one approved independent work-ahead scope in isolated roots. Work-ahead is an assignment, not a second active iteration or phase. Preserve firstWorkAt; promote only after local delivery, required hooks, child return, review and repaired-base conditions are satisfied. Current failures receive repair priority; only disjoint authorized edits continue.
+After the completed current candidate is frozen, admit at most one approved independent work-ahead scope in isolated roots. Work-ahead is an assignment, not a second active iteration or phase. Preserve firstWorkAt; promote only after local delivery, required hooks, child return, review and repaired-base conditions are satisfied. At a boundary failure, return the portable STOP and name the owner decision before admitting further work.
 
 Do not hold the entire team idle for platform publication. Track candidate-specific obligations and one in-flight/one pending release; protect any version/branch the existing publisher consumes. Required remote capabilities must be observed, not inferred from local locks. Installed acceptance can remain explicitly pending independently of publication scheduling. Preserve approved duration and recurrence rather than asking again after every delivery. No background continuation is implied.

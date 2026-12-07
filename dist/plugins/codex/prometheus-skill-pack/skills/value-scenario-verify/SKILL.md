@@ -137,6 +137,15 @@ against the adopted predicate and control. The installed workflow attempts
 authorized close when readiness clears. Report unchanged refusals with owner
 and required action. Reconcile transport uncertainty with a fresh canonical read.
 
+When a legacy contract declares `negativeControl.expectedExit`, PASS needs
+that exact rejection exit from the canonical integration receipt for the
+adopted child command, scope, phase and attempt. The recorder binds the
+comparison to its receipt. An old narrative-only control needs an owner
+amendment before recording a new PASS. For a semantic output pattern adopt
+native `scenarioAdmission.scenarios[ID].controlPredicate` and supply the
+checker receipt. Record FAIL or BLOCKED and the owner decision for an
+unsatisfied oracle. Keep its feature and step files and original receipts.
+
 For a legacy KBD version 2 contract, run one open scenario with
 `shared/scripts/kbd-item-run.mjs run`, read its attempt output, and store your
 observed verdict with `record`. Its first run is B4; a rerun is B5. A rerun

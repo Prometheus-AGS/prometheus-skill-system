@@ -1,0 +1,10 @@
+{
+  "harness": "codex",
+  "model": "gpt-6.2-astra",
+  "family": "gpt-6",
+  "scenario": 1,
+  "command": "node evals/vlbv-protocol/issue-301.mjs",
+  "turnBudget": 1,
+  "result": "FAIL",
+  "diagnostic": "adopt disposable contract: kbd-contract-adopt: contract fails adoption lint:\nsource-requirement: HOURS-1: sourceRequirement must be an openspec:/speckit:/native: reference or 'assumption: <text>'\n\n\n\n2 !== 0\n"
+}

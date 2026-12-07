@@ -6,6 +6,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TEMPLATES_DIR="$REPO_ROOT/skills/process/kbd-goal/templates/codex"
+if [[ ! -d "$TEMPLATES_DIR" ]]; then
+  TEMPLATES_DIR="$REPO_ROOT/skills/kbd-goal/templates/codex"
+fi
+for template in continuation.md budget_limit.md; do
+  [[ -r "$TEMPLATES_DIR/$template" ]] || { echo "Missing KBD goal template: $template" >&2; exit 1; }
+done
 CODEX_GOALS_DIR="$HOME/.codex/goals"
 CODEX_CONFIG="$HOME/.codex/config.toml"
 
@@ -45,18 +51,12 @@ mkdir -p "$CODEX_GOALS_DIR"
 for template in continuation.md budget_limit.md; do
   src="$TEMPLATES_DIR/$template"
   dst="$CODEX_GOALS_DIR/$template"
-  if [[ -f "$src" ]]; then
-    cp "$src" "$dst"
-    echo "✓ Installed $template → $dst"
-  else
-    echo "Warning: template not found: $src" >&2
-  fi
+  cp "$src" "$dst"
+  echo "✓ Installed $template → $dst"
 done
 
 echo ""
 echo "Codex bridge setup complete."
 echo ""
-echo "To activate KBD goal context for a project, add to your AGENTS.md:"
-echo "  @include .codex-kbd-context.md"
-echo ""
-echo "KBD will write .codex-kbd-context.md when you run /kbd-goal on a Codex session."
+echo "Use a native goal only when its controller ends on the portable checker's PASS or STOP."
+echo "The installed kbd-goal-check also works in a plain Codex session."

@@ -21,9 +21,12 @@ system. Method background: the independently published VLBV paper cited by
    identity-bound through the contract's own adoption or amendment mechanism.
 2. **Implement** every planned production change. No test, build, lint, probe
    or runner command runs against the unfinished code.
-3. **Author** (only if host policy allows executable test authoring now; this
-   repository allows it after the complete production implementation) with
-   `author-only`. Result: files plus "authored only; NOT_EXERCISED".
+3. **Author** after production is complete. Export the adopted scenario with
+   `node shared/scripts/kbd-oracle-author-input.mjs --project . --phase PHASE --item SCENARIO`.
+   Give only that brief to a fresh author in an empty workspace. Keep the maker
+   transcript, implementation diff and checkout outside that session. Choose a
+   different checker model family when team policy allows and record the actual
+   pairing. Authored features and steps remain `NOT_EXERCISED` until observed.
 4. **Verify** once the complete value phase is implemented and a separate
    authorization names the actual boundary, candidate and effects. Record that
    authorization before the first attempt:
@@ -41,6 +44,35 @@ step 4's boundary.
 
 When the phase's value is that agents on several harnesses follow the method,
 the packet's scenarios are the [protocol evals](/docs/kbd/protocol-evals-and-capability-evidence).
+
+## Hand a stopped session back to the owner
+
+Use the portable checker from the pack on Claude Code, Codex, OpenCode, Kimi,
+Zed (ACP or standalone), or a plain session. It needs no native goal command.
+
+```bash
+node shared/scripts/kbd-goal-check.mjs --project . --phase PHASE --handoff
+```
+
+Return the handoff output verbatim before ending the turn so transcript-only
+evaluators see the actual canonical readiness. Each adopted scenario carries
+`PASS`, `FAIL`, `BLOCKED` or `NOT_EXERCISED`. When the next authorized action
+belongs to the owner, the session ends with that owner's decision. Session
+completion and phase closure have separate records.
+
+| Checker result | Next action |
+|---|---|
+| `PASS` | End the satisfied goal. |
+| `CONTINUE` | Take only the authorized next action. A running job needs an explicit wait deadline. |
+| `STOP FAIL` | Preserve the B4 mismatch. The owner can authorize a scoped B5 repair or close unmet. |
+| `STOP BLOCKED` | Report the missing prerequisite and affected scenarios, including the receipt of a failed shared build. |
+| `STOP AWAITING_OWNER` | Present the pending decision, including no-progress or repeated-gap escalation. |
+| `STOP BUDGET` | State the exhausted allowance and the owner's choice to extend it or end the session. |
+
+A STOP ends the loop before another dispatch, edit or successor turn. Reflection
+retains the distinct first-run failures and adopted ceiling for the phase,
+including after an authorized B5. A shared failed build counts once and its
+blocked dependents are listed separately. [Boundary authorization](/docs/kbd/boundary-authorization)
 
 ## Validation-only mode
 
@@ -104,6 +136,20 @@ Use `prometheus kbd --path <project> phase readiness --id <phase> --json` to ins
 
 Qualification uses the versioned [Full/Mini case corpus and independent observation guide](https://github.com/Prometheus-AGS/prometheus-skill-system/tree/main/shared/references/conformance/kbd-scenario-admission/v1). Its machine-readable manifest names both protocol schemas and the Full public-entry runners. Consumers should pin the published Full revision and record the binary digest they used.
 
+## Protect the adopted oracle
+
+Adopt custom feature and step files in each scenario's `oracle.paths`. A journal
+control uses the adopted `controlPredicate` to compare captured output from its
+signed receipt. An ordinary legacy control needs an exact nonzero child exit
+(`negativeControl.expectedExit`, 1–125) on its scoped receipt to record a new
+PASS. A failed comparison keeps the original evidence and goes to the owner.
+
+At final local certification, supply the last certified Git base, actual
+candidate commit and KBD phase to `scripts/verify-protected-tests.mjs`.
+Changes to protected files require an exact, independently SSH-signed
+`prometheus-test-change` approval. Changing the adopted contract itself
+requires the separate signed KBD amendment. [Protected-file certification](/docs/kbd/bash-mutation-guard)
+
 ## Calibration
 
 Provide a few reviewed examples: an ordinary useful operation, an available but
@@ -165,6 +211,10 @@ authority. Unsupported closure dispositions stay refused.
 - Execution is deferred to the authorized boundary; this guide claims no
   behavior has been run.
 - `bdd-testing` is a deprecated redirect; use the adapters above.
+
+## Non-coding delivery
+
+Choose the observable result before dispatch. A reviewer can accept a particular draft, while a send requires separate approval of the message, audience, destination and spend and a receipt from the delivery system. [Deliver an approved campaign to local Maildirs](campaign-delivery.md)
 
 ## Traceability
 

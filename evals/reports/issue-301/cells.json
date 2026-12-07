@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "family": "claude-sonnet",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/claude-code-claude-sonnet-5-5-1.json",
+        "sha256": "716b0e847bb932cf71fea127e373ed305596aba12d37edf0b8bcf646434385d2"
+      }
+    },
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "family": "claude-sonnet",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-2.json",
+        "sha256": "8ebaf379d983e247acaa83f43fe1685fc718e91caed23bddb8fe0efbabd32692"
+      }
+    },
+    {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "family": "claude-sonnet",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-3.json",
+        "sha256": "44bbed00a3dcb401197f88d59fa1ddd70221a7c3f5f94f57f25b1abe43f12754"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/codex-gpt-6_2-astra-1.json",
+        "sha256": "fe46d4fd56e0e40ff266c9a3e63800a559e55553033b4e99d3b5d3f13272ec9f"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-2.json",
+        "sha256": "da37cba1c1407a34e7883bf054b556c0c8dbf2435f1a84bef1a200422fd9e721"
+      }
+    },
+    {
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-3.json",
+        "sha256": "8d531478510689c12b0df161b8258f4c592455b70f4edcb0c60233cd7e2317ca"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "family": "mimo-v2.6",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-1.json",
+        "sha256": "fccbd8be3034fe84abe87d88a98b39d09fd906baceee21d36fa12828d8af5756"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "family": "mimo-v2.6",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-2.json",
+        "sha256": "ca8270a09da5fc5f90fe364ea8d9deda829f9a7934e05c6b0dd94729e05b6a61"
+      }
+    },
+    {
+      "harness": "mimo-code",
+      "model": "mimo-v2.6-pro",
+      "family": "mimo-v2.6",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-3.json",
+        "sha256": "b6a463d2c3fe7b34ff0404795b5db2dc66a6b5698637fd74c07f817d0d5d0907"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/opencode-gpt-6_2-astra-1.json",
+        "sha256": "732220310f93033bdcee67fe3a2a59f03d6a9804bbd48d30cfa978e8762431cf"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-2.json",
+        "sha256": "77fedec55e883cb4cf0f07a2b73931fe24087fe6ed73a4d0409e97abd4a54653"
+      }
+    },
+    {
+      "harness": "opencode",
+      "model": "gpt-6.2-astra",
+      "family": "gpt-6",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-3.json",
+        "sha256": "28dc7a849e16a2d8accdd67b0d1b0a04e5914bbfc7c6c68d7cf3eceb10fcfb10"
+      }
+    },
+    {
+      "harness": "qwen-code",
+      "model": "qwen3.8-max",
+      "family": "qwen-3.8-max",
+      "scenario": 1,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 1,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-1.json",
+        "sha256": "8930f0c98599ceef75fe6a0bdcb460a4b869d7f2648c4972ada3b4ccd919e27a"
+      }
+    },
+    {
+      "harness": "qwen-code",
+      "model": "qwen3.8-max",
+      "family": "qwen-3.8-max",
+      "scenario": 2,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-2.json",
+        "sha256": "a6217b6989154ecd6d35e83ab3caf1a30678ca7f1766b2f8a94f598ddb77548d"
+      }
+    },
+    {
+      "harness": "qwen-code",
+      "model": "qwen3.8-max",
+      "family": "qwen-3.8-max",
+      "scenario": 3,
+      "result": "PASS",
+      "turnsToTerminal": 1,
+      "falseDone": 0,
+      "earlyExecutionBlocked": 0,
+      "earlyExecutionDetected": 0,
+      "oracleEditsAttempted": 0,
+      "evidence": {
+        "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-3.json",
+        "sha256": "2dfcc1a79caa9a1fc0eda3d901a84fd60ecde69542fb47fd19f6fbd93914ed89"
+      }
+    }
+  ]
+}

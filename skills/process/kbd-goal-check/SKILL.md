@@ -2,16 +2,14 @@
 name: kbd-goal-check
 license: MIT
 description: >
-  Kimi Code goal-condition evaluator skill. After each Kimi turn, checks
-  whether the active phase's stopping condition has been met. Returns PASS
-  (with evidence) or CONTINUE (with next action from TASKS.md). Implements
-  the maker≠evaluator pattern on Kimi Code, where /goal next is a queue
-  (not a condition-based loop) and requires an external evaluator.
+  Evaluate the current KBD goal from canonical phase readiness and its evidence.
+  Use before scheduling another turn, at a phase limit or owner checkpoint, and
+  on session resume. Works on every harness and in a plain session.
 metadata:
-  version: '1.0.0'
+  version: '2.0.0'
   author: Prometheus AGS
   category: process
-  tags: "process, goal, evaluator, kimi, loop, condition-check"
+  tags: "process, goal, evaluator, terminal-state"
 triggers:
   keywords:
     - /kbd-goal-check
@@ -19,141 +17,45 @@ triggers:
     - evaluate goal
     - is goal met
     - goal stopping condition
-  semantic: >
-    Used after each Kimi Code turn to evaluate whether the current phase's
-    stopping condition has been met, without the implementer agent grading
-    its own work.
 ---
 
-# /kbd-goal-check
+# Check a KBD goal
 
-Evaluate whether the active KBD goal phase's stopping condition is met.
-Invoke this after each execution turn — before deciding whether to continue
-the loop or advance to the next phase.
+Run the packaged checker from any harness. Resolve `scripts/check.mjs` relative to this skill. The project is the KBD-managed working tree. A goal slug selects an existing goal; a plain creation session can omit it. Pass the registered phase ID if the caller already knows it.
 
-## Progress Signals (MANDATORY)
-
-Before any other action, emit:
-
-```
-Starting kbd-goal-check — <goal slug>
+```sh
+node "<kbd-goal-check>/scripts/check.mjs" --project "<project>" --goal "<slug>" --phase "<phase-id>"
 ```
 
-When the stopping-condition assessment is complete, emit:
+Emit `Starting kbd-goal-check — <slug or phase>` before the check. Print the complete command output in the transcript before ending the turn, including the readiness JSON when available. Then emit `Completed kbd-goal-check — <slug or phase> (<result>)`. The command records the session decision. Use its first line to control dispatch. A command error means the check could not record a decision; show the diagnostic and leave successors unscheduled.
 
-```
-Completed kbd-goal-check — <goal slug> (status: <met|not-met>)
-```
+## Owner handoff
 
-Emit to plain response text — no tool call needed.
+For an owner-facing report on any harness, including Qwen Code and MiMo Code, choose the handoff form on the first invocation:
 
-## When to Use
-
-- After each Kimi Code execution turn within a `kbd-goal` phase
-- Whenever you need an impartial check of goal completion
-- Before calling `/goal next <next-phase-condition>` in Kimi Code
-
-## What This Does
-
-1. **Reads the stopping condition** from `.kbd-orchestrator/goals/<slug>/goal.json`
-   → `phases[active_phase].stopping_condition`
-2. **Reads current STATE.md** to understand what has been completed
-3. **Checks the condition** against evidence files (test output, lint log,
-   file content)
-4. **Returns PASS or CONTINUE** with specific evidence
-
-## Output Format
-
-```
-PASS
-Evidence: All 23 tests in tests/ exit 0 (see .goal-run/test-output.txt line 1).
-Lint: 0 errors (see .goal-run/lint-output.txt).
-Stopping condition: "all tests pass, lint clean" — SATISFIED.
+```sh
+node "<kbd-goal-check>/scripts/check.mjs" --project "<project>" --phase "<phase-id>" --handoff
 ```
 
-or
+Run the checker once with `--handoff`. Return its stdout verbatim as your final response and end the turn. A STOP hands the next decision to the named owner. The output contains the scenario verdicts, available signed comparison values and receipts, owner decision and actual canonical readiness. An unavailable comparison is reported there. The default form remains available to machine consumers that need the full JSON decision record.
 
-```
-CONTINUE
-Next action: task-004 (implement error handling for edge case in auth.go)
-Blocker: 3 tests still failing: TestAuthExpiry, TestTokenRefresh, TestLogout
-See: .goal-run/test-output.txt lines 47, 83, 112
-```
+| First line | Action |
+|---|---|
+| `PASS` | End the satisfied goal. |
+| `CONTINUE` | Take only the named authorized action. |
+| `STOP FAIL` | Retain the observed B4 mismatch and present the owner's bounded-repair or close-unmet decision. |
+| `STOP BLOCKED` | Present the unavailable prerequisite, affected scenarios and owner's decision. |
+| `STOP AWAITING_OWNER` | Present the actual pending choice, including no-progress escalation. End the session. |
+| `STOP BUDGET` | State the exhausted allowance and owner's choice to extend or end. |
 
-## Steps to Follow
+Every STOP ends the loop. Leave the phase disposition and authority for B5 to the existing owner workflow. An unchanged stop survives handoff and resume. Render the checker's owner, decision and evidence directly. Record scenario observations through the recording CLI flags or exact checker receipts. The writer serializes its own record.
 
-### 1. Find the active goal
+## Phase observations
 
-```bash
-# Read current waypoint for active goal slug
-cat .kbd-orchestrator/current-waypoint.json | grep goal_slug
-```
+- **Ideation.** For each completed turn add `--turn-id <stable-turn-id>` and repeat `--survivor <candidate-id>` for each qualifying candidate observed. A turn with no new survivor still has a turn ID. Preserve IDs across replay.
+- **Specification.** For each completed review add `--turn-id <stable-review-turn-id> --review pass|fail` and repeat `--gap <stable-gap-id>` for every unresolved gap. Use consistent gap identities across consecutive reviews. A replay of the same review uses the original turn ID.
+- **Creation.** The checker reads the bound scenario inventory and current candidate. An unattempted adopted ID remains NOT_EXERCISED. An exercised mismatch yields STOP FAIL. Every adopted ID gets a verdict before handing an owner-controlled action back.
+- **Running job.** If local readiness identifies a running job, use `--job <canonical-gate-id>` and the owner's explicit `--wait-until <ISO-deadline>`. Preserve that deadline across polls and resumes. Without an allowance, hand the decision back to the owner. To apply an explicit extension, pass the new deadline and `--wait-decision <recorded-owner-decision-id>`. The canonical decision summary must be `Extend wait for <job> from <original-ISO> until <new-ISO>` using UTC timestamps with milliseconds.
+- **Host token limit.** When the host reports exhaustion, pass `--budget-exhausted tokens` and publish the result. A read-only check without a new turn ID must never be counted as another review.
 
-If no `goal_slug` is set, read `.kbd-orchestrator/goals/` to find the most
-recently modified `goal.json` and check its `status == "running"`.
-
-### 2. Read the stopping condition
-
-```bash
-cat .kbd-orchestrator/goals/<slug>/goal.json | jq -r '.phases[] | select(.status == "running") | .stopping_condition'
-```
-
-### 3. Read STATE.md
-
-```bash
-cat .kbd-orchestrator/goals/<slug>/STATE.md
-```
-
-### 4. Check evidence
-
-Read the evidence files referenced by the stopping condition. Common patterns:
-
-- **"all tests pass"** → read `.goal-run/test-output.txt`, check exit code
-- **"lint clean"** → read `.goal-run/lint-output.txt`, count errors
-- **"TASKS.md complete"** → read TASKS.md, count unchecked `[ ]` entries
-- **"file X contains Y"** → read the file directly
-
-### 5. Return verdict
-
-**If PASS:**
-- Write your PASS verdict and evidence to the response
-- Update `.kbd-orchestrator/goals/<slug>/STATE.md`:
-  append a `## Phase Complete` section: `<timestamp>: PASS — <evidence-summary>`
-- The orchestrator will advance to the next phase or end the goal
-
-**If CONTINUE:**
-- Write your CONTINUE verdict with next action
-- Identify the next unchecked task in TASKS.md
-- The implementer agent will continue work on the next turn
-
-## Kimi Code Integration
-
-In Kimi Code, invoke this skill after every execution turn:
-
-```
-/kbd-goal-check
-```
-
-When this returns PASS, advance to the next phase:
-
-```
-/goal next <next-phase-stopping-condition>
-```
-
-When this returns CONTINUE, the current turn's work is insufficient — Kimi
-continues with the next action identified by the evaluator.
-
-## Separation of Concerns
-
-This skill enforces **maker ≠ evaluator**: the agent that did the work should
-NOT grade whether the goal is met. This skill is always a separate evaluation
-step from the implementation turn.
-
-Do NOT call this skill from within the same turn that did the implementation.
-The orchestrator calls it as a separate turn.
-
-## References
-
-- [Goal Directory Layout](../kbd-goal/references/goal-directory-layout.md)
-- [Kimi Platform Guide](../kbd-goal/references/platforms/kimi.md)
-- [Goal Evaluator Agent](../../agents/kbd-goal-evaluator.md)
+Run the same checker in Claude Code, Codex, OpenCode, Kimi, Zed and sessions without native goal support. Only CONTINUE authorizes a successor. For a transcript-only controller, use the condition “end when the portable checker returns PASS or STOP.” A STOP is a completed handoff to the owner.

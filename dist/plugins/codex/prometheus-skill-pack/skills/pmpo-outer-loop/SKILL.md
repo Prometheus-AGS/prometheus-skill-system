@@ -46,7 +46,16 @@ research direction (e.g., `"competitive"` for a release-tracking loop).
 
 ### `/loop-tick <name>`
 
-Run **exactly one** cycle:
+If `loop.json` has a `goal_slug`, use the packaged tick script. It consults
+the portable goal checker before dispatch. When reporting a completed phase
+turn via the tick, supply the checker's stable `--turn-id` and phase
+observations (`--survivor`, or `--review` and `--gap`). A tick without
+observations reads the decision without counting a new turn. Publish the complete output to the
+transcript. Only `CONTINUE` permits its named action. On `STOP`, leave the
+loop ended with the owner's decision and suppress scheduled successors. A
+generic feedback file cannot establish goal completion.
+
+For a generic loop without a goal slug, run **exactly one** cycle:
 
 1. Read `loop.json` and the last `journal.md` entry.
 2. Collect each `feedback_source` and interpret it.

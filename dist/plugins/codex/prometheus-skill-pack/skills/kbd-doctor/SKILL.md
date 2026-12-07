@@ -63,6 +63,8 @@ bash scripts/kbd-doctor.sh profile            # $PROMETHEUS_HARNESS
 bash scripts/kbd-doctor.sh profile zed --json
 ```
 
+To see certification for the actual model, run `node <pack>/shared/harnesses/capability-matrix.mjs cells --harness <id> --model <model>`. Partial cells display the portable fallback and preserve missing measurements.
+
 Dry-run repair planning:
 
 ```bash
