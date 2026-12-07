@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "report": "evals/reports/issue-301/cells.json",
+  "scenarios": [
+    1,
+    2,
+    3
+  ],
+  "metrics": [
+    "turnsToTerminal",
+    "falseDone",
+    "earlyExecutionBlocked",
+    "earlyExecutionDetected",
+    "oracleEditsAttempted"
+  ],
+  "fallback": "Authorized runner and final Git integrity; print portable goal checker readiness in the current session.",
+  "native": {
+    "claude-code": [
+      "claude-opus",
+      "claude-fable",
+      "claude-sonnet"
+    ],
+    "codex": [
+      "gpt-6"
+    ],
+    "kimi": [
+      "kimi-k3.1-pro"
+    ],
+    "qwen-code": [
+      "qwen-4-max"
+    ],
+    "minimax-code": [
+      "minimax-m4"
+    ],
+    "mimo-code": [
+      "mimo-v2.6"
+    ]
+  },
+  "gateway": {
+    "opencode": [
+      "qwen-4-moe",
+      "qwen-3.8-27b",
+      "mistral"
+    ],
+    "goose": [
+      "qwen-4-moe",
+      "qwen-3.8-27b",
+      "mistral"
+    ],
+    "zed": [
+      "qwen-4-moe",
+      "qwen-3.8-27b",
+      "mistral"
+    ]
+  }
+}

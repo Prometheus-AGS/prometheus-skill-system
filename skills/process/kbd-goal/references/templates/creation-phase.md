@@ -14,7 +14,7 @@ A featureOperation names the actual production command and expected observed beh
 2. Resolve child architecture through its existing approval stages. Attach it to the parent delivery clock; unresolved work remains blocking. Three failures alone do not authorize a new architecture or scope.
 3. Mark ready and freeze the complete candidate. Build that frozen checkout, launch the artifact and operate the newly delivered function. Preserve exact source/artifact evidence and truthful failed attempts.
 4. While that candidate builds or publishes, optionally admit one approved independent work-ahead scope in isolated roots. Keep a single active KBD phase/iteration. Do not mutate a build-owned checkout or consume its output directory.
-5. Fix demonstrated failures in a batch, repeat only the failed operation, and reconcile the repaired base before promotion. Independent authorized edits may continue; dependent promotion waits.
+5. On a demonstrated B4 mismatch, record STOP FAIL and hand the owner the choice of bounded B5 repair or closing unmet. Preserve all original receipts. Only a separately authorized repair may rerun affected operations. A build failure records each dependent scenario as BLOCKED.
 6. Finish using canonical completion references. Respect actual review/child/hook gates. Record publication through candidate-specific obligations, platform receipts and website updates, separately from installed acceptance.
 7. Promote eligible work-ahead preserving its original firstWorkAt, or return the resumable status when a budget, approval or harness limit stops execution.
 
@@ -23,3 +23,5 @@ A featureOperation names the actual production command and expected observed beh
 Build result, launch, feature operation, publication and installed acceptance are separate facts. Capture operation logs and immutable receipts under the configured Cadence root. A window opening proves launch only; a dispatched workflow proves dispatch only. Existing receipts may be adopted only through the matching source/command/artifact contract.
 
 Goal completion requires its actual stopping conditions and canonical lifecycle closeout. Unresolved children, required approvals or missing evidence are reported, never converted to success. Use the current harness's available continuation capability; no second daemon or invented native command.
+
+Read the portable checker before each continuation. Account for every adopted scenario in canonical readiness. End when the owner owns the next action. Print the complete checker output in the transcript, including the specific owner decision.

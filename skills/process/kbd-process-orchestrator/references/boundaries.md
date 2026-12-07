@@ -125,7 +125,17 @@ scenario), `releaseEligible`, `releaseAuthorized` (a separate owner decision).
 
 ## Control level
 
-The rules on this page are **instruction-only** on every harness. Contract digest,
-staleness and amendment are enforced for callers of the canonical commands
-(`kbd-contract-adopt.sh`, `kbd-phase-readiness-check.sh`, `kbd-phase-close-eval.sh`).
-No tool interception is provided or claimed.
+On every harness, the pack's item run and record commands check execution authority
+and evidence at their own entry points. An unauthorized generation request in
+`enforce` records the phase, state, attempted action and next step in
+`<phase-dir>/execution-gate.jsonl` and ends before dispatch. A missing canonical
+projection is logged as a gap in the phase directory when resolved, or at
+`.kbd-orchestrator/execution-gate.jsonl` when only the project is known.
+`observe`, `off` and a current signed method override preserve the ordinary
+B4/B5 and receipt requirements. See the VLBV skill's Control level for settings.
+
+The campaign connector applies the same early decision and checks separately
+approved send scope before delivery. Shell and editor tools remain unrestricted.
+Outside the pack entry points, declared output mtimes provide passive evidence;
+the final Git integrity check covers protected test paths. Contract digest,
+staleness and amendment checks remain enforced by canonical KBD commands.

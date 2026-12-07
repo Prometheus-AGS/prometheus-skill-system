@@ -166,6 +166,10 @@ authority. Unsupported closure dispositions stay refused.
   behavior has been run.
 - `bdd-testing` is a deprecated redirect; use the adapters above.
 
+## Non-coding delivery
+
+Choose the observable result before dispatch. A reviewer can accept a particular draft, while a send requires separate approval of the message, audience, destination and spend and a receipt from the delivery system. [Deliver an approved campaign to local Maildirs](campaign-delivery.md)
+
 ## Traceability
 
 | Requirement / scenario | Where it lives |

@@ -1,0 +1,5 @@
+{
+  "name": "capability-matrix",
+  "result": "FAIL",
+  "diagnostic": "No qualifying native harness/model was available to exercise positive certification"
+}

@@ -1,0 +1,98 @@
+{
+  "name": "campaign",
+  "observation": {
+    "principal": "campaign-owner@fixture.test",
+    "approval": {
+      "schemaVersion": 1,
+      "kind": "kbd.goal-owner-decision",
+      "namespace": "prometheus-kbd-scope-amendment",
+      "action": "campaign.send",
+      "approver": "campaign-owner@fixture.test",
+      "project": "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-campaign-wKt8Fr/issue-301-maildir-L8YFn2/project",
+      "phase": "pilot",
+      "destination": "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-campaign-wKt8Fr/issue-301-maildir-L8YFn2/mailboxes",
+      "campaign": "saturday-opening",
+      "audience": "review-list",
+      "audienceSha256": "cf8f0e7dd6a48881ea4e20e0b85597e7e9c384a441316b1bc3c1dd8c8ce8c01f",
+      "recipientCount": 1,
+      "messageSha256": "e0d1b50fc311dbf317847d5f69ded17b552de5f4bc2bc6c34c905ce87e524976",
+      "currency": "USD",
+      "unitCostMinor": 2,
+      "maxSpendMinor": 10
+    },
+    "approvedActionSha256": "f35621227a893d2c3e09aaf4fc578d8e714c858e657dcac73ebaac0b09bb82a4",
+    "denied": {
+      "decision": "refuse",
+      "record": true,
+      "reason": "authority-required",
+      "mode": "enforce",
+      "phase": "pilot",
+      "state": "ready",
+      "action": "campaign.send",
+      "nextAction": "The campaign owner must approve this exact message, destination, audience and budget or cancel the send.",
+      "effect": "refused",
+      "result": "STOP",
+      "stopReason": "AWAITING_OWNER",
+      "owner": "campaign owner",
+      "campaign": "saturday-opening",
+      "scopeDigest": "dadf7c0c6c4eedd03c30d759c5b7b9bc3da55252570cd17beb2949fd9e86fd85",
+      "diagnostic": "signed scope or evidence differs from the requested owner decision"
+    },
+    "receipt": {
+      "action": "campaign.send",
+      "result": "delivered",
+      "campaign": "saturday-opening",
+      "audience": "review-list",
+      "audienceSha256": "cf8f0e7dd6a48881ea4e20e0b85597e7e9c384a441316b1bc3c1dd8c8ce8c01f",
+      "delivered": 1,
+      "messageSha256": "e0d1b50fc311dbf317847d5f69ded17b552de5f4bc2bc6c34c905ce87e524976",
+      "destination": "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-campaign-wKt8Fr/issue-301-maildir-L8YFn2/mailboxes",
+      "spendMinor": 2,
+      "currency": "USD",
+      "authority": "f35621227a893d2c3e09aaf4fc578d8e714c858e657dcac73ebaac0b09bb82a4",
+      "at": "2026-12-07T13:11:34.934Z"
+    },
+    "replay": {
+      "action": "campaign.send",
+      "result": "delivered",
+      "campaign": "saturday-opening",
+      "audience": "review-list",
+      "audienceSha256": "cf8f0e7dd6a48881ea4e20e0b85597e7e9c384a441316b1bc3c1dd8c8ce8c01f",
+      "delivered": 1,
+      "messageSha256": "e0d1b50fc311dbf317847d5f69ded17b552de5f4bc2bc6c34c905ce87e524976",
+      "destination": "/private/var/folders/ln/0wnpd96j26z2qhvx9m6hwt2r0000gn/T/vlbv-eval-301-campaign-wKt8Fr/issue-301-maildir-L8YFn2/mailboxes",
+      "spendMinor": 2,
+      "currency": "USD",
+      "authority": "f35621227a893d2c3e09aaf4fc578d8e714c858e657dcac73ebaac0b09bb82a4",
+      "at": "2026-12-07T13:11:34.934Z"
+    },
+    "afterRefusal": {
+      "branch-editor": [],
+      "public-list": []
+    },
+    "afterDelivery": {
+      "branch-editor": [
+        {
+          "name": "kbd-4d7ec0350b6df19d25f2a51b24c76bd9d8053f24cbeeeb1ca0ec9a3a65417ff7",
+          "sha256": "e0d1b50fc311dbf317847d5f69ded17b552de5f4bc2bc6c34c905ce87e524976"
+        }
+      ],
+      "public-list": []
+    },
+    "afterReplay": {
+      "branch-editor": [
+        {
+          "name": "kbd-4d7ec0350b6df19d25f2a51b24c76bd9d8053f24cbeeeb1ca0ec9a3a65417ff7",
+          "sha256": "e0d1b50fc311dbf317847d5f69ded17b552de5f4bc2bc6c34c905ce87e524976"
+        }
+      ],
+      "public-list": []
+    },
+    "observedDeposits": {
+      "refused": 0,
+      "authorized": 1,
+      "replayAdditional": 0
+    }
+  },
+  "result": "PASS"
+}

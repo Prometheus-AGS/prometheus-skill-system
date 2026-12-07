@@ -125,6 +125,17 @@ acceptance check).
 
 ## Control level
 
-These are instruction-only rules on every harness. The contract digest, staleness
-and amendment checks are enforced for callers of the canonical KBD commands. No
-tool interception is provided or claimed.
+On every harness the pack item runner checks authority for `run` and evidence
+for `record`. During generation a refused run prints the phase, state and next
+authorized step and records the attempt in `execution-gate.jsonl`. Campaign
+delivery through the pack connector likewise requires an approved action,
+content version, recipients and spend ceiling. Ordinary shell, editor and
+external connector activity is outside these entry points. Declared runner
+outputs are compared with the authorization time at closure; protected-test
+integrity is checked from committed Git state at final local certification.
+
+Set `<project>/.prometheus/vlbv-execution-mode` to `enforce` (default),
+`observe` (log and pass the request to the normal authority check) or `off`.
+A resolved, bound, signed `KBD-METHOD` selecting another method disables the
+optional phase control. Missing phase state produces a recorded gap. The
+underlying runner and connector still require their own grants and receipts.

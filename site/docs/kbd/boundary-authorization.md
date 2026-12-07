@@ -188,7 +188,9 @@ either has no ordering evidence at all.
   checkout that resets it, changes the result.
 - It sees only files under the declared globs. Output written elsewhere, or
   deleted before closure, is not reported.
-- Control level is instruction-only. Nothing here prevents early execution.
+- The pack item runner checks generation and current authority before dispatch.
+  The output scan can detect earlier writes from other entry points on any harness.
+  Arbitrary shell commands and edits remain outside the runner's control.
 
 See also: [Quality gates](./quality-gates.md),
 [Phase readiness contract](./phase-readiness-contract.md) and the

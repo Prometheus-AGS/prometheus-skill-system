@@ -98,7 +98,7 @@ REJECT-STALE. Consumed budgets and history are never reset by amendment.
 | `functionalScope` / `resilienceScope` | separate lists; adopted resilience never defers via budget overflow; only never-adopted optional items in `deferredOptional` |
 | `exclusions` | frozen; scope change only via operator-adopted amendment |
 | `requiredSafetyChecks` | non-waivable; never downgraded by repair-budget exhaustion |
-| `budgets` | time/tool/repair/no-progress ceilings; token = measured or `UNKNOWN` + fallback; exhaustion => checkpoint + BLOCKED |
+| `budgets` | owner-selected nonnegative integer `firstRunFailures` (one failed build counts once, irrespective of its dependents); time/tool/repair/no-progress ceilings; token = measured or `UNKNOWN` + fallback; exhaustion => checkpoint + BLOCKED |
 | `evidenceInvalidation` | digest/revision/fixture-keyed; only affected evidence invalidated; history preserved |
 | `workerRoutes` | agent + model route, billing confirmation, subagent policy, review-round cap |
 | `boundaryPacket` | `postImplementationOnly: true`; typed commands (`build`, `run`, `scenario`, `negativeControl`) run once at B4; expected effects, approvals, receipts, cleanup, stop conditions |
@@ -118,8 +118,8 @@ Contract (v2) required top-level fields: `contractVersion`, `kind`, `identity`, 
 | `ownerTask` | yes | string | Owning task ID(s) from tasks.json, e.g. "T4+T5+T7". |
 | `productionEntry` | yes | string | Shipped script/CLI path and exact invocation. |
 | `realCollaborators` | yes | array |  |
-| `oracle` | yes | object (observation, expectedTruthSource, comparator) |  |
-| `negativeControl` | yes | object (input, expectedRejection, commandRef) |  |
+| `oracle` | yes | observation, independent expectedTruthSource, comparator and exact project-relative `paths` for adopted feature and step files |  |
+| `negativeControl` | yes | input, expectedRejection, commandRef. Legacy controls declare an exact child rejection `expectedExit` (1–125). Journal controls use the adopted JSON `controlPredicate`. |  |
 | `fixtures` | yes | string | Fixture identity: scratch roots, content digests, isolation guarantees. |
 | `evidence` | yes | string | Required recorded evidence: argv, exit codes, stdout/stderr excerpts, digests. |
 | `classification` | no | string | Optional: marks delivery/packaging-only validation so its failure is never cascaded into product-failure claims. |

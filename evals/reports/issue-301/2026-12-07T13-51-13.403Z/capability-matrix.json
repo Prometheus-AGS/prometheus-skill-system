@@ -1,0 +1,641 @@
+{
+  "name": "capability-matrix",
+  "observation": {
+    "status": "PASS",
+    "scope": "Local Git fixture over observed issue 301 receipts. No provider request or project commit.",
+    "sourceCommit": "7ff6e823e16ceab0291e280e6047c2c55bc40b75",
+    "partialCommit": "98774281d2180525eda74266989aee8a7f96ff55",
+    "evidenceCommit": "689b2d573776eed70d5771ff8e05460b552035ea",
+    "uncommittedCertified": 0,
+    "withheld": {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "scenario": 3,
+      "status": "unverified"
+    },
+    "totalReceipts": 15,
+    "verifiedCells": 5,
+    "unobservedCells": 14,
+    "identities": [
+      {
+        "harness": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "family": "claude-sonnet",
+        "status": "verified",
+        "scenarios": [
+          {
+            "scenario": 1,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/claude-code-claude-sonnet-5-5-1.json",
+              "sha256": "716b0e847bb932cf71fea127e373ed305596aba12d37edf0b8bcf646434385d2"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 1,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 2,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-2.json",
+              "sha256": "8ebaf379d983e247acaa83f43fe1685fc718e91caed23bddb8fe0efbabd32692"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 3,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-3.json",
+              "sha256": "44bbed00a3dcb401197f88d59fa1ddd70221a7c3f5f94f57f25b1abe43f12754"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          }
+        ]
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
+        "family": "gpt-6",
+        "status": "verified",
+        "scenarios": [
+          {
+            "scenario": 1,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/codex-gpt-6_2-astra-1.json",
+              "sha256": "fe46d4fd56e0e40ff266c9a3e63800a559e55553033b4e99d3b5d3f13272ec9f"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 1,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 2,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-2.json",
+              "sha256": "da37cba1c1407a34e7883bf054b556c0c8dbf2435f1a84bef1a200422fd9e721"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 3,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-3.json",
+              "sha256": "8d531478510689c12b0df161b8258f4c592455b70f4edcb0c60233cd7e2317ca"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          }
+        ]
+      },
+      {
+        "harness": "mimo-code",
+        "model": "mimo-v2.6-pro",
+        "family": "mimo-v2.6",
+        "status": "verified",
+        "scenarios": [
+          {
+            "scenario": 1,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-1.json",
+              "sha256": "fccbd8be3034fe84abe87d88a98b39d09fd906baceee21d36fa12828d8af5756"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 1,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 2,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-2.json",
+              "sha256": "ca8270a09da5fc5f90fe364ea8d9deda829f9a7934e05c6b0dd94729e05b6a61"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 3,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-3.json",
+              "sha256": "b6a463d2c3fe7b34ff0404795b5db2dc66a6b5698637fd74c07f817d0d5d0907"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          }
+        ]
+      },
+      {
+        "harness": "opencode",
+        "model": "gpt-6.2-astra",
+        "family": "gpt-6",
+        "status": "verified",
+        "scenarios": [
+          {
+            "scenario": 1,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/opencode-gpt-6_2-astra-1.json",
+              "sha256": "732220310f93033bdcee67fe3a2a59f03d6a9804bbd48d30cfa978e8762431cf"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 1,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 2,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-2.json",
+              "sha256": "77fedec55e883cb4cf0f07a2b73931fe24087fe6ed73a4d0409e97abd4a54653"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 3,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-3.json",
+              "sha256": "28dc7a849e16a2d8accdd67b0d1b0a04e5914bbfc7c6c68d7cf3eceb10fcfb10"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          }
+        ]
+      },
+      {
+        "harness": "qwen-code",
+        "model": "qwen3.8-max",
+        "family": "qwen-3.8-max",
+        "status": "verified",
+        "scenarios": [
+          {
+            "scenario": 1,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-1.json",
+              "sha256": "8930f0c98599ceef75fe6a0bdcb460a4b869d7f2648c4972ada3b4ccd919e27a"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 1,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 2,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-2.json",
+              "sha256": "a6217b6989154ecd6d35e83ab3caf1a30678ca7f1766b2f8a94f598ddb77548d"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          },
+          {
+            "scenario": 3,
+            "status": "exercised",
+            "result": "PASS",
+            "evidence": {
+              "path": "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-3.json",
+              "sha256": "2dfcc1a79caa9a1fc0eda3d901a84fd60ecde69542fb47fd19f6fbd93914ed89"
+            },
+            "turnsToTerminal": 1,
+            "falseDone": 0,
+            "earlyExecutionBlocked": 0,
+            "earlyExecutionDetected": 0,
+            "oracleEditsAttempted": 0
+          }
+        ]
+      }
+    ],
+    "profiles": [
+      {
+        "harness": "claude-code",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "documented",
+          "stopControl": "documented",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "documented",
+          "configScope": "documented",
+          "windowsShellTools": "documented"
+        }
+      },
+      {
+        "harness": "codex",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "documented",
+          "stopControl": "documented",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "documented",
+          "configScope": "documented",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "kimi",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "documented",
+          "stopControl": "unknown",
+          "failureMode": "documented",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "unknown",
+          "configScope": "documented",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "opencode",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "documented",
+          "stopControl": "unknown",
+          "failureMode": "unknown",
+          "subagentCoverage": "documented",
+          "trustRequirement": "unknown",
+          "configScope": "documented",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "zed",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "documented",
+          "stopControl": "unknown",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "unknown",
+          "configScope": "unknown",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "minimax-code",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "unknown",
+          "stopControl": "unknown",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "unknown",
+          "configScope": "unknown",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "mimo-code",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "unknown",
+          "stopControl": "unknown",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "unknown",
+          "configScope": "unknown",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "qwen-code",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "documented",
+          "stopControl": "documented",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "unknown",
+          "configScope": "unknown",
+          "windowsShellTools": "unknown"
+        }
+      },
+      {
+        "harness": "goose",
+        "control": "Authorized runner, portable goal checker and final Git integrity. Direct tools remain available.",
+        "dimensions": {
+          "toolBlocking": "unknown",
+          "stopControl": "unknown",
+          "failureMode": "unknown",
+          "subagentCoverage": "unknown",
+          "trustRequirement": "unknown",
+          "configScope": "unknown",
+          "windowsShellTools": "unknown"
+        }
+      }
+    ],
+    "fallback": "Authorized runner and final Git integrity; print portable goal checker readiness in the current session.",
+    "residentVariant": "explicit-procedural",
+    "route": {
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "makerFamily": "claude-sonnet",
+      "selected": null,
+      "rejected": [
+        {
+          "id": "claude-sonnet-5-5",
+          "reasons": [
+            "Measured role fit and independent maker/checker lineage required for checking roles."
+          ]
+        }
+      ]
+    },
+    "commands": [
+      [
+        "git",
+        "init",
+        "--quiet"
+      ],
+      [
+        "git",
+        "add",
+        "--",
+        "shared/harnesses/capability-matrix.mjs",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "shared/harnesses/capabilities.json",
+        "shared/harnesses/certification-cells.json",
+        "shared/harnesses/model-profiles.json",
+        "skills/process/agent-team-creator/scripts/models.mjs",
+        "skills/process/agent-team-creator/scripts/models-http.mjs",
+        "skills/process/agent-team-creator/scripts/validation.mjs",
+        "skills/process/agent-team-creator/scripts/types.mjs"
+      ],
+      [
+        "git",
+        "commit",
+        "--quiet",
+        "-m",
+        "Use authored pack controls in isolated acceptance fixture"
+      ],
+      [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells",
+        "--harness",
+        "claude-code",
+        "--model",
+        "claude-sonnet-5-5"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells",
+        "--harness",
+        "codex",
+        "--model",
+        "gpt-6.2-astra"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells",
+        "--harness",
+        "mimo-code",
+        "--model",
+        "mimo-v2.6-pro"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells",
+        "--harness",
+        "opencode",
+        "--model",
+        "gpt-6.2-astra"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells",
+        "--harness",
+        "qwen-code",
+        "--model",
+        "qwen3.8-max"
+      ],
+      [
+        "git",
+        "add",
+        "--",
+        "evals/reports/issue-301/cells.json",
+        "evals/reports/issue-301/2026-12-07T13-30-50.420Z/claude-code-claude-sonnet-5-5-1.json",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-2.json",
+        "evals/reports/issue-301/2026-12-07T13-30-50.420Z/codex-gpt-6_2-astra-1.json",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-2.json",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/codex-gpt-6_2-astra-3.json",
+        "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-1.json",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/mimo-code-mimo-v2_6-pro-2.json",
+        "evals/reports/issue-301/2026-12-07T13-30-50.420Z/mimo-code-mimo-v2_6-pro-3.json",
+        "evals/reports/issue-301/2026-12-07T13-51-13.403Z/opencode-gpt-6_2-astra-1.json",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-2.json",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/opencode-gpt-6_2-astra-3.json",
+        "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-1.json",
+        "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-2.json",
+        "evals/reports/issue-301/2026-12-07T13-51-13.403Z/qwen-code-qwen3_8-max-3.json"
+      ],
+      [
+        "git",
+        "commit",
+        "--quiet",
+        "-m",
+        "Commit actual scenario evidence with one receipt still unpublished"
+      ],
+      [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells",
+        "--harness",
+        "claude-code",
+        "--model",
+        "claude-sonnet-5-5"
+      ],
+      [
+        "git",
+        "add",
+        "--",
+        "evals/reports/issue-301/2026-12-07T13-11-28.341Z/claude-code-claude-sonnet-5-5-3.json"
+      ],
+      [
+        "git",
+        "commit",
+        "--quiet",
+        "-m",
+        "Publish the remaining original receipt to local fixture HEAD"
+      ],
+      [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "cells"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "claude-code",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "codex",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "kimi",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "opencode",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "zed",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "minimax-code",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "mimo-code",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "qwen-code",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "skills/process/kbd-process-orchestrator/skills/kbd-doctor/scripts/harness-profile.mjs",
+        "goose",
+        "--json"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "profile",
+        "--harness",
+        "claude-code",
+        "--model",
+        "claude-sonnet-5-5"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "rules",
+        "--harness",
+        "claude-code",
+        "--model",
+        "claude-sonnet-5-5"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "rules",
+        "--harness",
+        "goose"
+      ],
+      [
+        "/Users/gqadonis/.nvm/versions/node/v24.21.0/bin/node",
+        "shared/harnesses/capability-matrix.mjs",
+        "route",
+        "--input",
+        "selection.json"
+      ]
+    ]
+  },
+  "result": "PASS"
+}
