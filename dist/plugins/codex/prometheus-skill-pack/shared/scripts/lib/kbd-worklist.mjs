@@ -267,13 +267,26 @@ export function focusedInputBlocker({ manifest }) {
   return null;
 }
 
-export function focusedPassBlocker(status, attempt, { record, planned }) {
+export function legacyControlComparison(status, attempt, selected, expectedExit) {
+  if (!Number.isInteger(expectedExit) || expectedExit < 1 || expectedExit > 125 || !selected) return null;
+  const receipt = receiptFor(status, selected.scope, attempt.phase);
+  const captured = attempt.commands.find(c => c.kind === 'negativeControl' && c.scope === selected.scope && c.commandId === selected.id);
+  if (!receipt || receipt.outcome !== 'failed' || captured?.gateId !== receipt.gateId || receipt.exitCode !== captured.exitCode
+    || captured.outcome !== receipt.outcome || !Number.isInteger(receipt.exitCode)
+    || receipt.gateId !== gateId({...status,scope:selected.scope,sourceRevision:receipt.sourceRevision,argv:selected.argv})) return null;
+  return {receipt:receipt.gateId, expectedExit, observedExit:receipt.exitCode, matched:receipt.exitCode === expectedExit};
+}
+
+export function focusedPassBlocker(status, attempt, { record, planned, original }) {
   if (!Array.isArray(attempt.commands)) return 'receipt-mismatch(attempt command facts unavailable)';
   for (const command of planned) {
     const receipt = focusedReceiptFor(status, record, command, attempt.phase);
     const captured = attempt.commands.find(facts => facts.commandId === command.id && facts.scope === command.scope);
     if (!receipt || captured?.gateId !== receipt.gateId) return `receipt-mismatch(${command.id})`;
-    if (receipt.outcome !== 'passed' || receipt.exitCode !== 0) return `gate-not-passed(${command.id})`;
+    const rejection = original.scenarioMatrix.find(s => s.id === attempt.scenarioId)?.negativeControl;
+    if (command.kind === 'negativeControl' && rejection?.expectedExit !== undefined) {
+      if (!legacyControlComparison(status, attempt, command, rejection.expectedExit)?.matched) return 'control-outcome-failed';
+    } else if (receipt.outcome !== 'passed' || receipt.exitCode !== 0) return `gate-not-passed(${command.id})`;
   }
   return focusedInputBlocker(record);
 }
@@ -491,6 +504,11 @@ function attemptBlocker({ entry, scenarioId, snapshot, status, binding, phaseDir
   if (!stated(observation.entry.attempted) || !stated(observation.entry.observed)) return 'not-exercised';
   if (!status.latestGateReceipts) return 'receipts-unavailable(update prometheus)';
   const required = focused?.planned ?? [...selected.scenario, ...(selected.control ? [selected.control] : [])];
+  const rejection = snapshot.scenarioMatrix.find(s => s.id === scenarioId)?.negativeControl;
+  if (rejection?.expectedExit !== undefined) {
+    const control = required.find(c => c.id === rejection.commandRef && c.kind === 'negativeControl');
+    if (!legacyControlComparison(status, attempt, control, rejection.expectedExit)?.matched) return 'control-outcome-failed';
+  }
   if (focused) {
     const blocker = focusedPassBlocker(status, attempt, focused);
     if (blocker) return blocker;
@@ -550,8 +568,13 @@ function classicFileBlocker({ classic, status, binding, projectRoot, phase }) {
   return null;
 }
 
-const classicEntries = (classic, scenarioId) => (classic?.scenarios ?? [])
-  .filter(entry => entry.id === scenarioId || String(entry.id).startsWith(`${scenarioId}-`));
+// In classic packets substeps may suffix the adopted ID. Prefer the longest
+// match so a similarly named scenario never lends its evidence to this item.
+export function classicItemEntries(packet, binding, scenarioId) {
+  const ids = Object.keys(binding.scenarioDigests ?? {}).sort((left, right) => right.length - left.length);
+  return (packet?.scenarios ?? []).filter(entry => typeof entry.id === 'string' &&
+    ids.find(id => entry.id === id || entry.id.startsWith(id + '-')) === scenarioId);
+}
 
 function classicBlocker(entries) {
   if (entries.some(entry => entry.status === 'FAIL')) return 'product-oracle-unmet';
@@ -606,7 +629,7 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
   const classicFile = classic ? classicFileBlocker({ classic, status, binding, projectRoot, phase }) : null;
   for (const scenarioId of Object.keys(binding.scenarioDigests ?? {}).sort()) {
     const attempts = ledger.attempts[scenarioId] ?? [];
-    const entries = classicEntries(classic, scenarioId);
+    const entries = classicItemEntries(classic, binding, scenarioId);
     const boundary = attempts.some(entry => !entry.name.startsWith('focused-')) || entries.length ? 'B5' : 'B4';
     let reason;
     let source = null;
@@ -618,6 +641,9 @@ export function deriveWorklist({ snapshot, status, binding, phase, phaseDir, pro
       source = { kind: 'ledger', attemptId: entry.attempt?.attemptId ?? entry.name, entry };
     } else if (entries.length) {
       reason = classicFile ?? classicBlocker(entries);
+      if (!reason && snapshot.scenarioMatrix.find(s => s.id === scenarioId)?.negativeControl?.expectedExit !== undefined) {
+        reason = 'control-receipt-required';
+      }
       source = { kind: 'classic', entries };
     } else {
       reason = 'never-run';

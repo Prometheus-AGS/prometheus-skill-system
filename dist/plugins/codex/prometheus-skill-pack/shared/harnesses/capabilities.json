@@ -65,7 +65,52 @@
   },
   "profiles": {
     "_contract": "Harness capability profiles (VLBV CR-23). A value is 'supported' only when verified.exercised is true and verified.evidence names a committed local evidence file from an actual run on a pack machine; vendor documentation alone is 'unknown' (recorded under source/documentedAs). method-context.mjs reads rulesFiles; kbd-doctor prints these; no skill may rely on an unknown capability.",
+    "goose": {
+      "toolBlocking": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "stopControl": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "configScope": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://github.com/block/goose"},
+      "rulesFiles": {
+        "precedence": [],
+        "status": "unknown"
+      },
+      "skillRoots": {
+        "project": [],
+        "user": [],
+        "status": "unknown"
+      },
+      "invocation": {
+        "explicit": null,
+        "implicit": "unknown",
+        "status": "unknown"
+      },
+      "hooks": {
+        "sessionStart": "unknown",
+        "subagentStart": "unknown",
+        "status": "unknown"
+      },
+      "canExecuteBoundary": {
+        "status": "unknown"
+      },
+      "verified": {
+        "date": null,
+        "version": null,
+        "source": "https://github.com/Prometheus-AGS/prometheus-skill-system/issues/301#issuecomment-7481021301",
+        "exercised": false,
+        "evidence": null
+      }
+    },
     "claude-code": {
+      "toolBlocking": {"status": "documented", "value": "PreToolUse", "source": "https://code.claude.com/docs/en/hooks"},
+      "stopControl": {"status": "documented", "value": "Stop", "source": "https://code.claude.com/docs/en/hooks"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://code.claude.com/docs/en/hooks"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://code.claude.com/docs/en/hooks"},
+      "trustRequirement": {"status": "documented", "value": "Project hook settings require workspace trust.", "source": "https://code.claude.com/docs/en/hooks"},
+      "configScope": {"status": "documented", "value": ["project", "user", "managed"], "source": "https://code.claude.com/docs/en/hooks"},
+      "windowsShellTools": {"status": "documented", "value": ["Bash", "PowerShell"], "source": "https://code.claude.com/docs/en/hooks"},
       "rulesFiles": {
         "precedence": ["CLAUDE.md"],
         "firstMatchOnly": false,
@@ -113,6 +158,13 @@
       }
     },
     "codex": {
+      "toolBlocking": {"status": "documented", "value": "PreToolUse", "source": "https://developers.openai.com/codex/hooks"},
+      "stopControl": {"status": "documented", "value": "Stop", "source": "https://developers.openai.com/codex/hooks"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://developers.openai.com/codex/hooks"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://developers.openai.com/codex/hooks"},
+      "trustRequirement": {"status": "documented", "value": "Review and trust each non-managed hook definition.", "source": "https://developers.openai.com/codex/hooks"},
+      "configScope": {"status": "documented", "value": ["trusted project", "user", "managed"], "source": "https://developers.openai.com/codex/hooks"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://developers.openai.com/codex/hooks"},
       "rulesFiles": {
         "precedence": ["AGENTS.md"],
         "firstMatchOnly": false,
@@ -161,6 +213,13 @@
       }
     },
     "opencode": {
+      "toolBlocking": {"status": "documented", "value": "tool.execute.before plugin", "source": "https://opencode.ai/docs/en/plugins/"},
+      "stopControl": {"status": "unknown", "value": null, "source": "https://opencode.ai/docs/en/plugins/"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://opencode.ai/docs/en/plugins/"},
+      "subagentCoverage": {"status": "documented", "value": "Reported gaps in subagent calls; verify the installed version.", "source": "https://github.com/anomalyco/opencode/issues/5894"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://opencode.ai/docs/en/plugins/"},
+      "configScope": {"status": "documented", "value": ["user", "project"], "source": "https://opencode.ai/docs/en/plugins/"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://opencode.ai/docs/en/plugins/"},
       "rulesFiles": {
         "precedence": ["AGENTS.md"],
         "firstMatchOnly": false,
@@ -212,6 +271,13 @@
       }
     },
     "kimi": {
+      "toolBlocking": {"status": "documented", "value": "PreToolUse (exit 2)", "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
+      "stopControl": {"status": "unknown", "value": null, "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
+      "failureMode": {"status": "documented", "value": "open on error or timeout", "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
+      "configScope": {"status": "documented", "value": ["user"], "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://moonshotai.github.io/kimi-code/en/customization/hooks"},
       "rulesFiles": {
         "precedence": ["AGENTS.md", ".kimi-code/AGENTS.md"],
         "firstMatchOnly": false,
@@ -259,6 +325,13 @@
       }
     },
     "zed": {
+      "toolBlocking": {"status": "documented", "value": "Static agent.tool_permissions rules for Zed tools. ACP backend parity is unverified.", "source": "https://zed.dev/docs/ai/tool-permissions"},
+      "stopControl": {"status": "unknown", "value": null, "source": "https://zed.dev/docs/ai/tool-permissions"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://zed.dev/docs/ai/tool-permissions"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://zed.dev/docs/ai/tool-permissions"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://zed.dev/docs/ai/tool-permissions"},
+      "configScope": {"status": "unknown", "value": null, "source": "https://zed.dev/docs/ai/tool-permissions"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://zed.dev/docs/ai/tool-permissions"},
       "rulesFiles": {
         "precedence": [
           ".rules",
@@ -316,6 +389,13 @@
       }
     },
     "minimax-code": {
+      "toolBlocking": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
+      "stopControl": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
+      "configScope": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://agent.minimax.io/docs/cli/features.md"},
       "rulesFiles": {
         "precedence": ["AGENTS.md"],
         "firstMatchOnly": false,
@@ -363,6 +443,13 @@
       }
     },
     "mimo-code": {
+      "toolBlocking": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
+      "stopControl": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
+      "configScope": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://mimo.xiaomi.com/blog/mimo-code-long-horizon"},
       "rulesFiles": {
         "precedence": ["AGENTS.md"],
         "firstMatchOnly": false,
@@ -412,6 +499,13 @@
       }
     },
     "qwen-code": {
+      "toolBlocking": {"status": "documented", "value": "PreToolUse", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
+      "stopControl": {"status": "documented", "value": "Stop", "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
+      "failureMode": {"status": "unknown", "value": null, "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
+      "subagentCoverage": {"status": "unknown", "value": null, "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
+      "trustRequirement": {"status": "unknown", "value": null, "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
+      "configScope": {"status": "unknown", "value": null, "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
+      "windowsShellTools": {"status": "unknown", "value": null, "source": "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/"},
       "rulesFiles": {
         "precedence": ["QWEN.md", "AGENTS.md"],
         "firstMatchOnly": false,

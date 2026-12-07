@@ -85,6 +85,13 @@ determine which steps can run; unavailable providers and missing prerequisites
 must stay visible in task state. Read [the KBD overview](site/docs/kbd/overview.md)
 and [task model assignments](site/docs/kbd/task-model-assignments.md).
 
+When a boundary fails, the goal checker records the verdict, prints the evidence
+and names the decision owner. Only `CONTINUE` schedules more work. `STOP FAIL`
+hands the failed case to the owner to authorize a bounded repair or close unmet.
+This also applies to content and business tasks. See the [boundary authorization
+guide](site/docs/kbd/boundary-authorization.md) and the [campaign delivery
+example](docs/guide/campaign-delivery.md).
+
 Phases can also adopt a **readiness contract**: a versioned, digest-bound exit
 contract (goal, scenario matrix with production entries/oracles/negative
 controls, declared budgets) recorded canonically before execution. The

@@ -8,12 +8,18 @@ set -euo pipefail
 LOOP_NAME="${1:-}"
 DRY_RUN=false
 PERSPECTIVE_OVERRIDE=""
+goal_observations=()
 
 shift 1 || true
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=true; shift ;;
     --perspective) PERSPECTIVE_OVERRIDE="${2:-}"; shift 2 ;;
+    --turn-id|--review|--gap|--survivor|--job|--wait-until|--wait-decision|--budget-exhausted)
+      [[ $# -ge 2 ]] || { echo "$1 needs a value" >&2; exit 3; }
+      goal_observations+=("$1" "$2")
+      shift 2
+      ;;
     *) shift ;;
   esac
 done
@@ -31,6 +37,29 @@ DECISION_LOG="${LOOPS_DIR}/decision-log.md"
 if [[ ! -f "$LOOP_FILE" ]]; then
   echo "ERROR: loop.json not found at ${LOOP_FILE}" >&2
   exit 3
+fi
+
+# A KBD goal has its own durable result. Its generic feedback file exists as
+# soon as the goal is created, so the generic file predicate cannot decide it.
+goal_slug=$(jq -r '.goal_slug // empty' "$LOOP_FILE")
+if [[ -n "$goal_slug" ]]; then
+  if [[ "$DRY_RUN" == true ]]; then
+    echo "[dry-run] would read the portable decision for KBD goal $goal_slug"
+    exit 0
+  fi
+  script_dir="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  decision=$(node "$script_dir/../../kbd-goal-check/scripts/check.mjs" --project "$PWD" --goal "$goal_slug" \
+    ${goal_observations[@]+"${goal_observations[@]}"}) || {
+    printf '%s\n' "$decision"
+    exit 3
+  }
+  printf '%s\n' "$decision"
+  case "${decision%%$'\n'*}" in
+    PASS) exit 2 ;;
+    CONTINUE) exit 0 ;;
+    "STOP FAIL"|"STOP BLOCKED"|"STOP AWAITING_OWNER"|"STOP BUDGET") exit 1 ;;
+    *) echo "Unrecognized goal checker output" >&2; exit 3 ;;
+  esac
 fi
 
 # Read loop state

@@ -3,8 +3,13 @@
 # Usage: kbd-goal-start.sh <description> [--phases p1,p2,...] [--stop <condition>] [--tokens N] [--max-turns N] [--slug <slug>] [--auto-gates]
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="${KBD_GOAL_REPO_ROOT:-$(cd "$SCRIPT_DIR/../../.." && pwd)}"
+SCRIPT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="${KBD_GOAL_REPO_ROOT:-$PWD}"
+if [[ -z "${KBD_GOAL_REPO_ROOT:-}" ]]; then
+  cursor="$REPO_ROOT"
+  while [[ "$cursor" != "/" && ! -d "$cursor/.kbd-orchestrator" ]]; do cursor="$(dirname "$cursor")"; done
+  [[ ! -d "$cursor/.kbd-orchestrator" ]] || REPO_ROOT="$cursor"
+fi
 KBD_ROOT="${KBD_GOAL_ROOT:-$REPO_ROOT/.kbd-orchestrator}"
 
 # ── Parse arguments ──────────────────────────────────────────────────────────
@@ -26,9 +31,7 @@ while [[ $# -gt 0 ]]; do
     --auto-gates) AUTO_GATES=true; shift ;;
     --resume)
       SLUG="$2"
-      echo "Resuming goal: $SLUG"
-      cat "$KBD_ROOT/goals/$SLUG/goal.json" 2>/dev/null || { echo "Goal not found: $SLUG"; exit 1; }
-      exit 0
+      exec node "$SCRIPT_DIR/../../kbd-goal-check/scripts/check.mjs" --project "$REPO_ROOT" --goal "$SLUG"
       ;;
     -*) echo "Unknown flag: $1" >&2; exit 1 ;;
     *)  DESCRIPTION="$1"; shift ;;
@@ -51,7 +54,8 @@ if [[ -z "$TOOL" ]]; then
   fi
 fi
 
-# ── Persist loop-controller contract explicitly ──────────────────────────────
+# These existing fields identify the selected harness bridge. Every bridge
+# consults the same decision source even when a native controller is absent.
 LOOP_OWNER="kbd"
 LOOP_MODE="kbd-managed"
 NATIVE_GOAL_SUPPORTED=false
@@ -117,15 +121,16 @@ for p in "${PHASE_LIST[@]}"; do
   p=$(echo "$p" | xargs)  # trim whitespace
   case "$p" in
     ideation)
-      STOP="3 candidates score ≥7.0 in IDEAS.md"
+      STOP="Three qualifying candidates, a turn ceiling, or a no-progress escalation. End on the portable checker's PASS or STOP."
       TYPE="ideation"
       ;;
     spec)
-      STOP="kbd-spec-reviewer returns PASS on SPEC.md"
+      STOP="Reviewer approval, a turn ceiling, or an unresolved repeated gap. End on the portable checker's PASS or STOP."
       TYPE="spec"
       ;;
     creation)
-      STOP="${STOP_CONDITION:-all tasks in TASKS.md marked complete with tests passing}"
+      STOP="End on the portable checker's PASS or STOP. Use canonical scenario verdicts and the next authorized action."
+      if [[ -n "$STOP_CONDITION" ]]; then STOP+=" Requested outcome: $STOP_CONDITION"; fi
       TYPE="creation"
       ;;
     deployment)
@@ -155,12 +160,14 @@ FIRST_PHASE=$(echo "$PHASES_JSON" | jq -r '.[0].name')
 
 # ── Write goal.json ───────────────────────────────────────────────────────────
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+DESCRIPTION_JSON=$(jq -n --arg description "$DESCRIPTION" '$description')
+STATE_PATH_JSON=$(jq -n --arg file "$GOAL_DIR/STATE.md" '$file')
 GOAL_JSON_TMP=$(mktemp)
 cat > "$GOAL_JSON_TMP" << GOALJSON
 {
-  "name": "$DESCRIPTION",
+  "name": $DESCRIPTION_JSON,
   "slug": "$SLUG",
-  "description": "$DESCRIPTION",
+  "description": $DESCRIPTION_JSON,
   "phases": $(echo "$PHASES_JSON"),
   "active_phase": "$FIRST_PHASE",
   "status": "running",
@@ -176,6 +183,7 @@ cat > "$GOAL_JSON_TMP" << GOALJSON
     "native_goal_supported": $NATIVE_GOAL_SUPPORTED,
     "evaluator_mode": "$EVALUATOR_MODE",
     "stop_guard": "$STOP_GUARD",
+    "decision_source": "kbd-goal-check",
     "checkpoint_files": ["STATE.md", "TASKS.md", "SPEC.md"]
   },
   "created": "$NOW",
@@ -226,22 +234,23 @@ cat > "$GOAL_DIR/CONTROL.md" << CONTROLMD
 - native_goal_supported: $NATIVE_GOAL_SUPPORTED
 - evaluator_mode: $EVALUATOR_MODE
 - stop_guard: $STOP_GUARD
+- decision_source: kbd-goal-check (portable)
 
 ## Invariants
 
 1. KBD owns the durable state in \`.kbd-orchestrator/goals/$SLUG/\`.
-2. A host-native loop may execute work, but completion is not trusted unless
-   \`STATE.md\`, \`TASKS.md\`, and the phase stopping condition agree.
-3. Non-terminal KBD waypoints must continue through the KBD next command, not a
-   bare backend handoff.
-4. If the host loop loses context, resume from \`goal.json\` + \`STATE.md\`, not
-   from conversational memory.
+2. Run the installed kbd-goal-check before scheduling a turn and on resume.
+   Print its output in the transcript, including canonical readiness.
+3. CONTINUE authorizes only its named action. PASS ends a satisfied goal. STOP
+   ends the session and preserves the reason, owner, and required decision.
+4. If the controller cannot express both terminal outcomes, use the current
+   session directly. Only separately granted owner authority can open a repair.
 
 ## Resume
 
 - resume command: \`/kbd-goal --resume $SLUG\`
 - state file: \`.kbd-orchestrator/goals/$SLUG/STATE.md\`
-- stopping condition source: \`goal.json\`
+- durable handoff: the checker's \`record\` field
 CONTROLMD
 
 # ── Write corresponding loop.json ─────────────────────────────────────────────
@@ -251,13 +260,13 @@ cat > "$LOOPS_DIR/loop.json" << LOOPJSON
 {
   "name": "$SLUG",
   "goal": {
-    "description": "$DESCRIPTION",
+    "description": $DESCRIPTION_JSON,
     "measurable_criteria": [$(echo "$PHASES_JSON" | jq -r '[.[].stopping_condition | @json] | join(",")')]
   },
   "phases": $(echo "$PHASES_JSON"),
   "goal_slug": "$SLUG",
   "feedback_sources": [
-    {"type": "file", "path": "$GOAL_DIR/STATE.md", "interpret": "read current phase progress"}
+    {"type": "file", "path": $STATE_PATH_JSON, "interpret": "read current phase progress"}
   ],
   "termination": {
     "goal_satisfied": true,
@@ -279,4 +288,4 @@ echo "Goal created: $SLUG"
 echo "Goal dir: $GOAL_DIR"
 echo "Active phase: $FIRST_PHASE"
 echo ""
-echo "Next: /kbd-goal-evaluate or start the $FIRST_PHASE phase loop"
+echo "Next: use /kbd-goal-check to read the current authorized action."

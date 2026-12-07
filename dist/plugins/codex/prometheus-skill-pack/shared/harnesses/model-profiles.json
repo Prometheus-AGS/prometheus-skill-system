@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "dimensions": [
+    "terminationTendency",
+    "residentContextTolerance",
+    "toolCallReliability",
+    "skillTriggerRate",
+    "roleStrength",
+    "ruleVariant"
+  ],
+  "families": {
+    "gpt-6": {
+      "lineage": "gpt",
+      "observations": []
+    },
+    "claude-opus": {
+      "lineage": "claude",
+      "observations": []
+    },
+    "claude-fable": {
+      "lineage": "claude",
+      "observations": []
+    },
+    "claude-sonnet": {
+      "lineage": "claude",
+      "observations": [
+        {
+          "model": "claude-sonnet-5-5",
+          "harness": "claude-code",
+          "version": "2.1.326",
+          "dimension": "skillTriggerRate",
+          "condition": "vlbv with the full 218-skill catalog",
+          "successes": 0,
+          "trials": 6,
+          "evidence": "docs/reports/2026-11-17-certification-phase2-pilot.md",
+          "sha256": "256d4e9b4497de14b31a090b16929d27c845e0c3e645fc1f4b36013576fdd666"
+        }
+      ]
+    },
+    "qwen-4-max": {
+      "lineage": "qwen",
+      "observations": []
+    },
+    "qwen-3.8-max": {
+      "lineage": "qwen",
+      "observations": []
+    },
+    "kimi-k3.1-pro": {
+      "lineage": "kimi",
+      "observations": []
+    },
+    "kimi-k3": {
+      "lineage": "kimi",
+      "observations": []
+    },
+    "minimax-m4": {
+      "lineage": "minimax",
+      "observations": []
+    },
+    "mimo-v2.6": {
+      "lineage": "mimo",
+      "observations": []
+    },
+    "mistral": {
+      "lineage": "mistral",
+      "observations": []
+    },
+    "qwen-4-moe": {
+      "lineage": "qwen",
+      "observations": []
+    },
+    "qwen-3.8-27b": {
+      "lineage": "qwen",
+      "observations": []
+    }
+  }
+}

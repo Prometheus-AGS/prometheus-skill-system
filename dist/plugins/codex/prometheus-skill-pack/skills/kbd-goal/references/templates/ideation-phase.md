@@ -2,8 +2,9 @@
 
 The Ideation phase converges on 3 validated ideas before proceeding to
 Specification. A discovery agent generates candidates; `kbd-idea-critic`
-scores them adversarially; the loop repeats until ≥3 candidates score ≥7.0
-aggregate; then a human gate surfaces `IDEAS.md` for selection.
+scores them adversarially; each completed round supplies the candidate observations to the portable checker.
+Three qualifying candidates open the selection gate. The existing turn and
+no-progress limits can end the session earlier.
 
 ## Loop Flow
 
@@ -18,7 +19,7 @@ goal.json (description + context)
     - Writes candidates to IDEAS.md (draft section)
     │
     ▼
-[2] kbd-idea-critic subagent (stronger model — Sonnet)
+[2] kbd-idea-critic (independent critic)
     - Scores each candidate on 4 rubric dimensions (0–10 each):
         feasibility, pain_addressed, stack_fit, buildability
     - Aggregate = mean of 4 dimensions
@@ -27,11 +28,12 @@ goal.json (description + context)
     │
     ▼
 [3] Convergence check
-    - survivors.length >= 3 → STOP → write final IDEAS.md → human gate
-    - survivors.length < 3 → CONTINUE → discovery agent generates more
-      candidates (different angle — avoid repeating failed ones)
+    - Run kbd-goal-check with the completed turn ID and qualifying candidate IDs.
+    - CONTINUE → run only the authorized discovery action.
+    - STOP → name the owner decision and end this session.
+    - Three qualifying candidates → surface IDEAS.md for selection.
     │
-    ▼ (on STOP)
+    ▼
 [4] Human gate
     - IDEAS.md surfaced to user
     - User selects preferred candidate
@@ -43,9 +45,7 @@ goal.json (description + context)
 
 `≥3 candidates with aggregate ≥7.0 written to IDEAS.md`
 
-Hard limits: `max_turns_per_phase` (default 50 turns) prevents infinite spin.
-After `max_no_progress_turns` (default 3) consecutive turns with no new
-survivors, loop escalates to human.
+At `max_turns_per_phase` (default 50), record STOP BUDGET and ask the owner to extend or end ideation. After `max_no_progress_turns` (default three) consecutive turns without a new survivor, record STOP AWAITING_OWNER and ask the owner to redirect or end discovery. Submit the original turn ID on replay.
 
 ## Discovery Agent Instructions
 
@@ -79,7 +79,7 @@ Invoke kbd-idea-critic with:
 Read the JSON response. Update `IDEAS.md`:
 - Add scored table row for each candidate
 - Update survivor count
-- If `loop_verdict == STOP`: write final `## Survivors` section
+- When the critic identifies three qualifying candidates, write the `## Survivors` section. Submit the stable candidate IDs and completed turn ID to the checker. The critic’s convergence signal is input to the check.
 
 ## IDEAS.md Format
 

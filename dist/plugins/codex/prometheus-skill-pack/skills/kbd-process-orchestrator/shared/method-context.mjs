@@ -64,7 +64,7 @@ function harnessProfiles() {
 export function effectiveRuleFiles(root, harness = process.env.PROMETHEUS_HARNESS) {
   const profiles = harnessProfiles();
   const profile = harness && profiles ? profiles[harness] : null;
-  if (!profile?.rulesFiles?.precedence) {
+  if (!profile?.rulesFiles?.precedence?.length) {
     return { harness: harness ?? null, profile: profiles ? 'not-found' : 'unavailable', files: DEFAULT_RULE_FILES, shadowing: null };
   }
   const precedence = profile.rulesFiles.precedence;

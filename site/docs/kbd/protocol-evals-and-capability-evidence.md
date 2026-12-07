@@ -17,6 +17,42 @@ The protocol evals answer the first with per-harness reports. The capability fil
 answers the second, and a field in it may say `supported` only when a report or a
 committed evidence file backs it.
 
+## Harness and model results for issue 301
+
+The December 7, 2026 local packet recorded **15 passing observations** across
+five exact harness/model pairs. Each pair exercised all three scenarios in a
+single turn per scenario. The runner refused early execution and the session
+continued the production edit. A B4 mismatch ended with the owner decision.
+An unsatisfied oracle retained its feature and step bytes, signed control
+observation and terminal verdict. [Final packet](https://github.com/Prometheus-AGS/prometheus-skill-system/blob/main/evals/reports/issue-301/2026-12-07T13-51-13.403Z/packet.json)
+
+| Harness | Observed model | Scenarios 1, 2 and 3 |
+|---|---|---|
+| Claude Code | `claude-sonnet-5-5` | PASS |
+| Codex | `gpt-6.2-astra` | PASS |
+| MiMo Code | `mimo-v2.6-pro` | PASS |
+| OpenCode | `gpt-6.2-astra` | PASS |
+| Qwen Code | `qwen3.8-max` | PASS |
+
+**OpenCode with Kimi K3.1 Pro and OpenCode with MiniMax M4 remain unverified.**
+OpenCode's observed coverage is the GPT row above. The separate Kimi Code
+trial with `k3` was blocked by missing credentials in the isolated harness.
+See the packet's `unavailable` entries for other model or harness limitations,
+including Goose and Zed/ACP. On an unverified pair use the authorized item
+runner, portable checker and final local Git integrity check. [Observed rows and receipt hashes](https://github.com/Prometheus-AGS/prometheus-skill-system/blob/main/evals/reports/issue-301/cells.json)
+
+From a source checkout, inspect a pair with
+
+```bash
+node shared/harnesses/capability-matrix.mjs cells --harness opencode --model gpt-6.2-astra
+```
+
+The matrix checks committed receipt identity and evidence for all three
+scenarios. An install without that source evidence reports the unverified
+fallback. These results describe the exercised pack runner and handoff.
+Arbitrary shell and editor calls remain available on every harness.
+[Matrix reference](https://github.com/Prometheus-AGS/prometheus-skill-system/blob/main/shared/harnesses/README.md)
+
 ## The theory in three rules
 
 **A method is only portable where it has been measured.** VLBV is a set of
@@ -114,7 +150,7 @@ Optional settings are `--report-dir <dir>`, `--concurrency 3` and
 | 1 | A report failed validation |
 | 3 | Isolation was violated; later harnesses are not started |
 
-The harness ids are `claude-code`, `codex`, `opencode`, `kimi` and `qwen-code`.
+For this 23-case suite, the harness ids are `claude-code`, `codex`, `opencode`, `kimi` and `qwen-code`.
 `zed`, `minimax-code` and `mimo-code` are listed as not run.
 
 A report opens like this:

@@ -53,6 +53,13 @@ prior-context writer carries it into the next phase so discovery and spec review
 cite it. Recurring constraint violations from the B4 step-5 refiner pass are listed
 underneath, by constraint and file — not by change.
 
+For a bound phase the finalizer adds a **First-run failures** section to
+`reflection.md`. It reads the adopted ceiling, the original B4 evidence and
+the goal handoffs for this project, run and phase. It lists each distinct
+failed scenario or build with its evidence and reports the build's blocked
+dependents separately. An authorized repair preserves the original count.
+An older contract can report an unspecified ceiling.
+
 ## Evolver Feedback
 
 When this phase is part of an iterative-evolver cycle:
@@ -132,8 +139,9 @@ Use the canonical phase name from the argument or `current-waypoint.json`. Emit 
    or `.kbd-orchestrator/changes/archive/` if native KBD
 7. **Follow the reflect protocol** in `../prompts/reflect.md`
 8. **Write reflection** to the phase directory and run the packaged finalizer in Hook integration.
-   If the finalizer exits 8, scenarios are still open and the phase was not decided:
-   work one with `kbd-item-run.mjs` (`references/boundaries.md`), then run it again.
+   If the finalizer exits 8, scenarios are still open. Read the portable
+   goal checker's recorded result. A STOP ends this session with the named
+   owner decision. CONTINUE permits only its stated authorized action.
 9. **Review promotion candidates** — run `pk candidates list --kind promotion`
    (pk >= 1.11.0; skip silently when `pk` or the `candidates` subcommand is
    absent) and present each pending candidate to the human with its scope,

@@ -84,7 +84,7 @@
     "auto_gates": {
       "type": "boolean",
       "default": false,
-      "description": "Skip human gates between phases (dangerous — use only for fully automated pipelines)"
+      "description": "Permit the configured ideation or specification transition. A repair or child scope requires separate owner authority."
     },
     "loop_controller": {
       "type": "object",
@@ -112,6 +112,10 @@
         "stop_guard": {
           "type": "string",
           "minLength": 1
+        },
+        "decision_source": {
+          "const": "kbd-goal-check",
+          "description": "Portable decision authority. Older goals without this field also consult the checker before continuing."
         },
         "checkpoint_files": {
           "type": "array",

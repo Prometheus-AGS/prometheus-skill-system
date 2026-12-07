@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- KBD goal sessions can end with a recorded failure, blocker, budget limit or owner decision. The pack runner records early execution refusals. Campaign delivery checks the approved message and recipients before writing to Maildir. [Boundary authorization](site/docs/kbd/boundary-authorization.md) · [Campaign delivery](docs/guide/campaign-delivery.md)
+- Adopted oracle changes require signed approval at local Git certification. The harness/model matrix reports local evidence for each exact pair. [Issue 301 acceptance record](openspec/changes/archive/2026-12-07-harness-model-capability-matrix/acceptance.md)
+
 ## [1.25.1] - 2026-12-06
 
 - Restore Firecrawl v2 search in Learn 1.6.3. Learn Goal retains citable web and misconception results alongside local material.

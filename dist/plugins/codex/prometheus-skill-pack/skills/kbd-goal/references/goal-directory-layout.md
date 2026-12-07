@@ -1,6 +1,6 @@
 # Goal Directory Layout
 
-All goal state lives under `.kbd-orchestrator/goals/<slug>/`. The slug is
+The goal definition and planning notes live under `.kbd-orchestrator/goals/<slug>/`. The slug is
 derived from the goal description + creation date (e.g., `build-standup-gen-20260627`).
 
 ```
@@ -17,9 +17,7 @@ derived from the goal description + creation date (e.g., `build-standup-gen-2026
         └── loop.json      # Outer loop definition (pmpo-outer-loop schema + phases[])
 ```
 
-A parallel `loop.json` is written to `.kbd-orchestrator/loops/<slug>/` so that
-`/loop-tick` can drive goal phase advancement using the existing outer-loop
-infrastructure.
+A linked outer-loop tick consults the portable checker. Its output names the durable decision record in `record` and prints canonical readiness. Follow this record on resume. The presence of a goal or progress file alone never authorizes another turn.
 
 ## File Formats
 
@@ -132,5 +130,5 @@ _None_
 
 | Task | Child Phase | Reason |
 |------|-------------|--------|
-| task-004 | task-004-slack-formatter | fail_count reached 3 |
+| task-004 | task-004-slack-formatter | owner approved this child scope after reviewing three failures |
 ```

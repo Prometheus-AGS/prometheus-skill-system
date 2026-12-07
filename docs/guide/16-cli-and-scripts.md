@@ -216,7 +216,9 @@ scripts remain on disk and can still be invoked directly during local work.
 |---|---|
 | `kbd-contract-adopt.sh` | Adopt or amend a phase contract; `--lint-only` runs the adoption lint alone |
 | `kbd-phase-readiness-check.sh` | Read-only readiness gate against canonical state. Prints `READY`, or a rejection listing what is missing or failed (contract, identity, adoption digest and the rest). `--phase <id>` |
-| `kbd-boundary-authorize.mjs` | Record the owner's authorization of B4 or B5 before the first attempt, as an append-only event in the phase's `boundary-authorization.json`. `--phase <id> --authorizer <who> [--boundary B4\|B5] [--reason] [--project]`. Exit 2: phase not bound; exit 3: ordering violated |
+| `kbd-boundary-authorize.mjs` | Record the owner's B4 before execution. B5 requires the exact `--item` and independent signed authority for its recorded failure, including under `--auto-gates`. |
+| `kbd-goal-check.mjs` | Run with `--project . --phase PHASE --handoff` to print the terminal decision or authorized next action and canonical readiness. Only CONTINUE schedules another turn. |
+| `kbd-oracle-author-input.mjs` | Export one bound scenario to an independent author after production completes with `--project . --phase PHASE --item SCENARIO`. |
 | `kbd-phase-close-eval.sh` | Evaluate `boundary-results.json` against the bound contract, record one canonical disposition, and write `closure.json` and `closure-packet.md` |
 | `kbd-closure-packet.mjs` | The derived closure view. Includes the passive scan that lists runner output, under the contract's `boundaryPacket.runnerOutputGlobs`, modified before the B4 authorization |
 
