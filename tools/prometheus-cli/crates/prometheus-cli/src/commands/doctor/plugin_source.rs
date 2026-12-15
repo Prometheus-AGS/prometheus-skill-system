@@ -38,17 +38,17 @@ fn locate_script(home: &Path) -> Option<PathBuf> {
 }
 
 pub fn probe() -> Probe {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let Some(script) = locate_script(&home) else {
         return Probe(Err(format!(
             "{SCRIPT} was not found (set PROMETHEUS_SOURCE_ROOT, or install a generation that ships it)"
         )));
     };
     let output = Command::new("node")
-        .arg(&script)
+        .arg(crate::paths::for_child_process(&script))
         .arg("--json")
         .arg("--home")
-        .arg(&home)
+        .arg(crate::paths::for_child_process(&home))
         .output();
     Probe(match output {
         Err(error) => Err(format!("cannot run node: {error}")),

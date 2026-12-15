@@ -328,11 +328,7 @@ impl VerificationFile {
         let path = std::env::temp_dir().join(format!("kbd-scope-{}", uuid::Uuid::new_v4()));
         let mut options = std::fs::OpenOptions::new();
         options.create_new(true).write(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
+        crate::platform::owner_only(&mut options);
         let mut file = options.open(&path)?;
         let guard = Self(path);
         file.write_all(contents)?;

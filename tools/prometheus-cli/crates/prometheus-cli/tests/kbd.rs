@@ -4,6 +4,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use tempfile::TempDir;
 
+/// A gate command that exists and succeeds on every platform: the CLI under test
+/// printing its version. Shell utilities such as `/usr/bin/true` do not exist on
+/// Windows.
+const SUCCEEDING_GATE_COMMAND: &str = env!("CARGO_BIN_EXE_prometheus");
+
 struct KbdFixture {
     _temp: TempDir,
     project_root: PathBuf,
@@ -616,7 +621,8 @@ fn boundary_receipts_projection_repair_and_gate_receipts_complete_end_to_end() {
             "--scope",
             "receipt-phase",
             "--",
-            "/usr/bin/true",
+            SUCCEEDING_GATE_COMMAND,
+            "--version",
         ]),
         "run integration gate",
     );
@@ -629,7 +635,8 @@ fn boundary_receipts_projection_repair_and_gate_receipts_complete_end_to_end() {
             "--scope",
             "receipt-phase",
             "--",
-            "/usr/bin/true",
+            SUCCEEDING_GATE_COMMAND,
+            "--version",
         ]),
         "run certification gate",
     );
@@ -1192,7 +1199,8 @@ fn canonical_position_survives_task_advancement_child_exit_and_restart() {
             "--scope",
             "child-phase",
             "--",
-            "/usr/bin/true",
+            SUCCEEDING_GATE_COMMAND,
+            "--version",
         ]),
         "record integration gate before certification",
     );
@@ -1204,7 +1212,8 @@ fn canonical_position_survives_task_advancement_child_exit_and_restart() {
         "--scope",
         "child-phase",
         "--",
-        "/usr/bin/true",
+        SUCCEEDING_GATE_COMMAND,
+        "--version",
     ]);
     assert!(!certification.status.success());
     assert!(

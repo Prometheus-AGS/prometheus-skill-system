@@ -635,7 +635,7 @@ fn write_refresh_manifest(
 
     let success = final_report.summary.exit_code == 0 && execution.failed_actions.is_empty();
     let timestamp = chrono::Utc::now().to_rfc3339();
-    let home_dir = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home_dir = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let local_bin = home_dir.join(".local/bin");
     let manifest = RefreshManifest {
         schema_version: 1,
@@ -1498,11 +1498,7 @@ fn quote_doctor_shell_path(path: &Path) -> Result<String, String> {
 }
 
 fn selected_doctor_home() -> PathBuf {
-    std::env::var_os("HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(dirs::home_dir)
-        .unwrap_or_else(|| PathBuf::from("/"))
+    crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// Match path.resolve/abspath without requiring a directory to exist or
@@ -2596,7 +2592,7 @@ fn managed_binary_sources() -> Vec<(&'static str, PathBuf)> {
 }
 
 fn check_managed_binaries() -> CheckResult {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let bin_dir = std::env::var_os("PROMETHEUS_COMMAND_DIRECTORY")
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join(".local/bin"));
@@ -2677,7 +2673,7 @@ fn check_managed_binaries() -> CheckResult {
 }
 
 fn check_execution_runtime(options: &DoctorOptions) -> CheckResult {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let binary = home.join(".local/bin/prometheus-exec");
     let socket = home.join(".prometheus/run/prometheus-exec.sock");
     let state = home.join(".prometheus/exec");
@@ -2777,7 +2773,7 @@ fn check_execution_runtime(options: &DoctorOptions) -> CheckResult {
 }
 
 fn check_managed_services() -> CheckResult {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let labels = [
         "ai.prometheus.surreal-memory-native",
         "ai.prometheus.pk-cherry",
@@ -2863,7 +2859,7 @@ fn check_managed_services() -> CheckResult {
 }
 
 fn check_learning_worker() -> CheckResult {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let worker = home.join(".local/bin/prometheus-learning-worker");
     let loaded = learning_service_loaded();
     let healthy = worker.is_file() && loaded;
@@ -2932,7 +2928,7 @@ fn learning_service_loaded() -> bool {
 fn check_hook_log_rotation() -> CheckResult {
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let root = home.join(".prometheus");
     let log = root.join("hooks.log");
     let config = root.join("logrotate/prometheus-hooks.conf");
@@ -3088,7 +3084,7 @@ fn dependency_detail(name: &str, path: Option<&Path>, ready: bool) -> String {
 }
 
 fn check_prompt_snapshots() -> CheckResult {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let root = resolve_project_root();
     let global = home.join(".prometheus/knowledge");
     let snapshots = [
@@ -3220,16 +3216,16 @@ fn check_managed_hooks() -> CheckResult {
             .into_iter().collect::<Vec<_>>().join(","))
         .unwrap_or_else(|| "all".to_owned());
     let output = Command::new("node")
-        .arg(active.join("scripts/install-plugin-generation.js"))
+        .arg(crate::paths::for_child_process(&active.join("scripts/install-plugin-generation.js")))
         .arg("--targets")
         .arg(&targets)
         .arg("--verify")
         .arg("--source-root")
-        .arg(&active)
+        .arg(crate::paths::for_child_process(&active))
         .arg("--plugin-root")
-        .arg(&plugin_root)
+        .arg(crate::paths::for_child_process(&plugin_root))
         .arg("--home")
-        .arg(&home)
+        .arg(crate::paths::for_child_process(&home))
         .output();
     let generation = output
         .as_ref()

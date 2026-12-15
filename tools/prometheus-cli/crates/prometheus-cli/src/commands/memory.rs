@@ -242,7 +242,7 @@ pub async fn install(dry_run: bool) -> Result<()> {
                 }
                 Err(e) => {
                     // Try ~/.local/bin as fallback
-                    let home_bin = dirs::home_dir().unwrap_or_default().join(".local/bin");
+                    let home_bin = crate::paths::operator_home().unwrap_or_default().join(".local/bin");
                     std::fs::create_dir_all(&home_bin)?;
                     let fallback = home_bin.join("surreal-memory-server");
                     std::fs::copy(&binary, &fallback)

@@ -460,9 +460,9 @@ impl ProjectRegistry {
             };
             write_json_file(&receipt_path, &receipt)?;
             write_registry_prune_rollback(&rollback_path, &receipt)?;
-            crate::durability::sync_directory(&backup_root)?;
+            crate::platform::sync_directory(&backup_root)?;
             if let Some(parent) = backup_root.parent() {
-                crate::durability::sync_directory(parent)?;
+                crate::platform::sync_directory(parent)?;
             }
 
             self.write_locked(&document)?;
@@ -962,16 +962,12 @@ impl ProjectRegistry {
             .join(format!(".registry.json.{}.tmp", Uuid::new_v4()));
         let mut options = OpenOptions::new();
         options.create_new(true).write(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
+        crate::platform::owner_only(&mut options);
         let mut file = options.open(&temporary)?;
         file.write_all(&registry_document_bytes(document)?)?;
         file.sync_all()?;
-        fs::rename(&temporary, &path)?;
-        crate::durability::sync_directory(&self.root)?;
+        crate::platform::replace_file(&temporary, &path)?;
+        crate::platform::sync_directory(&self.root)?;
         Ok(())
     }
 }
@@ -1077,7 +1073,7 @@ pub fn probe_flock_exclusion(probe_root: &Path) -> Result<FlockProbe> {
     FileExt::unlock(&parent)?;
     drop(parent);
     fs::remove_file(&path)?;
-    crate::durability::sync_directory(probe_root)?;
+    crate::platform::sync_directory(probe_root)?;
     let child_pid = pid as u32;
     if waited != pid || !libc::WIFEXITED(status) {
         return Ok(FlockProbe::Unavailable {
@@ -1098,7 +1094,69 @@ pub fn probe_flock_exclusion(probe_root: &Path) -> Result<FlockProbe> {
     }
 }
 
-#[cfg(not(unix))]
+/// Windows `LockFileEx` locks belong to a file handle, and the kernel enforces them
+/// against every other handle, in this process or any other. A second handle that is
+/// refused the lock with `ERROR_LOCK_VIOLATION` therefore proves the cross-process
+/// exclusion that the Unix probe needs `fork` to show (POSIX locks are per process).
+/// `child_pid` reports the probing process because no child is needed.
+#[cfg(windows)]
+pub fn probe_flock_exclusion(probe_root: &Path) -> Result<FlockProbe> {
+    let unavailable = |reason: String| {
+        Ok(FlockProbe::Unavailable {
+            child_pid: None,
+            reason,
+        })
+    };
+    if let Err(error) = fs::create_dir_all(probe_root) {
+        return unavailable(format!("cannot create lock probe directory: {error}"));
+    }
+    let path = probe_root.join(format!(".flock-probe-{}", Uuid::new_v4()));
+    let holder = match OpenOptions::new()
+        .create_new(true)
+        .read(true)
+        .write(true)
+        .open(&path)
+    {
+        Ok(file) => file,
+        Err(error) => return unavailable(format!("cannot create lock probe file: {error}")),
+    };
+    if let Err(error) = holder.lock_exclusive() {
+        drop(holder);
+        let _ = fs::remove_file(&path);
+        return unavailable(format!("cannot acquire holder lock: {error}"));
+    }
+    let contender = match OpenOptions::new().read(true).write(true).open(&path) {
+        Ok(file) => file,
+        Err(error) => {
+            FileExt::unlock(&holder)?;
+            drop(holder);
+            let _ = fs::remove_file(&path);
+            return unavailable(format!("cannot open a second probe handle: {error}"));
+        }
+    };
+    let failure = match contender.try_lock_exclusive() {
+        Ok(()) => {
+            let _ = FileExt::unlock(&contender);
+            Some("a second handle acquired the exclusive lock".to_string())
+        }
+        Err(error) if error.raw_os_error() == fs2::lock_contended_error().raw_os_error() => None,
+        Err(error) => Some(format!(
+            "the second handle could not verify an expected lock conflict: {error}"
+        )),
+    };
+    drop(contender);
+    FileExt::unlock(&holder)?;
+    drop(holder);
+    fs::remove_file(&path)?;
+    match failure {
+        None => Ok(FlockProbe::Proven {
+            child_pid: std::process::id(),
+        }),
+        Some(reason) => unavailable(reason),
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn probe_flock_exclusion(_probe_root: &Path) -> Result<FlockProbe> {
     Ok(FlockProbe::Unavailable {
         child_pid: None,
@@ -1295,11 +1353,7 @@ fn write_new_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
     }
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(path)?;
     file.write_all(bytes)?;
     file.sync_all()?;
@@ -1448,11 +1502,7 @@ fn copy_with_checksum(source: &Path, backup: &Path) -> Result<AdoptionBackupEntr
     }
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(backup)?;
     file.write_all(&bytes)?;
     file.sync_all()?;
@@ -1470,11 +1520,7 @@ fn write_json_file(path: &Path, value: &impl Serialize) -> Result<()> {
     }
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(path)?;
     serde_json::to_writer_pretty(&mut file, value)?;
     file.write_all(b"\n")?;
@@ -1488,11 +1534,7 @@ fn write_event_journal(path: &Path, events: &[Event]) -> Result<()> {
     }
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(path)?;
     for event in events {
         serde_json::to_writer(&mut file, event)?;
@@ -1500,7 +1542,7 @@ fn write_event_journal(path: &Path, events: &[Event]) -> Result<()> {
     }
     file.sync_all()?;
     if let Some(parent) = path.parent() {
-        crate::durability::sync_directory(parent)?;
+        crate::platform::sync_directory(parent)?;
     }
     Ok(())
 }
@@ -1535,15 +1577,11 @@ fn write_rollback_instructions(
     let path = backup_root.join("ROLLBACK.md");
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(path)?;
     file.write_all(instructions.as_bytes())?;
     file.sync_all()?;
-    crate::durability::sync_directory(backup_root)?;
+    crate::platform::sync_directory(backup_root)?;
     Ok(())
 }
 
@@ -1552,6 +1590,18 @@ mod tests {
     use super::*;
     use std::process::Command;
     use tempfile::tempdir;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_lock_probe_proves_handle_exclusion_and_cleans_up() {
+        let root = tempdir().unwrap();
+        let probe = probe_flock_exclusion(root.path()).unwrap();
+        assert!(
+            matches!(probe, FlockProbe::Proven { .. }),
+            "expected a proven probe, got {probe:?}"
+        );
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
+    }
 
     fn write_manifest(path: &Path, project_id: &str) {
         fs::create_dir_all(path.join(".prometheus")).unwrap();
@@ -1634,6 +1684,44 @@ mod tests {
     }
 
     #[test]
+    fn probe_denied_read_only_is_re_evaluated_but_policy_read_only_is_sticky() {
+        let fixture = tempdir().unwrap();
+        let project = fixture.path().join("project");
+        fs::create_dir_all(&project).unwrap();
+        write_manifest(&project, &Uuid::new_v4().to_string());
+        let registry = ProjectRegistry::open_at(fixture.path().join("data"));
+        let first = registry.register_existing(&project).unwrap();
+        assert!(!first.registration.read_only, "{:?}", first.registration);
+
+        let mark = |reason: &str| {
+            let mut document = registry.load().unwrap();
+            let replica = document.replicas.get_mut(&first.path).unwrap();
+            replica.read_only = true;
+            replica.read_only_reason = Some(reason.into());
+            registry.write_locked(&document).unwrap();
+        };
+
+        // Stamped by a build whose lock probe could not prove exclusion.
+        mark("cross-process flock exclusion could not be proven: KBD data volume: cross-process flock probing is unsupported on this platform");
+        let healed = registry.register_existing(&project).unwrap();
+        assert!(!healed.registration.read_only, "{:?}", healed.registration);
+        assert_eq!(healed.registration.read_only_reason, None);
+        assert_eq!(
+            healed.registration.replica_id,
+            first.registration.replica_id
+        );
+
+        // Any other read-only reason is policy and survives re-registration.
+        mark("held read-only by the operator");
+        let held = registry.register_existing(&project).unwrap();
+        assert!(held.registration.read_only);
+        assert_eq!(
+            held.registration.read_only_reason.as_deref(),
+            Some("held read-only by the operator")
+        );
+    }
+
+    #[test]
     fn two_paths_with_one_uuid_are_distinct_replicas() {
         let fixture = tempdir().unwrap();
         let project_id = Uuid::new_v4().to_string();
@@ -1688,6 +1776,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn flock_probe_uses_a_real_child_and_leaves_no_probe_file() {
         let fixture = tempdir().unwrap();
         let probe_root = fixture.path().join("probe");

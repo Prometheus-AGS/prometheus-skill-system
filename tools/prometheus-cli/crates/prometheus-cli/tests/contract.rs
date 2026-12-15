@@ -69,12 +69,23 @@ fn contract_show_is_silent_and_successful_when_no_endpoint_exists() {
 
     let report = stdout_json(&output);
     assert_eq!(report["contract_version"], "1.0.0");
-    assert!(
-        report["endpoint"].is_null(),
-        "endpoint must be null when absent, got {}",
-        report["endpoint"]
-    );
-    assert_eq!(report["endpoint_source"], "absent");
+    // Unix discovers a same-user socket and reports nothing when it is absent.
+    // Other platforms have no socket discovery; `control_transport` always falls
+    // back to the loopback TCP default there, and the report mirrors it.
+    #[cfg(unix)]
+    {
+        assert!(
+            report["endpoint"].is_null(),
+            "endpoint must be null when absent, got {}",
+            report["endpoint"]
+        );
+        assert_eq!(report["endpoint_source"], "absent");
+    }
+    #[cfg(not(unix))]
+    {
+        assert_eq!(report["endpoint"], "http://127.0.0.1:7892");
+        assert_eq!(report["endpoint_source"], "default:tcp");
+    }
 }
 
 #[test]

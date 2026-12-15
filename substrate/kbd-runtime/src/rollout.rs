@@ -293,8 +293,8 @@ impl RolloutTracker {
         serde_json::to_writer_pretty(&mut file, evidence).map_err(io::Error::other)?;
         file.write_all(b"\n")?;
         file.sync_all()?;
-        fs::rename(&temporary, &self.path)?;
-        crate::durability::sync_directory(parent)?;
+        crate::platform::replace_file(&temporary, &self.path)?;
+        crate::platform::sync_directory(parent)?;
         Ok(())
     }
 }

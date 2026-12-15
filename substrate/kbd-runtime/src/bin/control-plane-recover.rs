@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let sha256 = hash_file(&source)?;
             let bytes = fs::metadata(&source)?.len();
             fs::rename(&source, &archive)?;
-            kbd_runtime::durability::sync_directory(&root)?;
+            kbd_runtime::platform::sync_directory(&root)?;
             atomic_write(
                 &root.join("raft.redb.archive.sha256"),
                 format!("{sha256}  raft.redb.archive\n").as_bytes(),
@@ -323,15 +323,11 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     let temporary = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
+    kbd_runtime::platform::owner_only(&mut options);
     let mut file = options.open(&temporary)?;
     file.write_all(bytes)?;
     file.sync_all()?;
-    fs::rename(&temporary, path)?;
-    File::open(path.parent().unwrap())?.sync_all()?;
+    kbd_runtime::platform::replace_file(&temporary, path)?;
+    kbd_runtime::platform::sync_directory(path.parent().unwrap())?;
     Ok(())
 }

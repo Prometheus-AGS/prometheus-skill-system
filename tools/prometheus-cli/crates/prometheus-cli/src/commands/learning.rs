@@ -24,7 +24,7 @@ struct LearningStatus {
 }
 
 pub fn status(json: bool) -> Result<()> {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("."));
     let queue_root = std::env::var_os("PROMETHEUS_LEARNING_QUEUE")
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join(".prometheus/learning-queue"));

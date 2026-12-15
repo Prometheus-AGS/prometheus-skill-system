@@ -26,7 +26,7 @@ pub mod focused_validation;
 mod frozen_repair;
 pub mod operator_exit;
 pub mod phase_closure;
-pub mod durability;
+pub mod platform;
 pub mod project_document;
 pub mod recovery_attestation;
 pub mod registry;
@@ -366,14 +366,13 @@ pub fn ensure_device_key_file(path: &Path) -> Result<DeviceSigner> {
     let stored = stored_device_key(&signer);
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    options.mode(0o600);
+    crate::platform::owner_only(&mut options);
     match options.open(path) {
         Ok(mut file) => {
             serde_json::to_writer_pretty(&mut file, &stored)?;
             file.write_all(b"\n")?;
             file.sync_all()?;
-            crate::durability::sync_directory(parent)?;
+            crate::platform::sync_directory(parent)?;
             Ok(signer)
         }
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => load_device_key(path),
@@ -3499,16 +3498,15 @@ fn write_event_file_atomic(path: &Path, events: &[Event]) -> Result<()> {
     let temporary = parent.join(format!(".events.jsonl.{}.tmp", Uuid::new_v4()));
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    options.mode(0o600);
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(&temporary)?;
     for event in events {
         serde_json::to_writer(&mut file, event)?;
         file.write_all(b"\n")?;
     }
     file.sync_all()?;
-    fs::rename(&temporary, path)?;
-    crate::durability::sync_directory(parent)?;
+    crate::platform::replace_file(&temporary, path)?;
+    crate::platform::sync_directory(parent)?;
     Ok(())
 }
 
@@ -3520,16 +3518,15 @@ fn replace_event_file_atomic(path: &Path, events: &[Event]) -> Result<()> {
     let temporary = parent.join(format!(".events.jsonl.{}.tmp", Uuid::new_v4()));
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
-    #[cfg(unix)]
-    options.mode(0o600);
+    crate::platform::owner_only(&mut options);
     let mut file = options.open(&temporary)?;
     for event in events {
         serde_json::to_writer(&mut file, event)?;
         file.write_all(b"\n")?;
     }
     file.sync_all()?;
-    fs::rename(&temporary, path)?;
-    crate::durability::sync_directory(parent)?;
+    crate::platform::replace_file(&temporary, path)?;
+    crate::platform::sync_directory(parent)?;
     Ok(())
 }
 
@@ -4060,14 +4057,13 @@ impl Runtime {
         let stored = stored_device_key(&signer);
         let mut options = OpenOptions::new();
         options.create_new(true).write(true);
-        #[cfg(unix)]
-        options.mode(0o600);
+        crate::platform::owner_only(&mut options);
         match options.open(&path) {
             Ok(mut file) => {
                 serde_json::to_writer_pretty(&mut file, &stored)?;
                 file.write_all(b"\n")?;
                 file.sync_all()?;
-                crate::durability::sync_directory(&self.root)?;
+                crate::platform::sync_directory(&self.root)?;
                 Ok(signer)
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => self.device_signer(),
@@ -4321,7 +4317,7 @@ impl Runtime {
                     )));
                 }
                 fs::rename(&source_journal, &archive_journal)?;
-                crate::durability::sync_directory(&self.root)?;
+                crate::platform::sync_directory(&self.root)?;
             }
             let archive_bytes = fs::read(&archive_journal)?;
             let archive_sha256 = format!("{:x}", Sha256::digest(&archive_bytes));
@@ -4438,7 +4434,7 @@ impl Runtime {
             archive.file_name().unwrap_or_default().to_string_lossy()
         )?;
         checksum_file.sync_all()?;
-        crate::durability::sync_directory(&journal_root)?;
+        crate::platform::sync_directory(&journal_root)?;
 
         let journal = OpenOptions::new().write(true).open(&path)?;
         journal.set_len(valid_len as u64)?;
@@ -4792,8 +4788,7 @@ impl Runtime {
             .map(|bytes| format!("sha256:{:x}", Sha256::digest(bytes)));
         let mut options = OpenOptions::new();
         options.create_new(true).write(true);
-        #[cfg(unix)]
-        options.mode(0o600);
+        crate::platform::owner_only(&mut options);
         let mut archive_file = options.open(&segment)?;
         archive_file.write_all(&payload)?;
         archive_file.sync_all()?;
@@ -4823,7 +4818,7 @@ impl Runtime {
         )?;
         let state = self.fold_authority_events(&self.events()?)?;
         let _ = self.persist_folded_checkpoint_with_signer(&state, None);
-        crate::durability::sync_directory(&directory)?;
+        crate::platform::sync_directory(&directory)?;
         Ok(Some(JournalArchiveSummary {
             segment,
             manifest,
@@ -4879,7 +4874,7 @@ impl Runtime {
             file.write_all(b"\n")?;
         }
         file.sync_data()?;
-        File::open(self.journal_root())?.sync_all()?;
+        crate::platform::sync_directory(self.journal_root())?;
         if let Some(document) = self.project_document() {
             document.ingest_events(&incoming)?;
         }
@@ -5759,7 +5754,7 @@ impl Runtime {
         serde_json::to_writer(&mut file, &event)?;
         file.write_all(b"\n")?;
         file.sync_data()?;
-        File::open(self.journal_root())?.sync_all()?;
+        crate::platform::sync_directory(self.journal_root())?;
         if let Some(document) = self.project_document() {
             document.ingest_events(std::slice::from_ref(&event))?;
         }
@@ -8616,8 +8611,8 @@ fn atomic_bytes(path: &Path, value: &[u8]) -> Result<()> {
         file.write_all(value)?;
         file.sync_all()?;
     }
-    fs::rename(&temp, path)?;
-    crate::durability::sync_directory(parent)?;
+    crate::platform::replace_file(&temp, path)?;
+    crate::platform::sync_directory(parent)?;
     Ok(())
 }
 
@@ -10028,8 +10023,7 @@ mod tests {
         let original = DeviceSigner::generate();
         let mut options = OpenOptions::new();
         options.create_new(true).write(true);
-        #[cfg(unix)]
-        options.mode(0o600);
+        crate::platform::owner_only(&mut options);
         let mut file = options.open(&path).unwrap();
         serde_json::to_writer(&mut file, &stored_device_key(&original)).unwrap();
         file.sync_all().unwrap();

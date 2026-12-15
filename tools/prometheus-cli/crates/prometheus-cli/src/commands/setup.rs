@@ -385,7 +385,7 @@ fn install_template_forge_binaries() -> Result<()> {
 }
 
 fn load_launchd_forge_mcp() -> Result<()> {
-    let plist = dirs::home_dir()
+    let plist = crate::paths::operator_home()
         .unwrap_or_default()
         .join("Library/LaunchAgents/dev.prometheusags.forge-mcp.plist");
     let status = std::process::Command::new("launchctl")
@@ -396,7 +396,7 @@ fn load_launchd_forge_mcp() -> Result<()> {
 }
 
 fn load_launchd_pk_mcp() -> Result<()> {
-    let plist = dirs::home_dir()
+    let plist = crate::paths::operator_home()
         .unwrap_or_default()
         .join("Library/LaunchAgents/dev.prometheusags.pk-mcp.plist");
     let status = std::process::Command::new("launchctl")
@@ -416,7 +416,7 @@ fn load_launchd_pk_mcp() -> Result<()> {
 pub(super) fn bin_dir() -> PathBuf {
     std::env::var_os("PROMETHEUS_COMMAND_DIRECTORY")
         .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".local/bin"))
+        .unwrap_or_else(|| crate::paths::operator_home().unwrap_or_default().join(".local/bin"))
 }
 
 /// Shared helper: build a single cargo package in `crate_dir`, then copy the
@@ -630,7 +630,7 @@ fn components() -> Vec<Component> {
 }
 
 fn setup_state_path() -> PathBuf {
-    dirs::home_dir()
+    crate::paths::operator_home()
         .unwrap_or_default()
         .join(".prometheus")
         .join("setup-state.json")

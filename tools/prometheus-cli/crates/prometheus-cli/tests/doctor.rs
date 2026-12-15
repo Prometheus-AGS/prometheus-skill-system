@@ -504,6 +504,12 @@ fn doctor_refresh_requires_yes_or_dry_run_for_mutation() {
 #[test]
 fn doctor_exclusions_are_applied_before_kbd_checks_execute() {
     let (project_root, home_dir) = prepared_environment("doctor-lazy-exclusions");
+    // `--check skills` fails on an empty catalog since 1.18.0; this test is about
+    // exclusions, so give the selected catalog one valid skill.
+    write_file(
+        &project_root.join("skills/example-skill/SKILL.md"),
+        "---\nname: example-skill\ndescription: Fixture skill for doctor exclusion tests.\n---\n\n# Example\n",
+    );
     write_file(
         &project_root.join(".prometheus/project.json"),
         r#"{"schemaVersion":"1","projectId":"00000000-0000-4000-8000-000000000001","repositoryFingerprint":"sha256:test"}"#,
@@ -1010,13 +1016,18 @@ fn checkout_on(label: &str, branch: &str) -> std::path::PathBuf {
 }
 
 fn register_claude_source(home_dir: &Path, path: &Path) {
+    // Serialize rather than interpolate: Windows paths contain backslashes, which
+    // are escape characters in JSON strings.
+    let path = path.display().to_string();
     write_file(
         &home_dir.join(".claude/plugins/known_marketplaces.json"),
-        &format!(
-            r#"{{"prometheus-skill-pack":{{"source":{{"source":"directory","path":"{}"}},"installLocation":"{}"}}}}"#,
-            path.display(),
-            path.display()
-        ),
+        &serde_json::json!({
+            "prometheus-skill-pack": {
+                "source": {"source": "directory", "path": path},
+                "installLocation": path,
+            }
+        })
+        .to_string(),
     );
 }
 
@@ -1070,8 +1081,14 @@ fn plugin_source_fails_the_run_when_the_registered_source_is_gone() {
     let (report, code) = plugins_report(&home_dir, &project_root);
     let topology = check(&report, "plugins.source-topology");
     assert_eq!(topology["status"], "fail", "{topology}");
+    // Compare decoded detail strings: the JSON text escapes Windows backslashes.
     assert!(
-        joined(topology).contains(&gone.display().to_string()),
+        topology["details"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .any(|detail| detail.contains(&gone.display().to_string())),
         "the finding names the missing path: {topology}"
     );
     assert_eq!(code, 1, "a missing source is a failing run");

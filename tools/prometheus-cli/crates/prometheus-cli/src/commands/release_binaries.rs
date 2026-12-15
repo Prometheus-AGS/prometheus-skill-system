@@ -10,7 +10,7 @@ pub(super) struct ReleaseBinaries {
 
 impl ReleaseBinaries {
     pub fn install(&mut self, root: &Path, destination: &Path, names: &[&str]) -> Result<bool> {
-        let script = root.join("scripts/binary-release.mjs");
+        let script = crate::paths::for_child_process(&root.join("scripts/binary-release.mjs"));
         if !script.is_file() {
             return Ok(false); // Older source-only checkout.
         }
@@ -40,7 +40,7 @@ impl ReleaseBinaries {
 }
 
 pub(super) fn clear_source_marker(root: &Path, destination: &Path) -> Result<()> {
-    let script = root.join("scripts/binary-release.mjs");
+    let script = crate::paths::for_child_process(&root.join("scripts/binary-release.mjs"));
     if script.is_file() {
         let status = Command::new("node").arg(&script).arg("mark").arg(destination).status()?;
         ensure!(status.success(), "Could not update binary installation provenance");

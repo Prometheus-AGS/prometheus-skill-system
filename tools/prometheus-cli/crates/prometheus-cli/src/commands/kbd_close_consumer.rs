@@ -43,7 +43,7 @@ pub(super) async fn notify(project: &Path, project_id: &str, phase: &str, key: &
 }
 
 async fn deliver(project: &Path, project_id: &str, phase: &str, key: &str) -> Result<bool> {
-    let home = dirs::home_dir().context("cannot locate operator home")?.canonicalize()?;
+    let home = crate::paths::operator_home().context("cannot locate operator home")?.canonicalize()?;
     let project = project.canonicalize()?;
     let root_text = project.to_str().context("project root must be UTF-8")?;
     let scope = format!("{:x}", Sha256::digest(root_text.as_bytes()));

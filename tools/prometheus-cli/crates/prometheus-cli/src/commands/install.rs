@@ -15,7 +15,7 @@ pub async fn run(
 
     let source_path = if source.contains('/') && !std::path::Path::new(source).exists() {
         // GitHub repo — clone to cache
-        let cache_dir = dirs::home_dir()
+        let cache_dir = crate::paths::operator_home()
             .unwrap_or_default()
             .join(".prometheus")
             .join("repos");

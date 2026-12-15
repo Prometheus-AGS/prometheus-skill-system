@@ -304,7 +304,7 @@ fn stale_actions(raw_threshold: &str, base: &str, oldest: &str) -> Vec<RepairAct
 }
 
 pub(super) async fn check_learning_queue(probe_server: bool) -> CheckResult {
-    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    let home = crate::paths::operator_home().unwrap_or_else(|| PathBuf::from("/"));
     let root = queue_root(&home);
     let (raw_threshold, threshold) = stale_after();
     let in_flight = scan_in_flight(&root, Utc::now());

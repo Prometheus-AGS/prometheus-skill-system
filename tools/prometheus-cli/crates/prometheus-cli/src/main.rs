@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 mod commands;
 mod host;
+mod paths;
 
 #[derive(Parser)]
 #[command(name = "prometheus")]
@@ -1243,11 +1244,26 @@ enum LearningAction {
     },
 }
 
+/// Stack for the thread that drives the CLI's top-level future. `run` polls one
+/// state machine spanning every subcommand on its calling thread; Windows gives
+/// the process main thread 1 MiB, where Linux gives 8 MiB, and debug builds
+/// overflow the smaller stack. Running on an explicit 8 MiB thread gives every
+/// platform the same headroom.
+const CLI_STACK_BYTES: usize = 8 * 1024 * 1024;
+
 fn main() -> Result<()> {
     if let Some(code) = host::launch_if_needed()? {
         std::process::exit(code);
     }
-    run()
+    let cli = std::thread::Builder::new()
+        .name("prometheus-cli".into())
+        .stack_size(CLI_STACK_BYTES)
+        .spawn(run)
+        .context("cannot start the CLI thread")?;
+    match cli.join() {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
 }
 
 #[tokio::main]

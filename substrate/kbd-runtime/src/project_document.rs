@@ -258,16 +258,12 @@ impl ProjectDocument {
             .join(format!(".project.loro.{}.tmp", Uuid::new_v4()));
         let mut options = OpenOptions::new();
         options.create_new(true).write(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
+        crate::platform::owner_only(&mut options);
         let mut file = options.open(&temporary)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
-        fs::rename(&temporary, self.path())?;
-        crate::durability::sync_directory(&self.root)?;
+        crate::platform::replace_file(&temporary, self.path())?;
+        crate::platform::sync_directory(&self.root)?;
         Ok(())
     }
 }

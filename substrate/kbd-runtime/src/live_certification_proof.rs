@@ -209,7 +209,7 @@ fn inject_torn_tail_for_service_startup_recovery() {
     let mut journal = OpenOptions::new().append(true).open(&journal_path).unwrap();
     journal.write_all(torn).unwrap();
     journal.sync_data().unwrap();
-    File::open(journal_root).unwrap().sync_all().unwrap();
+    crate::platform::sync_directory(journal_root).unwrap();
     let torn_sha256 = Sha256::digest(torn);
     fs::write(
         marker,
