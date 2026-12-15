@@ -294,7 +294,7 @@ impl RolloutTracker {
         file.write_all(b"\n")?;
         file.sync_all()?;
         fs::rename(&temporary, &self.path)?;
-        File::open(parent)?.sync_all()?;
+        crate::durability::sync_directory(parent)?;
         Ok(())
     }
 }

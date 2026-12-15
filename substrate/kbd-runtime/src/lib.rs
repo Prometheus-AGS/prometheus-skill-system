@@ -26,6 +26,7 @@ pub mod focused_validation;
 mod frozen_repair;
 pub mod operator_exit;
 pub mod phase_closure;
+pub mod durability;
 pub mod project_document;
 pub mod recovery_attestation;
 pub mod registry;
@@ -372,7 +373,7 @@ pub fn ensure_device_key_file(path: &Path) -> Result<DeviceSigner> {
             serde_json::to_writer_pretty(&mut file, &stored)?;
             file.write_all(b"\n")?;
             file.sync_all()?;
-            File::open(parent)?.sync_all()?;
+            crate::durability::sync_directory(parent)?;
             Ok(signer)
         }
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => load_device_key(path),
@@ -3507,7 +3508,7 @@ fn write_event_file_atomic(path: &Path, events: &[Event]) -> Result<()> {
     }
     file.sync_all()?;
     fs::rename(&temporary, path)?;
-    File::open(parent)?.sync_all()?;
+    crate::durability::sync_directory(parent)?;
     Ok(())
 }
 
@@ -3528,7 +3529,7 @@ fn replace_event_file_atomic(path: &Path, events: &[Event]) -> Result<()> {
     }
     file.sync_all()?;
     fs::rename(&temporary, path)?;
-    File::open(parent)?.sync_all()?;
+    crate::durability::sync_directory(parent)?;
     Ok(())
 }
 
@@ -4066,7 +4067,7 @@ impl Runtime {
                 serde_json::to_writer_pretty(&mut file, &stored)?;
                 file.write_all(b"\n")?;
                 file.sync_all()?;
-                File::open(&self.root)?.sync_all()?;
+                crate::durability::sync_directory(&self.root)?;
                 Ok(signer)
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => self.device_signer(),
@@ -4320,7 +4321,7 @@ impl Runtime {
                     )));
                 }
                 fs::rename(&source_journal, &archive_journal)?;
-                File::open(&self.root)?.sync_all()?;
+                crate::durability::sync_directory(&self.root)?;
             }
             let archive_bytes = fs::read(&archive_journal)?;
             let archive_sha256 = format!("{:x}", Sha256::digest(&archive_bytes));
@@ -4437,7 +4438,7 @@ impl Runtime {
             archive.file_name().unwrap_or_default().to_string_lossy()
         )?;
         checksum_file.sync_all()?;
-        File::open(&journal_root)?.sync_all()?;
+        crate::durability::sync_directory(&journal_root)?;
 
         let journal = OpenOptions::new().write(true).open(&path)?;
         journal.set_len(valid_len as u64)?;
@@ -4822,7 +4823,7 @@ impl Runtime {
         )?;
         let state = self.fold_authority_events(&self.events()?)?;
         let _ = self.persist_folded_checkpoint_with_signer(&state, None);
-        File::open(&directory)?.sync_all()?;
+        crate::durability::sync_directory(&directory)?;
         Ok(Some(JournalArchiveSummary {
             segment,
             manifest,
@@ -8616,7 +8617,7 @@ fn atomic_bytes(path: &Path, value: &[u8]) -> Result<()> {
         file.sync_all()?;
     }
     fs::rename(&temp, path)?;
-    File::open(parent)?.sync_all()?;
+    crate::durability::sync_directory(parent)?;
     Ok(())
 }
 

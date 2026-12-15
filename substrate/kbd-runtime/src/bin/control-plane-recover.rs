@@ -156,7 +156,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let sha256 = hash_file(&source)?;
             let bytes = fs::metadata(&source)?.len();
             fs::rename(&source, &archive)?;
-            File::open(&root)?.sync_all()?;
+            kbd_runtime::durability::sync_directory(&root)?;
             atomic_write(
                 &root.join("raft.redb.archive.sha256"),
                 format!("{sha256}  raft.redb.archive\n").as_bytes(),

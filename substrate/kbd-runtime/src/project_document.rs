@@ -267,7 +267,7 @@ impl ProjectDocument {
         file.write_all(&bytes)?;
         file.sync_all()?;
         fs::rename(&temporary, self.path())?;
-        File::open(&self.root)?.sync_all()?;
+        crate::durability::sync_directory(&self.root)?;
         Ok(())
     }
 }

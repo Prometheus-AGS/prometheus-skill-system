@@ -460,9 +460,9 @@ impl ProjectRegistry {
             };
             write_json_file(&receipt_path, &receipt)?;
             write_registry_prune_rollback(&rollback_path, &receipt)?;
-            File::open(&backup_root)?.sync_all()?;
+            crate::durability::sync_directory(&backup_root)?;
             if let Some(parent) = backup_root.parent() {
-                File::open(parent)?.sync_all()?;
+                crate::durability::sync_directory(parent)?;
             }
 
             self.write_locked(&document)?;
@@ -971,7 +971,7 @@ impl ProjectRegistry {
         file.write_all(&registry_document_bytes(document)?)?;
         file.sync_all()?;
         fs::rename(&temporary, &path)?;
-        File::open(&self.root)?.sync_all()?;
+        crate::durability::sync_directory(&self.root)?;
         Ok(())
     }
 }
@@ -1077,7 +1077,7 @@ pub fn probe_flock_exclusion(probe_root: &Path) -> Result<FlockProbe> {
     FileExt::unlock(&parent)?;
     drop(parent);
     fs::remove_file(&path)?;
-    File::open(probe_root)?.sync_all()?;
+    crate::durability::sync_directory(probe_root)?;
     let child_pid = pid as u32;
     if waited != pid || !libc::WIFEXITED(status) {
         return Ok(FlockProbe::Unavailable {
@@ -1500,7 +1500,7 @@ fn write_event_journal(path: &Path, events: &[Event]) -> Result<()> {
     }
     file.sync_all()?;
     if let Some(parent) = path.parent() {
-        File::open(parent)?.sync_all()?;
+        crate::durability::sync_directory(parent)?;
     }
     Ok(())
 }
@@ -1543,7 +1543,7 @@ fn write_rollback_instructions(
     let mut file = options.open(path)?;
     file.write_all(instructions.as_bytes())?;
     file.sync_all()?;
-    File::open(backup_root)?.sync_all()?;
+    crate::durability::sync_directory(backup_root)?;
     Ok(())
 }
 
