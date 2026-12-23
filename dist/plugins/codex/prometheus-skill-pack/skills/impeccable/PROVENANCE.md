@@ -1,8 +1,8 @@
 # Provenance: impeccable
 
-Source: https://github.com/pbakaus/impeccable/tree/924bbd194d02e5e15a227e75b5901fb0d7a4ecad/.agents/skills/impeccable
+Source: https://github.com/pbakaus/impeccable/tree/df119e726bdb4cb2d3a86a9c45b91eaaaabb5135/.agents/skills/impeccable
 
-Immutable revision: 924bbd194d02e5e15a227e75b5901fb0d7a4ecad
+Immutable revision: df119e726bdb4cb2d3a86a9c45b91eaaaabb5135
 
 License: Apache-2.0. Preserve the bundled upstream notice.
 
@@ -12,7 +12,6 @@ Invocation: automatic.
 
 - Prepended explicit project authority, scope, version, phase-boundary and invocation contract.
 - Filled missing strict distribution license, version and metadata.tags without replacing upstream values or invocation flags. When upstream supplies no version, 1.0.0-prometheus.1 is a Prometheus packaging version, not an upstream release claim.
-- Reworded Unix-specific prose discovery instructions to harness file searches.
 - Replaced Unix/Python command examples with portable file-inspection instructions.
 - Replaced platform shell launchers with local-only Node native-engine invocation; no automatic download, install, or per-edit hook. Native engine is an explicit external prerequisite.
 

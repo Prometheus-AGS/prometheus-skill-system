@@ -45,7 +45,7 @@
     },
     {
       "repository": "https://github.com/pbakaus/impeccable",
-      "revision": "924bbd194d02e5e15a227e75b5901fb0d7a4ecad",
+      "revision": "df119e726bdb4cb2d3a86a9c45b91eaaaabb5135",
       "license": "Apache-2.0",
       "evidence": "LICENSE"
     },
@@ -2348,8 +2348,8 @@
     {
       "id": "impeccable",
       "upstreamName": "impeccable",
-      "source": "https://github.com/pbakaus/impeccable/tree/924bbd194d02e5e15a227e75b5901fb0d7a4ecad/.agents/skills/impeccable",
-      "revision": "924bbd194d02e5e15a227e75b5901fb0d7a4ecad",
+      "source": "https://github.com/pbakaus/impeccable/tree/df119e726bdb4cb2d3a86a9c45b91eaaaabb5135/.agents/skills/impeccable",
+      "revision": "df119e726bdb4cb2d3a86a9c45b91eaaaabb5135",
       "license": "Apache-2.0",
       "full": {
         "path": "skills/ui-ux/impeccable",
@@ -2363,8 +2363,8 @@
       "assets": [
         {
           "path": "SKILL.md",
-          "sha256": "24bda0245ae596ce74782c4eb26031b9dc889fbe6e4cf6409b3c837052a69d1b",
-          "upstreamSha256": "ec5c81f17af6476cafd351875d9109b7d03329e05b3f845cb2d0bbbd4bc31b2c"
+          "sha256": "dd4183c8cd2bafbad6d8dc74c2da5274a8856ddd134da7eb3e13be8b50773a45",
+          "upstreamSha256": "13a9adb502237d409e1341df034d020df6206bd44f6879d80b4ded48d751d20b"
         },
         {
           "path": "agents/impeccable_asset_producer.toml",
@@ -2373,18 +2373,23 @@
         },
         {
           "path": "agents/impeccable_documenter.toml",
-          "sha256": "e7778229d8f31433fc11e29dd2caac8e85281e27ea5c9410474703bb0185100f",
-          "upstreamSha256": "e7778229d8f31433fc11e29dd2caac8e85281e27ea5c9410474703bb0185100f"
+          "sha256": "4df1e09feae14414edb13c7c49b19b11861dbacba16426e93a828f700dfbada5",
+          "upstreamSha256": "4df1e09feae14414edb13c7c49b19b11861dbacba16426e93a828f700dfbada5"
         },
         {
           "path": "agents/impeccable_finish_reviewer.toml",
-          "sha256": "f52cdfbaeea0623c31c25442cab373e93f10e96c65838cd8b672cd345f610d7e",
-          "upstreamSha256": "f52cdfbaeea0623c31c25442cab373e93f10e96c65838cd8b672cd345f610d7e"
+          "sha256": "0688c1c01766347d67037553d613076648dadca36e7b523f52e45fb260ace8a8",
+          "upstreamSha256": "0688c1c01766347d67037553d613076648dadca36e7b523f52e45fb260ace8a8"
         },
         {
           "path": "agents/impeccable_manual_edit_applier.toml",
-          "sha256": "4b01f4eb8a49fb00bc88248735c3b5442beb1791ec71d98e6d203f268a24010b",
-          "upstreamSha256": "4b01f4eb8a49fb00bc88248735c3b5442beb1791ec71d98e6d203f268a24010b"
+          "sha256": "8e8b8ce35edcba399330cf3e902b2d7bf6b5023a1ef6c5d762c8dea2eae1fe4b",
+          "upstreamSha256": "8e8b8ce35edcba399330cf3e902b2d7bf6b5023a1ef6c5d762c8dea2eae1fe4b"
+        },
+        {
+          "path": "agents/impeccable_motion_reviewer.toml",
+          "sha256": "0067e7d3c4f52e8ff51ec94b960e2bed3917facdefee1ff91a4f1471fbd158b8",
+          "upstreamSha256": "0067e7d3c4f52e8ff51ec94b960e2bed3917facdefee1ff91a4f1471fbd158b8"
         },
         {
           "path": "agents/openai.yaml",
@@ -2393,8 +2398,8 @@
         },
         {
           "path": "reference/adapt.md",
-          "sha256": "9807cdc112b8bcbdeff9cd2516cda4d07129f1d47f29df4d57645344f34950c1",
-          "upstreamSha256": "9807cdc112b8bcbdeff9cd2516cda4d07129f1d47f29df4d57645344f34950c1"
+          "sha256": "fa68e46b9d163923717da6b3826782ded4a4d32434553994b5dd10bdf08d7399",
+          "upstreamSha256": "fa68e46b9d163923717da6b3826782ded4a4d32434553994b5dd10bdf08d7399"
         },
         {
           "path": "reference/adapt.native.md",
@@ -2408,23 +2413,23 @@
         },
         {
           "path": "reference/animate.md",
-          "sha256": "d658c48ffbe0031e8e3b318996cad6ceafe29e40aa50d5bb25e4bf1d6839dc7c",
-          "upstreamSha256": "d658c48ffbe0031e8e3b318996cad6ceafe29e40aa50d5bb25e4bf1d6839dc7c"
+          "sha256": "799e15f5a8314ced77bfe5f39d83e53e2828e0d096eda5f873e05b4b5db7efa7",
+          "upstreamSha256": "737325d1985d876ecd366ae7d25120c434711a7e9288dc24a6baa84d8b58e94c"
         },
         {
           "path": "reference/audit.md",
-          "sha256": "66574826364c0f250c51334b9686c74b748763029ede3536688fe835a4f5b926",
-          "upstreamSha256": "5ba9e3a090fc4c4d212c8cbfa5a48f7454ceb10fa81a284b4a7b4e8351ece2f1"
+          "sha256": "8b7695afa312e401c0dfc56f0c5977fe438bda4a8b16ad0d0ebc252d89933064",
+          "upstreamSha256": "1e62235cf69a81b2e759b0e9c225d593045b49d43a08d1c20e0099a47f0ddaf9"
         },
         {
           "path": "reference/audit.native.md",
-          "sha256": "2898eff507738f9102107809e671df3e69f889dee30073030fe96fb2483d8ea3",
-          "upstreamSha256": "2898eff507738f9102107809e671df3e69f889dee30073030fe96fb2483d8ea3"
+          "sha256": "77f4f7589378424fa688a6e2257f5f80c88793f1f05792fa366cdc1f0690db28",
+          "upstreamSha256": "f2d78b4d43fe377e391472cb9444cd2386f745b761efabda081d34ff26f16bfb"
         },
         {
           "path": "reference/bolder.md",
-          "sha256": "05b78fb0595e4d5afbf5f17470c84e89cf82f205fea3a6e9b6d8d779b7c4aab1",
-          "upstreamSha256": "05b78fb0595e4d5afbf5f17470c84e89cf82f205fea3a6e9b6d8d779b7c4aab1"
+          "sha256": "e8b19038cf77f744939b7052aa861f703e55207f507e9f180f0a6e5bc31e28f7",
+          "upstreamSha256": "e8b19038cf77f744939b7052aa861f703e55207f507e9f180f0a6e5bc31e28f7"
         },
         {
           "path": "reference/clarify.md",
@@ -2443,8 +2448,8 @@
         },
         {
           "path": "reference/craft-floor.md",
-          "sha256": "808a50e0e6c74617a07b0eaf7fd80f58d8e48a13f48e47c658c7534b1724e5c2",
-          "upstreamSha256": "808a50e0e6c74617a07b0eaf7fd80f58d8e48a13f48e47c658c7534b1724e5c2"
+          "sha256": "ded0405554283b9cf2866833770b3a4a9054265a009807e59cc41d34bf046682",
+          "upstreamSha256": "af89bf8e7209a4b35dec426ccab416cab543bd84740b729c42c10e309a6999bc"
         },
         {
           "path": "reference/craft.md",
@@ -2452,9 +2457,14 @@
           "upstreamSha256": "9205e222bc6565b37fb504ceec93233c2d2a456802b69d16e6b1c44723907c4c"
         },
         {
+          "path": "reference/critique-rubric.md",
+          "sha256": "ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866",
+          "upstreamSha256": "ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866"
+        },
+        {
           "path": "reference/critique.md",
-          "sha256": "3c23ad33b34c16d3345da122bf0e6dd5b355a328d649c138800728a299bf5020",
-          "upstreamSha256": "c210c9506877c6c8d88880a337fddd95d4315daf70ed6bc631ee6520481f1a0c"
+          "sha256": "a75e59a96495cf68bd86e1dfe7a3200b172911490d3edeab2d09e394dee70f6a",
+          "upstreamSha256": "c2701c41d54fe44de34d0abf083a34695e587a14ac74111f4bd3ef48ab883aa1"
         },
         {
           "path": "reference/degraded/asset-producer.md",
@@ -2463,18 +2473,23 @@
         },
         {
           "path": "reference/degraded/documenter.md",
-          "sha256": "17b6328d809c86622789dcbe1bb1b12ec8937118ef6aa4b37bfd9130d79a205c",
-          "upstreamSha256": "17b6328d809c86622789dcbe1bb1b12ec8937118ef6aa4b37bfd9130d79a205c"
+          "sha256": "5a175082e1357b20cbf25c965e18b520700aa441d9fdb76757cc43fc590b9305",
+          "upstreamSha256": "5a175082e1357b20cbf25c965e18b520700aa441d9fdb76757cc43fc590b9305"
         },
         {
           "path": "reference/degraded/finish-reviewer.md",
-          "sha256": "04ba3571cd0f405dffb6b51d892add0e4f19fd7e2bc4815320f2bd2ab5bd2a8a",
-          "upstreamSha256": "04ba3571cd0f405dffb6b51d892add0e4f19fd7e2bc4815320f2bd2ab5bd2a8a"
+          "sha256": "905e318d3664baae7ac01afa8d52446e8e9aff92ed549a582cd71f6569411ae9",
+          "upstreamSha256": "905e318d3664baae7ac01afa8d52446e8e9aff92ed549a582cd71f6569411ae9"
         },
         {
           "path": "reference/degraded/manual-edit-applier.md",
-          "sha256": "357b19acc7ef688c337a4f020633a49db23c84620b13636f9ff20d3ab934df1a",
-          "upstreamSha256": "357b19acc7ef688c337a4f020633a49db23c84620b13636f9ff20d3ab934df1a"
+          "sha256": "4e377450509b555420c94d7c63e4273c4cf304c8aa8825766d1c945e24f09a3a",
+          "upstreamSha256": "4e377450509b555420c94d7c63e4273c4cf304c8aa8825766d1c945e24f09a3a"
+        },
+        {
+          "path": "reference/degraded/motion-reviewer.md",
+          "sha256": "363003cd992724abdec08c30d54e79e33829d1938b5f875a7770be98d15e043f",
+          "upstreamSha256": "363003cd992724abdec08c30d54e79e33829d1938b5f875a7770be98d15e043f"
         },
         {
           "path": "reference/delight.md",
@@ -2483,18 +2498,18 @@
         },
         {
           "path": "reference/distill.md",
-          "sha256": "8b9283510e38f0d190652f300ea0793acfb5a514b38b991fdc0a289bade83391",
-          "upstreamSha256": "8b9283510e38f0d190652f300ea0793acfb5a514b38b991fdc0a289bade83391"
+          "sha256": "dcf3b5ccf15d5d048114291129685faf9639d15f4def15ab0a68e4acdc1ef94a",
+          "upstreamSha256": "dcf3b5ccf15d5d048114291129685faf9639d15f4def15ab0a68e4acdc1ef94a"
         },
         {
           "path": "reference/doctor.md",
-          "sha256": "e706ed0ccc0a96dd4eae5c170e82e1762755b8a339d57e597c8b2d0e9eba90b5",
-          "upstreamSha256": "33aff200de6f76a74b333d7ae4f7d2f4fc2a0da4c1a57264567d88eb8f33b52b"
+          "sha256": "0dd2671243b4a9594b6cfd312c71a0927853a4339879cb1ce2318abc1546292e",
+          "upstreamSha256": "2d9d59bddb5cc675339f7558232414d2dcb89770c046b2e1f2a24c90d2e1204a"
         },
         {
           "path": "reference/document.md",
-          "sha256": "a4c3d9569182b779d65aa387c3c03e41fa6f5c8ae0e1d1a3d304d84b42c489df",
-          "upstreamSha256": "7e7e97388cac7b5af7afa5b6fec19a6576c89ce6a998c973cb007b8e5494a8c9"
+          "sha256": "b702eab1469db230242c0dba3a59c60e8784283f2596e8e591aca60ab329f223",
+          "upstreamSha256": "b702eab1469db230242c0dba3a59c60e8784283f2596e8e591aca60ab329f223"
         },
         {
           "path": "reference/extract.md",
@@ -2503,8 +2518,8 @@
         },
         {
           "path": "reference/generate.md",
-          "sha256": "50c008a6dbbfb645a0fb611d6c7a1c5f888ef8a3dc81b803bac6f75c7f5b354d",
-          "upstreamSha256": "11385badfb532196cec249e73bac2b7f58ada033ed8c4b02b9f0d64ddb46f0dc"
+          "sha256": "2ee383f40adb470e51c744b4e5dc7171244a98b856bd13618c25a4c594ece631",
+          "upstreamSha256": "846a959a1fa43c2f458c1206bf970ea54a1325dd1452399d045f089cfa8b856f"
         },
         {
           "path": "reference/harden.md",
@@ -2513,13 +2528,13 @@
         },
         {
           "path": "reference/hooks.md",
-          "sha256": "3d62eb8fe89eac05e84980fc5c4712b7a73c2003ff87f8e7a6a0099b9453d85b",
-          "upstreamSha256": "22f99dc8f891dcc620fb6dc670eab09b84585c1810bf7a3c2063a6e6f7f42152"
+          "sha256": "4e4050f6e612cf30f4d6c58158177292a1cb25f7a507bf414443349f766d7719",
+          "upstreamSha256": "c719a5782f228d2f3f600d1058efbeaff664e899bdc2e7bc361ca497143cf8d5"
         },
         {
           "path": "reference/init.md",
-          "sha256": "c2826a6369f86a325e84edb324021753fa8331b86f22a23c884b0b36b7a15488",
-          "upstreamSha256": "c2826a6369f86a325e84edb324021753fa8331b86f22a23c884b0b36b7a15488"
+          "sha256": "e4cd83bbd95fe3326e2796e5a1ed69ef5ded138647af0b053e6b0b8141b23b0f",
+          "upstreamSha256": "e4cd83bbd95fe3326e2796e5a1ed69ef5ded138647af0b053e6b0b8141b23b0f"
         },
         {
           "path": "reference/ios.md",
@@ -2528,18 +2543,18 @@
         },
         {
           "path": "reference/layout.md",
-          "sha256": "781707adf4f72712492fb4fc0b1635031866b00ea166ca4d6131d20c9a51281f",
-          "upstreamSha256": "0bc7d7971b3edf2acd0580e847458dc6d84129d90715b452799ace3bed815c7c"
+          "sha256": "53dccf55fe1fcf420b92ec8bbe2f4bf1285306c0e2086b478e2e3af89f9864f6",
+          "upstreamSha256": "9d5546711d51122cb47ec855a7e7f223bfb9ceed22f04fbd7add431c7dd26b02"
         },
         {
           "path": "reference/live-setup.md",
-          "sha256": "c0028ef597491c6efeefa21ceda9c640f2ab899ee090942728e7f3fb92a9dc5c",
-          "upstreamSha256": "2b5b2fbf5f658f34ea1997fb1aeebe01604d05187f75c6a4f1f55a5bc78520a4"
+          "sha256": "b948fb65b3101bf89cca8a9bcc9e4818686a4bf0d3821998f33fc342d7fc5103",
+          "upstreamSha256": "13096bc58e6ed3e074ffd55cb6113f4eb7c0c12c50903aa4e71a7b5e225a354d"
         },
         {
           "path": "reference/live.md",
-          "sha256": "33004030a0fc3a2a3de113650a1215b87ef9ed2381ece3d58867fe621cc95239",
-          "upstreamSha256": "b8ff9aaf183187e52eb10a24b1036b4725ff51eb11abd97a360d5678e32561dc"
+          "sha256": "77a9e8d04ab3526d2565983f133a9af9b520f88e4dbb71e47bf27bbc32baf299",
+          "upstreamSha256": "6809976fec758736fa66dbed6b09894ecfe1771ee1926c27c027e61afdea23be"
         },
         {
           "path": "reference/mode-operate.md",
@@ -2557,19 +2572,29 @@
           "upstreamSha256": "a569989e6a3d6453b4c45e9474e162a15cc54e11732ac6baa7990a6e7cccc0b5"
         },
         {
+          "path": "reference/new-work-comp.md",
+          "sha256": "3ab15d6f3601d0e5f1b6e86f4543554f0eee5856e26fd3c469ae39492ecfcd96",
+          "upstreamSha256": "af8b2b5776a5f673f6fb3ce8a7a2fe790b8df12a5723cb65f02fffbed8c38c5d"
+        },
+        {
+          "path": "reference/new-work-world.md",
+          "sha256": "8ef1b89e94f6b1f9dbc4694c9244b61078e3b23750fd34a78138a7400fcdf04b",
+          "upstreamSha256": "6a8d359469e548fa2678dfe5998513279333f165f427756682106b147fc76fdb"
+        },
+        {
           "path": "reference/new-work.md",
-          "sha256": "44a8de44e5c79f38316e9966c5b4c1283443ee280be84778d24fa4051a34f51b",
-          "upstreamSha256": "4d9410bf9dfdb0890769a2f45e634be809392ac293abd91ee9553e8eabb18fe5"
+          "sha256": "33f159932aae4365aaa309f95145d136b97ae37191184388699faa5185911c61",
+          "upstreamSha256": "85686ca416f24746ebbed160813575f2d9fadc95d7276668b9cae535ab2992b1"
         },
         {
           "path": "reference/onboard.md",
-          "sha256": "a2b8fd01ea12139b39b3285393f805bb8c326e11b2234dbff4c26c17b4e9c280",
-          "upstreamSha256": "a2b8fd01ea12139b39b3285393f805bb8c326e11b2234dbff4c26c17b4e9c280"
+          "sha256": "fde093391d5b8ce6a68c99c60be993f14486ec6be0bc12415fdc93b39c56c192",
+          "upstreamSha256": "fde093391d5b8ce6a68c99c60be993f14486ec6be0bc12415fdc93b39c56c192"
         },
         {
           "path": "reference/operate.md",
-          "sha256": "a9d2203acd45ca33a13d5c68b02b23ed512425ac15f0e8438318ed124b43729d",
-          "upstreamSha256": "a9d2203acd45ca33a13d5c68b02b23ed512425ac15f0e8438318ed124b43729d"
+          "sha256": "66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f",
+          "upstreamSha256": "66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f"
         },
         {
           "path": "reference/optimize.md",
@@ -2578,18 +2603,18 @@
         },
         {
           "path": "reference/overdrive.md",
-          "sha256": "0a0d4ae6eea720c6d6e1c073fc77192d7c2100f78a44d9a8d262ddf22270cf4d",
-          "upstreamSha256": "0a0d4ae6eea720c6d6e1c073fc77192d7c2100f78a44d9a8d262ddf22270cf4d"
+          "sha256": "ad0465df104431974d2cca39a910c84c72afad3addb1ddd4c8bf418dffdb653c",
+          "upstreamSha256": "ad0465df104431974d2cca39a910c84c72afad3addb1ddd4c8bf418dffdb653c"
         },
         {
           "path": "reference/polish.md",
-          "sha256": "091f25bab7df1743ac96dba3fdec29e5156d64b0b16a962ec1408f99f082e959",
-          "upstreamSha256": "81666fc7f783b4e3514db6554e713dc0479bd9cdedb06e93d15f8b579aae869a"
+          "sha256": "e3385fa0a36d002008f2fc84332fa4f9d0bfdb72952e28c8569c14296ca64554",
+          "upstreamSha256": "e5f14064b59379f7c1fe1939485806342108b055f79c1fd1eda49516f8f4389c"
         },
         {
           "path": "reference/quieter.md",
-          "sha256": "9e03b55c6bbdd4acba28cfa9c3b74ba1a4448cdbd35a7200990ab460c6eecaa0",
-          "upstreamSha256": "9e03b55c6bbdd4acba28cfa9c3b74ba1a4448cdbd35a7200990ab460c6eecaa0"
+          "sha256": "e3bfcb08302cf14347f2a09de6460b1ec8df12dbf2c7d8474bede9a159298c3a",
+          "upstreamSha256": "e3bfcb08302cf14347f2a09de6460b1ec8df12dbf2c7d8474bede9a159298c3a"
         },
         {
           "path": "reference/region-map.md",
@@ -2598,28 +2623,28 @@
         },
         {
           "path": "reference/routing.md",
-          "sha256": "1df489660e2b7dd8474d454602353fbe9ea31f72b5a3ab7a4ee7d9c91de94622",
-          "upstreamSha256": "77ae09542fbc10aa4e8b119d6fd19359908a47c13c30068d6a150bfdb50e3e10"
+          "sha256": "2299d9fda1abd7a79f49af1ecaf08866db6687c24503203a09f13f19d461508f",
+          "upstreamSha256": "8c9aac06b4e6f61a7d9765fe2209791982400c8276dd3ae256c2381b5277a536"
         },
         {
           "path": "reference/shape.md",
-          "sha256": "a55f016c046cb6a27c55bd7f346375aeb506a755c4fbca19a5f92dbd42309c23",
-          "upstreamSha256": "a55f016c046cb6a27c55bd7f346375aeb506a755c4fbca19a5f92dbd42309c23"
+          "sha256": "e037e5165c316255fde107dadfbdd34aaf9064941c751a066bf57014d48e2317",
+          "upstreamSha256": "e037e5165c316255fde107dadfbdd34aaf9064941c751a066bf57014d48e2317"
         },
         {
           "path": "reference/typeset.md",
-          "sha256": "09cb1823fefcda81c517df58bf8fee01799bdf305cdb4e1ca2231d9edb509d05",
-          "upstreamSha256": "c26c5b4524f3ccb650ed0680c10c25fd18083f8ebfd00a54c4d983c4747aab70"
+          "sha256": "0d6228d26d163a11dc8b1c6000103cc5604095b62f81885a63e18657eee92ca9",
+          "upstreamSha256": "e92e6b687dea48ee4b9e7456cd96d10828a79bae98ed0c31a2483cb3b7ce5ae1"
         },
         {
           "path": "reference/visualize.md",
-          "sha256": "f12a02cf5d675885fb2e5896911a7637bdc4138165bee0c0be125968d123de2f",
-          "upstreamSha256": "0c431d0dafbcac7ae8bde70ffa622f9ee542c44ec12e14b48bb44b269bef67eb"
+          "sha256": "3d00471a317a71a39fb6311838721ce94c0bb772ff6de53aca13a122882768bf",
+          "upstreamSha256": "953a7c69e893d161b88789480bd21d33b583a3adfd71c7f6bdc387e78baad3ff"
         },
         {
           "path": "scripts/VERSION",
-          "sha256": "b6961620d618f9cb3418be09f15e730af410a3e0a3e1d3a649c8892bfa7317d4",
-          "upstreamSha256": "b6961620d618f9cb3418be09f15e730af410a3e0a3e1d3a649c8892bfa7317d4"
+          "sha256": "2ca68d9843db5641ad1cf7ef92e132f7b78282cb40a8b623d78eb57b1a91f040",
+          "upstreamSha256": "2ca68d9843db5641ad1cf7ef92e132f7b78282cb40a8b623d78eb57b1a91f040"
         },
         {
           "path": "scripts/command-metadata.json",
@@ -2638,8 +2663,8 @@
         },
         {
           "path": "scripts/engine-checksums.txt",
-          "sha256": "d1acb01e7e1ab1e5a1f691af710146de82c1915a3e360ae94e9d8eaa6fc3c875",
-          "upstreamSha256": "d1acb01e7e1ab1e5a1f691af710146de82c1915a3e360ae94e9d8eaa6fc3c875"
+          "sha256": "1275dec64eee07ff9c39ce8ff3c0a6b8bb44a56d9ce02a6687eede6c758da742",
+          "upstreamSha256": "1275dec64eee07ff9c39ce8ff3c0a6b8bb44a56d9ce02a6687eede6c758da742"
         },
         {
           "path": "scripts/live-browser-dom.js",
@@ -2658,8 +2683,8 @@
         },
         {
           "path": "scripts/live-browser.js",
-          "sha256": "e8e6a4c013254e241a5a33977424581215c987a533968eadda759e2488ae09e5",
-          "upstreamSha256": "e8e6a4c013254e241a5a33977424581215c987a533968eadda759e2488ae09e5"
+          "sha256": "0f85488fa680d40dc6274fa64efeadac9281928526fa7136127efee644e46081",
+          "upstreamSha256": "0f85488fa680d40dc6274fa64efeadac9281928526fa7136127efee644e46081"
         },
         {
           "path": "scripts/modern-screenshot.umd.js",
@@ -2678,7 +2703,6 @@
       "adaptations": [
         "Prepended explicit project authority, scope, version, phase-boundary and invocation contract.",
         "Filled missing strict distribution license, version and metadata.tags without replacing upstream values or invocation flags. When upstream supplies no version, 1.0.0-prometheus.1 is a Prometheus packaging version, not an upstream release claim.",
-        "Reworded Unix-specific prose discovery instructions to harness file searches.",
         "Replaced Unix/Python command examples with portable file-inspection instructions.",
         "Replaced platform shell launchers with local-only Node native-engine invocation; no automatic download, install, or per-edit hook. Native engine is an explicit external prerequisite."
       ]

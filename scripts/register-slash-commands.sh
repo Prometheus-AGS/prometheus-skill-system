@@ -27,7 +27,7 @@ echo "====================================================="
 $UNINSTALL && echo "  Mode: UNINSTALL" || echo "  Mode: INSTALL"
 echo ""
 
-python3 << PYEOF
+python3 - << PYEOF
 import json
 import os
 import re
