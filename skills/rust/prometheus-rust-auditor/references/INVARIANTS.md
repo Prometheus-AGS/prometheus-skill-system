@@ -1,6 +1,6 @@
 # Architectural Invariants
 
-These invariants are checked by the AI audit loop (phases 6–9) when `--autonomous` mode is active.
+These are design references. Partition and autonomous checks are currently unavailable.
 Each invariant has an ID, scope, and enforcement rule.
 
 ## Actor Domain (`*-actor`, `*-supervisor`)

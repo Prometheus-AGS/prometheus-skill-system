@@ -67,8 +67,8 @@ Only after the owner authorizes a bounded repair within `budgets.repairAttempts`
 - Reuse the workspace target directory; do not clear caches or run `cargo clean`.
 - Do not change `Cargo.lock` unless dependency resolution is part of the task.
 - Do not create a separate `CARGO_TARGET_DIR` merely to bypass ordinary contention.
-- Format once, as a packet entry or at the end of the agreed production work,
-  limited to the affected files or package.
+- Include formatting verification only as an adopted packet entry. Preserve
+  the frozen candidate and handle required edits through authorized repair.
 
 ## Opt-in commands
 
@@ -79,6 +79,10 @@ phase closes on explicit request.
 
 ## Reporting
 
+Record the authorization, attempt, revision, features, target, toolchain and
+installed generation. An early receipt or mismatched identity cannot qualify
+the candidate. Retain its provenance separately. Observe actual behavior and
+the expected control rejection even when the process exits successfully.
 Report the packet entries that ran, their verdicts, intentional deferrals, and
 whether broader validation remains recommended. Never claim that a deferred check
 passed.

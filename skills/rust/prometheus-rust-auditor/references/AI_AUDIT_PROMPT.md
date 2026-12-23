@@ -1,6 +1,6 @@
 # AI Audit Prompt Templates
 
-These prompts are used by the autonomous audit loop (phases 6–9) when `prometheus-rust-auditor autonomous` is invoked. They are passed to `claude --headless` with the relevant crate source as context.
+Draft templates for future review adapters. The autonomous command currently reports incomplete coverage and does not run these prompts. Source input must stay within an authorized review scope.
 
 ## Phase 6: Invariant Violation Scan
 
@@ -86,11 +86,4 @@ AUDIT_OUTPUT:
 
 ## Output Aggregation
 
-The autonomous runner collects all JSON lines from all 4 phases, deduplicates by
-`(crate, file, line, invariant_id/category)`, and converts them to `Finding` structs
-for inclusion in the final `Report`.
-
-Exit code rules:
-- Any `"critical"` severity → exit 2
-- Any `"high"` severity → exit 1
-- Info/medium only → exit 0
+A future adapter should validate the reported revision, locations and coverage, preserve provider errors, and deduplicate findings by rule and source span. Follow the CLI exit contract in [the auditor skill](../SKILL.md). A model response alone cannot establish completed coverage.

@@ -98,6 +98,9 @@ include skills/rust/prometheus-rust-auditor
 include skills/rust/prometheus-rust-workspace
 include skills/rust/rust-async-patterns
 include skills/rust/rust-best-practices
+include skills/rust/rust-behavioral-porting
+include skills/rust/rust-context-builder
+include skills/rust/rust-diagnostic-reasoning
 include skills/rust/rust-mcp-server-generator
 include skills/rust/workspace-structure
 

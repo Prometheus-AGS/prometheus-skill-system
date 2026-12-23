@@ -1,123 +1,71 @@
 # rust-async-patterns — detailed patterns and worked examples
 
-## Patterns
+Use these fragments with the project's existing types and dependencies. Follow
+the command and evidence rules in the [parent skill](../SKILL.md).
 
-### Pattern 1: Concurrent Task Execution
+### Pattern 1: Bounded concurrent reads
+
+Keep futures scoped to the caller when a separate runtime task is unnecessary.
+This example consumes a finite batch. Preserve each input identity and error
+even though results can arrive in any order. For an infinite stream, drain
+incrementally instead of collecting.
 
 ```rust
-use tokio::task::JoinSet;
-use anyhow::Result;
-
-// Spawn multiple concurrent tasks
-async fn fetch_all_concurrent(urls: Vec<String>) -> Result<Vec<String>> {
-    let mut set = JoinSet::new();
-
-    for url in urls {
-        set.spawn(async move {
-            fetch_data(&url).await
-        });
-    }
-
-    let mut results = Vec::new();
-    while let Some(res) = set.join_next().await {
-        match res {
-            Ok(Ok(data)) => results.push(data),
-            Ok(Err(e)) => tracing::error!("Task failed: {}", e),
-            Err(e) => tracing::error!("Join error: {}", e),
-        }
-    }
-
-    Ok(results)
-}
-
-// With concurrency limit
 use futures::stream::{self, StreamExt};
+use std::num::NonZeroUsize;
 
-async fn fetch_with_limit(urls: Vec<String>, limit: usize) -> Vec<Result<String>> {
+async fn fetch_batch(
+    urls: Vec<String>,
+    limit: NonZeroUsize,
+) -> Vec<(String, anyhow::Result<String>)> {
     stream::iter(urls)
-        .map(|url| async move { fetch_data(&url).await })
-        .buffer_unordered(limit) // Max concurrent tasks
+        .map(|url| async move {
+            let result = fetch_data(&url).await;
+            (url, result)
+        })
+        .buffer_unordered(limit.get())
         .collect()
         .await
 }
-
-// Select first to complete
-use tokio::select;
-
-async fn race_requests(url1: &str, url2: &str) -> Result<String> {
-    select! {
-        result = fetch_data(url1) => result,
-        result = fetch_data(url2) => result,
-    }
-}
 ```
 
-### Pattern 2: Channels for Communication
+### Pattern 2: Channel ownership
+
+A bounded producer must run concurrently with its consumer. Move or drop all
+senders so the receiver can observe closure. This finite example keeps both
+futures under the same owner.
 
 ```rust
-use tokio::sync::{mpsc, broadcast, oneshot, watch};
-
-// Multi-producer, single-consumer
-async fn mpsc_example() {
-    let (tx, mut rx) = mpsc::channel::<String>(100);
-
-    // Spawn producer
-    let tx2 = tx.clone();
-    tokio::spawn(async move {
-        tx2.send("Hello".to_string()).await.unwrap();
-    });
-
-    // Consume
-    while let Some(msg) = rx.recv().await {
-        println!("Got: {}", msg);
-    }
-}
-
-// Broadcast: multi-producer, multi-consumer
-async fn broadcast_example() {
-    let (tx, _) = broadcast::channel::<String>(100);
-
-    let mut rx1 = tx.subscribe();
-    let mut rx2 = tx.subscribe();
-
-    tx.send("Event".to_string()).unwrap();
-
-    // Both receivers get the message
-    let _ = rx1.recv().await;
-    let _ = rx2.recv().await;
-}
-
-// Oneshot: single value, single use
-async fn oneshot_example() -> String {
-    let (tx, rx) = oneshot::channel::<String>();
-
-    tokio::spawn(async move {
-        tx.send("Result".to_string()).unwrap();
-    });
-
-    rx.await.unwrap()
-}
-
-// Watch: single producer, multi-consumer, latest value
-async fn watch_example() {
-    let (tx, mut rx) = watch::channel("initial".to_string());
-
-    tokio::spawn(async move {
-        loop {
-            // Wait for changes
-            rx.changed().await.unwrap();
-            println!("New value: {}", *rx.borrow());
+async fn deliver(values: Vec<u64>) -> Result<Vec<u64>, tokio::sync::mpsc::error::SendError<u64>> {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+    let producer = async move {
+        for item in values {
+            tx.send(item).await?;
         }
-    });
-
-    tx.send("updated".to_string()).unwrap();
+        Ok::<(), tokio::sync::mpsc::error::SendError<u64>>(())
+    };
+    let consumer = async move {
+        let mut seen = Vec::new();
+        while let Some(value) = rx.recv().await {
+            seen.push(value);
+        }
+        seen
+    };
+    let (sent, seen) = tokio::join!(producer, consumer);
+    sent?;
+    Ok(seen)
 }
 ```
+
+Use oneshot for a single reply and watch for latest-value updates. On broadcast
+lag, resynchronize from a trusted revision before any further effect. On closure
+stop the subscription. Never spin on a terminal receive error.
 
 ### Pattern 3: Async Error Handling
 
 ```rust
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
+use std::time::Duration;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -170,64 +118,52 @@ where
 }
 ```
 
-### Pattern 4: Graceful Shutdown
+### Pattern 4: Graceful shutdown
+
+Keep the listener in an application-owned supervisor. A desktop close, CLI
+shutdown or stop request should revoke admission and cancel the worker through
+the same path. A dropped handle detaches the task. Waiting a fixed time cannot
+confirm cleanup.
 
 ```rust
-use tokio::signal;
-use tokio::sync::broadcast;
+use tokio::task::{JoinError, JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-async fn run_server() -> Result<()> {
-    // Method 1: CancellationToken
-    let token = CancellationToken::new();
-    let token_clone = token.clone();
-
-    // Spawn task that respects cancellation
+fn start_observer(
+    stop: CancellationToken,
+    mut rx: tokio::sync::watch::Receiver<u64>,
+) -> JoinHandle<()> {
     tokio::spawn(async move {
         loop {
             tokio::select! {
-                _ = token_clone.cancelled() => {
-                    tracing::info!("Task shutting down");
-                    break;
+                biased;
+                _ = stop.cancelled() => break,
+                changed = rx.changed() => {
+                    if changed.is_err() { break; }
+                    let revision = *rx.borrow_and_update();
+                    tracing::debug!(revision, "observed revision");
                 }
-                _ = do_work() => {}
             }
         }
-    });
-
-    // Wait for shutdown signal
-    signal::ctrl_c().await?;
-    tracing::info!("Shutdown signal received");
-
-    // Cancel all tasks
-    token.cancel();
-
-    // Give tasks time to cleanup
-    tokio::time::sleep(Duration::from_secs(5)).await;
-
-    Ok(())
+    })
 }
 
-// Method 2: Broadcast channel for shutdown
-async fn run_with_broadcast() -> Result<()> {
-    let (shutdown_tx, _) = broadcast::channel::<()>(1);
-
-    let mut rx = shutdown_tx.subscribe();
-    tokio::spawn(async move {
-        tokio::select! {
-            _ = rx.recv() => {
-                tracing::info!("Received shutdown");
-            }
-            _ = async { loop { do_work().await } } => {}
-        }
-    });
-
-    signal::ctrl_c().await?;
-    let _ = shutdown_tx.send(());
-
-    Ok(())
+async fn stop_observer(
+    stop: &CancellationToken,
+    task: &mut JoinHandle<()>,
+    grace: std::time::Duration,
+) -> Result<Result<(), JoinError>, tokio::time::error::Elapsed> {
+    stop.cancel();
+    tokio::time::timeout(grace, &mut *task).await
 }
 ```
+
+An elapsed deadline leaves the handle with its owner. Report incomplete
+cleanup, revoke any remaining authority, request abort if safe and retain
+the handle for reaping. On a completed join distinguish worker panic from
+normal exit. Never poll a completed task again. Use an application callback
+for desktop close, a supported signal API for command-line tools and
+`#[cfg(unix)]` around Unix-only signal registration.
 
 ### Pattern 5: Async Traits
 
@@ -316,7 +252,8 @@ async fn process_stream() {
 async fn process_in_chunks() {
     let stream = numbers_stream();
 
-    let mut chunks = stream.chunks(3);
+    let chunks = stream.chunks(3);
+    futures::pin_mut!(chunks);
 
     while let Some(chunk) = chunks.next().await {
         println!("Processing chunk: {:?}", chunk);
@@ -338,86 +275,15 @@ async fn merge_streams() {
 }
 ```
 
-### Pattern 7: Resource Management
+### Pattern 7: Resource management
 
-```rust
-use std::sync::Arc;
-use tokio::sync::{Mutex, RwLock, Semaphore};
+Use the project's resource pool and keep its lease with the consuming task.
+A custom pool must return or retire a connection before advertising its
+permit again. Avoid spawning asynchronous work from `Drop`. Use an explicit
+async close with a deadline and a synchronous fallback that withdraws the
+resource. Record unfinished cleanup after a failed join or timeout. Timeouts
+after an external post require reconciliation before any repeat action.
 
-// Shared state with RwLock (prefer for read-heavy)
-struct Cache {
-    data: RwLock<HashMap<String, String>>,
-}
-
-impl Cache {
-    async fn get(&self, key: &str) -> Option<String> {
-        self.data.read().await.get(key).cloned()
-    }
-
-    async fn set(&self, key: String, value: String) {
-        self.data.write().await.insert(key, value);
-    }
-}
-
-// Connection pool with semaphore
-struct Pool {
-    semaphore: Semaphore,
-    connections: Mutex<Vec<Connection>>,
-}
-
-impl Pool {
-    fn new(size: usize) -> Self {
-        Self {
-            semaphore: Semaphore::new(size),
-            connections: Mutex::new((0..size).map(|_| Connection::new()).collect()),
-        }
-    }
-
-    async fn acquire(&self) -> PooledConnection<'_> {
-        let permit = self.semaphore.acquire().await.unwrap();
-        let conn = self.connections.lock().await.pop().unwrap();
-        PooledConnection { pool: self, conn: Some(conn), _permit: permit }
-    }
-}
-
-struct PooledConnection<'a> {
-    pool: &'a Pool,
-    conn: Option<Connection>,
-    _permit: tokio::sync::SemaphorePermit<'a>,
-}
-
-impl Drop for PooledConnection<'_> {
-    fn drop(&mut self) {
-        if let Some(conn) = self.conn.take() {
-            let pool = self.pool;
-            tokio::spawn(async move {
-                pool.connections.lock().await.push(conn);
-            });
-        }
-    }
-}
-```
-
-## Debugging Tips
-
-```rust
-// Enable tokio-console for runtime debugging
-// Cargo.toml: tokio = { features = ["tracing"] }
-// Run: RUSTFLAGS="--cfg tokio_unstable" cargo run
-// Then: tokio-console
-
-// Instrument async functions
-use tracing::instrument;
-
-#[instrument(skip(pool))]
-async fn fetch_user(pool: &PgPool, id: &str) -> Result<User> {
-    tracing::debug!("Fetching user");
-    // ...
-}
-
-// Track task spawning
-let span = tracing::info_span!("worker", id = %worker_id);
-tokio::spawn(async move {
-    // Enters span when polled
-}.instrument(span));
-```
+For diagnostics, attach redacted task IDs and state transitions to the
+existing tracing system. Keep privileged arguments, credentials and payloads
+out of spans. New runtime probes require explicit packet scope.

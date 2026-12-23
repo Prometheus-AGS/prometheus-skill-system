@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prometheus Rust diagnostic decision v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "decisionId", "requirement", "contextDigest", "symbol", "owner", "value", "diagnosticOrigin", "code", "evidenceRefs", "invariant", "alternatives", "costs", "chosen", "tradeoffs", "assumptions", "invalidationTriggers"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "decisionId": { "$ref": "#/$defs/hash" },
+    "contextDigest": { "$ref": "#/$defs/hash" },
+    "requirement": { "type": "string", "pattern": "^[a-zA-Z0-9_.+-]{1,80}$" },
+    "symbol": { "$ref": "#/$defs/identifier" },
+    "owner": { "$ref": "#/$defs/identifier" },
+    "value": { "$ref": "#/$defs/identifier" },
+    "diagnosticOrigin": { "enum": ["source-inspection", "editor", "compiler-receipt"] },
+    "receipt": { "$ref": "#/$defs/hash" },
+    "code": { "enum": ["E0382", "E0499", "E0502", "E0515", "E0597", "E0277", "NON_SEND", "STOP_ACK"] },
+    "evidenceRefs": { "$ref": "#/$defs/list", "maxItems": 17 },
+    "invariant": { "type": "string", "minLength": 1 },
+    "alternatives": { "$ref": "#/$defs/list", "minItems": 2, "uniqueItems": true },
+    "costs": { "type": "object", "minProperties": 2, "additionalProperties": { "type": "string" } },
+    "chosen": { "enum": ["borrow", "transfer", "independent-copy", "split", "snapshot-revalidate", "outer-owner", "owned-result", "local-owner", "reconcile", "receipt-lookup", "bound-api", "adapt-value"] },
+    "tradeoffs": { "$ref": "#/$defs/list" },
+    "assumptions": { "$ref": "#/$defs/list" },
+    "invalidationTriggers": { "$ref": "#/$defs/list" },
+    "stages": { "$ref": "#/$defs/list" },
+    "stopBeforePost": { "type": "string" },
+    "stopAwaitingAck": { "type": "string" }
+  },
+  "allOf": [
+    { "if": { "properties": { "diagnosticOrigin": { "const": "compiler-receipt" } } }, "then": { "required": ["receipt"] } },
+    { "if": { "properties": { "code": { "const": "STOP_ACK" } } }, "then": { "required": ["stages", "stopBeforePost", "stopAwaitingAck"] } }
+  ],
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "identifier": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,79}$" },
+    "list": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  }
+}

@@ -16,22 +16,30 @@ authoritative.
 
 ## Start every Rust task
 
-1. Inspect the nearest `AGENTS.md` or `CLAUDE.md`, the workspace manifests, and the
-   affected crate boundaries.
-2. Use `rust-router` first when available. Load only the specialized skills selected
-   by the task signals; do not repeatedly load overlapping baseline skills.
-3. Use `rust-best-practices` for general implementation and review,
-   `rust-async-patterns` for Tokio or concurrency work, and
-   `rust-mcp-server-generator` for Rust MCP server or transport work. Treat generator
-   versions as examples; pinned project SDKs and protocols win.
-4. Read [skill routing](references/skill-routing.md) only when choosing specialized
-   language, analysis, safety, or domain skills.
+1. Identify the actor, required outcome and applicable OpenSpec behavior. Read
+   the nearest project rules, manifests, lockfile and relevant crate boundaries.
+   Flag conflicts that affect safety, authority or observable behavior.
+2. Resolve names against the **installed** inventory. An available `rust-router`
+   may suggest specialists. Load the smallest set for this task. Use
+   `rust-best-practices` for general work, `rust-async-patterns` for Tokio
+   lifecycles or `rust-mcp-server-generator` for MCP transport. A simple Rust
+   service edit needs only general guidance unless the behavior warrants more.
+3. For missing or specialized capabilities, use the
+   [local routing table](references/skill-routing.md). Keep references relative
+   to the installed skill root. Do not infer sibling paths, install tools or
+   fetch replacements. Report a broken bundled reference with its name and
+   path. Block the affected claim if required evidence cannot be obtained.
+4. Bind conclusions to revision, toolchain, target, features, affected signatures
+   and the installed generation. If one changes, mark dependent records stale
+   and rebuild context from current sources before relying on it. List unresolved
+   assumptions and omitted inputs. Keep private data local.
 
 ## Command execution rule
 
-Batch implementation work and perform Cargo verification only after a meaningful set
-of production functionality is complete at a change or phase boundary. During
-implementation, use code inspection, rust-analyzer diagnostics, and static reasoning.
+Complete all production work for the adopted phase before authoring executable
+BDD steps. During implementation use code inspection, existing editor diagnostics
+and static reasoning. A request for an early Clippy run belongs in the packet
+proposal. It does not grant execution authority.
 Do not run unit tests or filtered function tests as completion evidence. Do not start
 background Cargo commands, watchers, repeated check loops, or concurrent commands
 against the same workspace or target directory.
@@ -51,6 +59,7 @@ collect its recommended checks as candidate packet entries; none runs before B4.
 
 ## Finish accurately
 
+Reject early or stale receipts as acceptance evidence. Preserve their history.
 Report the commands actually run, their results, checks intentionally deferred, and
 whether a broader workspace gate remains recommended. Never report a deferred check
 as passed.

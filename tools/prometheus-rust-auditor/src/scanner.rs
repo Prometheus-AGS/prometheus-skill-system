@@ -27,19 +27,19 @@ struct CargoMetadata {
 
 pub fn discover_workspace_crates(workspace_root: &Path) -> Result<Vec<CrateInfo>> {
     let output = Command::new("cargo")
-        .args(["metadata", "--format-version=1", "--no-deps"])
+        .args(["metadata", "--format-version=1", "--no-deps", "--frozen"])
         .current_dir(workspace_root)
         .output()
         .context("failed to run `cargo metadata`")?;
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        anyhow::bail!("cargo metadata failed: {stderr}");
+        anyhow::bail!("cargo metadata failed ({})", output.status);
     }
 
     let meta: CargoMetadata =
         serde_json::from_slice(&output.stdout).context("parsing cargo metadata output")?;
 
+    anyhow::ensure!(!meta.packages.is_empty(), "metadata has no packages");
     let crates = meta
         .packages
         .into_iter()

@@ -19,7 +19,7 @@ allowed-tools: Bash(cargo:*) Bash(rustc:*) Bash(rustfmt:*) Bash(clippy:*) Read W
 
 ## Prometheus execution policy
 
-Load this skill only for relevant Rust work. Finish the production implementation before testing; use meaningful integration scenarios at completed change or phase boundaries. Unit tests, snapshots, repeated compiler loops, and routine Clippy runs below are not required gates. User instructions and pinned project dependencies take precedence over all examples. Read only references relevant to the current task.
+Follow `prometheus-rust-workspace` and project pins. During B0–B3 use static reading and existing editor diagnostics only. Finish all phase production work before authoring BDD steps. Execute the adopted packet once at B4 and only the authorized affected entries and controls at B5. Commands in examples are candidates for that packet. Only behavior observed through the production entry point with real collaborators can qualify the result.
 
 # Rust Best Practices
 
@@ -27,7 +27,7 @@ Apply these guidelines when writing or reviewing Rust code. Based on Apollo Grap
 
 ## Best Practices Reference
 
-Before reviewing, familiarize yourself with Apollo's Rust best practices. Read ALL relevant chapters in the same turn in parallel. Reference these files when providing feedback:
+Select only the chapter relevant to the changed behavior. Apply project rules before adapting upstream examples.
 
 - [Chapter 1 - Coding Styles and Idioms](references/chapter_01.md): Borrowing vs cloning, Copy trait, Option/Result handling, iterators, comments, when to extract a function (duplication vs. wrong abstraction)
 - [Chapter 2 - Clippy and Linting](references/chapter_02.md): Clippy configuration, important lints, workspace lint setup
@@ -44,8 +44,8 @@ Before reviewing, familiarize yourself with Apollo's Rust best practices. Read A
 ### Borrowing & Ownership
 - Prefer `&T` over `.clone()` unless ownership transfer is required
 - Use `&str` over `String`, `&[T]` over `Vec<T>` in function parameters
-- Small `Copy` types (≤24 bytes) can be passed by value
-- Use `Cow<'_, T>` when ownership is ambiguous
+- Pass small `Copy` types by value when appropriate to the target and API
+- Use `Cow<'_, T>` when most callers borrow and only some need an owned value
 
 ### Error Handling
 - Return `Result<T, E>` for fallible operations; avoid `panic!` in production
@@ -54,26 +54,26 @@ Before reviewing, familiarize yourself with Apollo's Rust best practices. Read A
 - Prefer `?` operator over match chains for error propagation
 
 ### Performance
-- Always benchmark with `--release` flag
-- Run `cargo clippy -- -D clippy::perf` for performance hints
-- Avoid cloning in loops; use `.iter()` instead of `.into_iter()` for Copy types
-- Prefer iterators over manual loops; avoid intermediate `.collect()` calls
+- Match the shipping profile, target, features and representative workload.
+- Distinguish borrowing, moving, a deep copy and an `Arc` reference increment.
+- Preserve the original effect and count failures. Compare paired measurements
+  rather than assuming a particular allocator, lock or build setting wins.
 
 ### Linting
-Run regularly: `cargo clippy --all-targets --all-features --locked -- -D warnings`
+Treat Clippy findings as leads. Select the smallest project-approved profile
+in the adopted boundary packet. Keep conflicting features in separate profiles.
 
 Key lints to watch:
 - `redundant_clone` - unnecessary cloning
 - `large_enum_variant` - oversized variants (consider boxing)
 - `needless_collect` - premature collection
 
-Use `#[expect(clippy::lint)]` over `#[allow(...)]` with justification comment.
+Use scoped lint expectations with a documented reason when the pinned toolchain supports them.
 
 ### Testing
-- Name tests descriptively: `process_should_return_error_when_input_empty()`
-- One assertion per test when possible
-- Use doc tests (`///`) for public API examples
-- Consider `cargo insta` for snapshot testing generated output
+- Exercise the real public entry point and collaborators after production is complete.
+- Show a successful outcome, an expected refusal and a control that catches a false success.
+- Keep documentation examples and inherited test styles separate from acceptance evidence.
 
 ### Generics & Dispatch
 - Prefer generics (static dispatch) for performance-critical code
@@ -83,6 +83,7 @@ Use `#[expect(clippy::lint)]` over `#[allow(...)]` with justification comment.
 ### Type State Pattern
 Encode valid states in the type system to catch invalid operations at compile time:
 ```rust
+use std::marker::PhantomData;
 struct Connection<State> { /* ... */ _state: PhantomData<State> }
 struct Disconnected;
 struct Connected;

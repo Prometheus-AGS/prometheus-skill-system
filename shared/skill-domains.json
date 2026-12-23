@@ -199,7 +199,7 @@
         "validate-idea",
         "validate-skill"
       ],
-      "listingChars": 17565
+      "listingChars": 17271
     },
     {
       "id": "python",
@@ -278,11 +278,14 @@
         "prometheus-rust-auditor",
         "prometheus-rust-workspace",
         "rust-async-patterns",
+        "rust-behavioral-porting",
         "rust-best-practices",
+        "rust-context-builder",
+        "rust-diagnostic-reasoning",
         "rust-mcp-server-generator",
         "workspace-structure"
       ],
-      "listingChars": 4968
+      "listingChars": 5370
     },
     {
       "id": "sycophancy-correction",

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Prometheus Rust context v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "workspace", "revision", "packages", "targets", "toolchain", "features", "requirementIds", "symbols", "entryPoints", "sources", "omissions", "constraints", "digest"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "workspace": { "$ref": "#/$defs/key" },
+    "revision": { "type": "string", "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$" },
+    "toolchain": { "$ref": "#/$defs/key" },
+    "targets": { "$ref": "#/$defs/keys", "minItems": 1, "maxItems": 1 },
+    "features": { "$ref": "#/$defs/keys", "maxItems": 64 },
+    "requirementIds": { "$ref": "#/$defs/keys", "minItems": 1, "maxItems": 1 },
+    "symbols": { "$ref": "#/$defs/keys", "minItems": 1, "maxItems": 16 },
+    "packages": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "dependencies", "declaredFeatures"],
+        "properties": {
+          "path": { "$ref": "#/$defs/path" },
+          "name": { "$ref": "#/$defs/field" },
+          "edition": { "$ref": "#/$defs/field" },
+          "rust-version": { "$ref": "#/$defs/field" },
+          "dependencies": { "$ref": "#/$defs/names" },
+          "declaredFeatures": { "$ref": "#/$defs/names" }
+        }
+      }
+    },
+    "entryPoints": {
+      "type": "array", "maxItems": 3072,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "line", "column", "symbol", "kind"],
+        "properties": {
+          "path": { "$ref": "#/$defs/path" },
+          "line": { "$ref": "#/$defs/position" },
+          "column": { "$ref": "#/$defs/position" },
+          "symbol": { "$ref": "#/$defs/key" },
+          "kind": { "enum": ["declaration", "reference"] }
+        }
+      }
+    },
+    "sources": {
+      "type": "array", "minItems": 2, "maxItems": 48,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "sha256", "lines"],
+        "properties": {
+          "path": { "$ref": "#/$defs/path" },
+          "sha256": { "$ref": "#/$defs/hash" },
+          "lines": { "$ref": "#/$defs/position" }
+        }
+      }
+    },
+    "omissions": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["reason"],
+        "properties": {
+          "reason": { "enum": ["missing-symbol", "symbol-limit", "lockfile-not-supplied"] },
+          "path": { "$ref": "#/$defs/path" },
+          "symbol": { "$ref": "#/$defs/key" }
+        }
+      }
+    },
+    "constraints": { "type": "array", "items": { "type": "string" } },
+    "digest": { "$ref": "#/$defs/hash" }
+  },
+  "$defs": {
+    "key": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,79}$" },
+    "keys": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/key" } },
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "path": { "type": "string", "maxLength": 240, "pattern": "^([a-zA-Z0-9][a-zA-Z0-9_.+-]*/)*[a-zA-Z0-9][a-zA-Z0-9_.+-]*$" },
+    "position": { "type": "integer", "minimum": 1 },
+    "field": {
+      "type": "object", "additionalProperties": false, "required": ["value", "line"],
+      "properties": { "value": { "$ref": "#/$defs/key" }, "line": { "$ref": "#/$defs/position" } }
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "line"],
+        "properties": { "name": { "$ref": "#/$defs/key" }, "line": { "$ref": "#/$defs/position" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "source": "https://github.com/GQAdonis/freefall",
+  "revision": "67d375713405aab12cea4bc5eadab121d822af71",
+  "license": "MIT, Copyright (c) 2026 Freefall contributors",
+  "sha256": {
+    "clients/brain/lines/tests/fixtures/lines_cases.json": "eb5891e832c550a7fb0a96670acb83a9d803fe48436659c64a349572512ffe69",
+    "clients/brain/gate/tests/fixtures/gate_cases.json": "1728489bff66772775ee64f7023ba002338d4e2de5c6f3d9c350682764a5b449",
+    "clients/brain/gate/tests/pending_rust.json": "e8f65e8c1c64450436c34fa50f1205cbebf4a3217499c8dec161f93286001459",
+    "benchmarks/speed-baseline.json": "bd173884152b5788e14c6ac56d09dae0c1055894bc55a3fb9f100a1a18a9ae33",
+    "scripts/bench_speed.py": "2cad1304d699fc922bc92ad83d45d6b9151b064152612fba18f453fb4ca1cf2d",
+    "LICENSE": "88609e5af51d7179633b2f967375596b4d99dc9f3c58d713d3be57b23ba9d9ad"
+  },
+  "counts": { "lines": 20609, "sessions": 332, "rules": 11987, "pendingRules": 0, "pendingTexts": 0 },
+  "effects": {
+    "scroll": {
+      "status": { "outcome": "completed", "clarification": false, "plannerTurns": 0 },
+      "recorder": { "effects": ["scroll 640 360 0 360"], "before": {"scrolled": 0}, "after": {"scrolled": 1} }
+    },
+    "scroll-interrupted": {
+      "status": { "outcome": "stopped", "clarification": false, "plannerTurns": 0 },
+      "recorder": { "effects": [], "before": {"scrolled": 0}, "after": {"scrolled": 0} }
+    },
+    "scroll-target-changed": {
+      "status": { "outcome": "stopped", "clarification": false, "plannerTurns": 0 },
+      "recorder": { "effects": [], "before": {"scrolled": 0, "revision": 1}, "after": {"scrolled": 0, "revision": 2} }
+    },
+    "browser-find": {
+      "status": { "outcome": "completed", "clarification": false, "plannerTurns": 0 },
+      "recorder": { "effects": ["press cmd+f"], "before": {"target": "browser", "findOpen": false}, "after": {"target": "browser", "findOpen": true} }
+    },
+    "clarify": {
+      "status": { "outcome": "needs_input", "clarification": true, "plannerTurns": 1 },
+      "recorder": { "effects": [], "before": {"scrolled": 0}, "after": {"scrolled": 0} }
+    }
+  }
+}

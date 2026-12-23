@@ -1,0 +1,18 @@
+{
+  "change": "rust-scope",
+  "date": "2026-12-21",
+  "adoption": "PRS-03 budgets and controls adopted",
+  "owner": "Project owner",
+  "authority": "Owner adopted PRS-03 and authorized isolated B4 with one bounded B5 repair per failed phase. A separate owner decision allowed one direct auditor invocation after a local wrapper failure.",
+  "method": "OpenSpec and VLBV/BDD",
+  "scope": "December 21 Linux pilot. December 23 approval covers isolated Git branches and evidence comments. No promotion or installation.",
+  "implementationComplete": true,
+  "qualificationComplete": false,
+  "contractSha256": "d5c965c4737a8904fff232dbc5580598b2fcb4307034e1d757e9c7f20f4eb375",
+  "budgetSha256": "3a45a5d304129f080c42c4578b11063b5b9f1842e94c0cdc14f4d9a8208bddc0",
+  "boundary": "B4",
+  "authorizedAt": "2026-12-21T16:21:29.095620+00:00",
+  "repairAttemptsPerFailedPhase": 1,
+  "repairScope": "Only affected entries and controls. Preserve the original attempt.",
+  "sourceCoverage": "Consumer-specific source identities are retained in the private qualification record."
+}

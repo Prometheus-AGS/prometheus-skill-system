@@ -15,4 +15,4 @@ Use for Rust MCP server scaffolding or transport integration. Read the project's
 
 For scaffolding or concrete server examples, load [generator reference](references/generator.md) only when needed. Treat its versions and APIs as examples, checking them against the pinned SDK.
 
-Finish complete production functionality before testing. Use meaningful integration scenarios at completed change or phase boundaries. Unit tests, snapshots, routine Clippy runs, and repeated compiler loops in the reference are not required gates. User instructions and project pins take precedence.
+Follow `prometheus-rust-workspace` and project pins. During B0–B3 use static reading and existing editor diagnostics only. Finish all phase production work before authoring BDD steps. Execute the adopted packet once at B4 and only the authorized affected entries and controls at B5. Commands in examples are candidates for that packet. Only behavior observed through the production entry point with real collaborators can qualify the result.

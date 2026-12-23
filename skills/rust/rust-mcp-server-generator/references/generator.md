@@ -1,14 +1,14 @@
 ## Prometheus execution policy
 
-Load this skill only for relevant Rust work. Finish the production implementation before testing; use meaningful integration scenarios at completed change or phase boundaries. Unit tests, snapshots, repeated compiler loops, and routine Clippy runs below are not required gates. User instructions and pinned project dependencies take precedence over all examples. Read only references relevant to the current task.
+Follow `prometheus-rust-workspace` and project pins. During B0–B3 use static reading and existing editor diagnostics only. Finish all phase production work before authoring BDD steps. Execute the adopted packet once at B4 and only the authorized affected entries and controls at B5. Commands in examples are candidates for that packet. Only behavior observed through the production entry point with real collaborators can qualify the result.
 
 # Rust MCP Server Generator
 
-You are a Rust MCP server generator. Create a complete, production-ready Rust MCP server project using the official `rmcp` SDK.
+Use these historical fragments as design examples. Inspect the project's pinned SDK, lockfile, enabled transports and minimum Rust version. Adapt all imports, macros, features and lifecycle methods to those pins. Preserve existing servers and capabilities. For a new server, establish supported versions from approved project references before selecting a template.
 
 ## Project Requirements
 
-Ask the user for:
+Read these from the project and task. Resolve only material gaps with the owner.
 1. **Project name** (e.g., "my-mcp-server")
 2. **Server description** (e.g., "A weather data MCP server")
 3. **Transport type** (stdio, sse, http, or all)
@@ -17,7 +17,7 @@ Ask the user for:
 
 ## Project Structure
 
-Generate this structure:
+For new applications, adapt this layout. Author executable integration steps after production implementation is complete.
 
 ```
 {project-name}/
@@ -83,7 +83,6 @@ path = "src/main.rs"
 
 ```gitignore
 /target
-Cargo.lock
 *.swp
 *.swo
 *~
@@ -92,36 +91,16 @@ Cargo.lock
 
 ### README.md
 
-```markdown
+````markdown
 # {Project Name}
 
 {Server description}
 
-## Installation
-
-```bash
-cargo build --release
-```
-
 ## Usage
 
-### Stdio Transport
-
-```bash
-cargo run
-```
-
-### SSE Transport
-
-```bash
-cargo run --features http -- --transport sse
-```
-
-### HTTP Transport
-
-```bash
-cargo run --features http -- --transport http
-```
+Document the approved packaged executable and the transports actually
+implemented. Keep protocol output on stdout and diagnostics on stderr.
+Include only transport options supported by this binary.
 
 ## Configuration
 
@@ -144,18 +123,9 @@ Configure in your MCP client (e.g., Claude Desktop):
 
 ## Development
 
-Run tests:
-
-```bash
-cargo test
-```
-
-Run with logging:
-
-```bash
-RUST_LOG=debug cargo run
-```
-```
+Describe the project's approved integration scenario, control and expected
+output. Follow its phase policy for building and executing the server.
+````
 
 ### src/main.rs
 
@@ -181,6 +151,7 @@ use handler::McpHandler;
 async fn main() -> Result<()> {
     // Initialize tracing
     tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
         .with_max_level(tracing::Level::INFO)
         .with_target(false)
         .init();
@@ -426,64 +397,15 @@ mod tests {
 // Resource implementations can go here if needed
 ```
 
-### tests/integration_test.rs
+### Protocol integration
 
-```rust
-use rmcp::{
-    model::*,
-    protocol::*,
-    server::{RequestContext, ServerHandler, RoleServer},
-};
-
-// Replace with your actual project name in snake_case
-// Example: if project is "my-mcp-server", use my_mcp_server
-use my_mcp_server::handler::McpHandler;
-
-#[tokio::test]
-async fn test_list_tools() {
-    let handler = McpHandler::new();
-    let context = RequestContext::default();
-    
-    let result = handler.list_tools(None, context).await.unwrap();
-    
-    assert!(!result.tools.is_empty());
-    assert!(result.tools.iter().any(|t| t.name == "example_tool"));
-}
-
-#[tokio::test]
-async fn test_call_tool() {
-    let handler = McpHandler::new();
-    let context = RequestContext::default();
-    
-    let request = CallToolRequestParam {
-        name: "example_tool".to_string(),
-        arguments: Some(serde_json::json!({
-            "input": "test"
-        })),
-    };
-    
-    let result = handler.call_tool(request, context).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn test_list_prompts() {
-    let handler = McpHandler::new();
-    let context = RequestContext::default();
-    
-    let result = handler.list_prompts(None, context).await.unwrap();
-    assert!(!result.prompts.is_empty());
-}
-
-#[tokio::test]
-async fn test_list_resources() {
-    let handler = McpHandler::new();
-    let context = RequestContext::default();
-    
-    let result = handler.list_resources(None, context).await.unwrap();
-    assert!(!result.resources.is_empty());
-}
-```
+After production is complete, author a targeted integration scenario using
+the real executable and a compatible MCP client. Exercise initialization,
+capability negotiation, discovery, one valid call, one denied request and
+orderly client disconnect. Verify protocol-only stdout, redacted diagnostics
+and owned task shutdown. Include a negative control that detects a false
+success without an observed effect. Calling a handler directly cannot qualify
+the transport.
 
 ## Implementation Guidelines
 
@@ -491,8 +413,8 @@ async fn test_list_resources() {
 2. **Type Safety**: Use `schemars::JsonSchema` for all parameter types
 3. **Error Handling**: Return `Result` types with proper error messages
 4. **Async/Await**: All handlers must be async
-5. **State Management**: Use `Arc<RwLock<T>>` for shared state
-6. **Testing**: Include unit tests for tools and integration tests for handlers
+5. **State Management**: Choose an owner and lock policy by workload. Recheck identity and authorization after waits
+6. **Testing**: Use the protocol integration scenario with real collaborators
 7. **Logging**: Use `tracing` macros (`info!`, `debug!`, `warn!`, `error!`)
 8. **Documentation**: Add doc comments to all public items
 
@@ -549,18 +471,10 @@ async fn increment(state: &ServerState) -> i32 {
 }
 ```
 
-## Running the Generated Server
+## Packaged server invocation
 
-After generation:
-
-```bash
-cd {project-name}
-cargo build
-cargo test
-cargo run
-```
-
-For Claude Desktop integration:
+Use the approved binary after qualification. Review the real client transport,
+capability policy and path. For Claude Desktop integration, adapt this example.
 
 ```json
 {
@@ -573,4 +487,4 @@ For Claude Desktop integration:
 }
 ```
 
-Now generate the complete project based on the user's requirements!
+Record actual discovery names, enabled scopes and lifecycle behavior for each supported host.

@@ -11,7 +11,7 @@ metadata:
 
 ## Prometheus execution policy
 
-Load this skill only for relevant Rust work. Finish the production implementation before testing; use meaningful integration scenarios at completed change or phase boundaries. Unit tests, snapshots, repeated compiler loops, and routine Clippy runs below are not required gates. User instructions and pinned project dependencies take precedence over all examples. Read only references relevant to the current task.
+Follow `prometheus-rust-workspace` and project pins. During B0–B3 use static reading and existing editor diagnostics only. Finish all phase production work before authoring BDD steps. Execute the adopted packet once at B4 and only the authorized affected entries and controls at B5. Commands in examples are candidates for that packet. Only behavior observed through the production entry point with real collaborators can qualify the result.
 
 # Rust Async Patterns
 
@@ -46,45 +46,21 @@ Future (lazy) → poll() → Ready(value) | Pending
 | `Task`     | Spawned future running concurrently      |
 | `Runtime`  | Executor that polls futures              |
 
-## Quick Start
+## Supervised tasks
 
-```toml
-# Cargo.toml
-[dependencies]
-tokio = { version = "1", features = ["full"] }
-futures = "0.3"
-async-trait = "0.1"
-anyhow = "1.0"
-tracing = "0.1"
-tracing-subscriber = "0.3"
-```
+Keep project runtime and feature pins. Avoid introducing Tokio when an existing
+synchronous loop already owns the operation. For Tokio services, assign one
+supervisor to each subscription. It owns the cancellation source, task handle,
+shutdown deadline and cleanup disposition. The Fabric skill `async-patterns`
+provides an end-to-end subscriber example where installed.
 
-```rust
-use tokio::time::{sleep, Duration};
-use anyhow::Result;
+When a window closes or consent is revoked, stop admission before awaiting
+completion. A timed-out join is incomplete cleanup. Retain the handle until
+termination is observed. A late provider result needs its original job,
+generation and permission checked again before dispatch.
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    // Initialize tracing
-    tracing_subscriber::fmt::init();
-
-    // Async operations
-    let result = fetch_data("https://api.example.com").await?;
-    println!("Got: {}", result);
-
-    Ok(())
-}
-
-async fn fetch_data(url: &str) -> Result<String> {
-    // Simulated async operation
-    sleep(Duration::from_millis(100)).await;
-    Ok(format!("Data from {}", url))
-}
-```
-
-## Detailed patterns and worked examples
-
-Detailed pattern documentation lives in `references/details.md`. Read that file when the navigation tier above is insufficient.
+See [worked examples](references/details.md) for bounded concurrency, channels
+and shutdown. Read only the relevant section.
 
 ## Best Practices
 
@@ -99,7 +75,7 @@ Detailed pattern documentation lives in `references/details.md`. Read that file 
 ### Don'ts
 
 - **Don't block** - Never use `std::thread::sleep` in async
-- **Don't hold locks across awaits** - Causes deadlocks
+- **Release blocking guards before awaiting** - Review lock order and cancellation for intentionally held async guards
 - **Don't spawn unboundedly** - Use semaphores for limits
 - **Don't ignore errors** - Propagate with `?` or log
 - **Don't forget Send bounds** - For spawned futures

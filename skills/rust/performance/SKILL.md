@@ -2,173 +2,85 @@
 license: MIT
 name: performance
 description: >
-  Production-grade Rust performance primitives for Prometheus AGS projects. Covers
-  jemalloc global allocator, #[cold]/#[inline(never)] for error paths, MaybeUninit
-  for zero-cost initialization, std::mem::take for ownership without clone,
-  Arc placement discipline, parking_lot over std::sync, and SIMD-aware buffer
-  patterns. Apply when writing hot paths, server binaries, or inference-adjacent code.
+  Evaluate Rust performance changes against matched workloads, hardware and
+  behavioral evidence. Use for hot paths, memory retention, synchronization,
+  allocator selection, release profiles and latency claims. Defer performance
+  claims when measurements or the target profile are missing.
 language: rust
 metadata:
   version: '1.0.0'
   tags: "rust, patterns"
 ---
 
-# Performance Primitives — Rust
+# Rust performance decisions
 
-## Global Allocator: jemalloc
+Start with the user-visible result. Record the suspected cost, a no-change
+baseline, candidate, supported profile, budget and rollback trigger before
+measurement. Keep source, fixture and environment identities with each trial.
+Follow `prometheus-rust-workspace` for command authority. At B0–B3 inspect
+existing evidence only. New profiling and benchmark runs require a named
+entry in the B4 packet or an authorized affected B5 repair.
 
-Apply `tikv-jemallocator` at every binary entry point (`*-cli`, `*-cherry`, `*-mcp` binaries).
-Never apply in library crates. The allocator reduces fragmentation in long-running Tokio
-servers and improves inference-adjacent workloads significantly.
+## Select the right clock
 
-```rust
-// In crates/my-cli/src/main.rs (binary only)
-#[global_allocator]
-static ALLOC: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+| Claim | Observation required |
+|---|---|
+| Faster feedback | Time from the same user event to the first visible preview |
+| Faster execution | Time to the independently observed effect, separately from dispatch and acknowledgement |
+| Faster completion | Time to the verified final state, with failed and uncertain outcomes counted separately |
+| Lower runtime overhead | Equivalent protocol, queue, policy and verification work with artificial waits disabled |
+| Lower resource cost | CPU per successful task, idle and peak memory, retention, throughput and queue bounds for the stated process tree |
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> { /* ... */ }
-```
+Use a common validated clock or stay within a clock domain. Calculate an
+interval **per trial** before computing p50, p95 and maxima. Pair equivalent
+runs before calculating differences. Never subtract unrelated percentiles or
+add overlapping waits. Preserve raw samples, missing values and reasons,
+timeouts, failures and control results. Separate artificial provider latency,
+token pacing, render delays, authorization waits and actual runtime work.
 
-In `Cargo.toml` for the binary crate:
-```toml
-[dependencies]
-tikv-jemallocator = { workspace = true }
-```
+For example, a preview median moving from 2,435 to 2,030 ms is 405 ms earlier
+feedback. An action acknowledgement moving from 2,460 to 2,467 ms offers no
+evidence of faster effects. Neither observation establishes desktop performance
+on another host. A Linux parser benchmark cannot qualify an Apple Silicon app.
 
-## Error Path Isolation: `#[cold]` + `#[inline(never)]`
+## Compare one hypothesis at a time
 
-Move infrequent (error) code off the hot path. The processor's branch predictor and
-instruction cache work better when errors never appear in the hot path's instruction window.
+| Decision | Evidence to gather before adopting it |
+|---|---|
+| Allocator | Compare the project default and a supported candidate in the application binary. Include latency, peak and retained footprint, threads, startup, platform support and packaging. Do not impose a process-wide allocator from a library. |
+| Lock | Compare short synchronous sections, message passing or an async lock using measured contention and hold duration. Preserve poisoning, fairness and cancellation requirements. Release blocking guards before suspension. |
+| Release profile | Match the shipping target and features. Compare LTO, codegen units and stripping independently against the current profile. Include binary size, build cost and debugging needs. Preserve project pins and development profiles. |
+| Inlining and layout | Verify branch frequency and hot call sites first. Treat `#[cold]` and `#[inline(never)]` as hypotheses. A retry path may be common during recovery. |
+| Memory access | Compare a direct slice, iterator or chunked path. Handle tails explicitly and preserve bounds checks where the input contract requires them. |
 
-```rust
-// Error handling extracted from hot path
-#[cold]
-#[inline(never)]
-fn handle_kv_cache_miss(id: &SessionId) -> CacheEntry {
-    tracing::debug!(%id, "KV cache miss — allocating new entry");
-    CacheEntry::default()
-}
+## Choose ownership deliberately
 
-// Hot path — branch predictor learns this is rarely taken
-fn get_kv_entry(cache: &KvCache, id: &SessionId) -> CacheEntry {
-    if let Some(entry) = cache.get(id) {
-        return entry; // hot path: almost always taken
-    }
-    handle_kv_cache_miss(id) // cold: pushed out of I-cache
-}
-```
+Borrow for a scoped read. Move when the caller relinquishes ownership.
+`std::mem::take(&mut jobs)` replaces a vector with its default and transfers
+the old allocation. Use it only when an empty replacement is correct, including
+on cancellation. A clone of a vector of bytes copies its elements.
+`Arc::clone(&state)` increments the strong reference count and points to
+the same allocation. Account for atomic contention and prolonged retention.
+An independent snapshot can be justified when shared mutable state would
+change the observed revision.
 
-Apply `#[cold]` to: error constructors, logging helpers, fallback branches, retry paths.
-
-## Zero-Cost Initialization: `MaybeUninit`
-
-Use `MaybeUninit` for stack-allocated buffers that will be fully initialized before use.
-Avoids the zeroing cost of `[0u8; N]` on hot paths (e.g., SIMD buffer setup in TurboQuant).
-
-```rust
-use std::mem::MaybeUninit;
-
-// Stack-allocate a 256-byte FWHT buffer without zeroing
-let mut buf: [MaybeUninit<f32>; 256] = MaybeUninit::uninit_array();
-// SAFETY: We write every element before reading
-for (i, slot) in buf.iter_mut().enumerate() {
-    slot.write(input[i]);
-}
-// SAFETY: All elements written above
-let buf = unsafe { MaybeUninit::array_assume_init(buf) };
-```
-
-Only use with a `// SAFETY:` comment documenting the invariant.
-
-## Ownership Without Clone: `std::mem::take`
-
-Avoid cloning when you need to move a field out of a `&mut self`. Use `std::mem::take`
-to replace with the type's `Default` and take ownership of the original value.
+Prefer safe initialization compatible with the project's minimum Rust version.
+For Rust 1.63 or later, a fixed-size transform can use `std::array::from_fn`.
 
 ```rust
-// Avoids Vec::clone() on a potentially large job queue
-fn drain_queue(&mut self) -> Vec<Job> {
-    std::mem::take(&mut self.pending_jobs) // O(1) — just swaps the pointer
-}
-
-// Avoids String::clone() when building a response
-fn take_buffer(&mut self) -> String {
-    std::mem::take(&mut self.output_buffer)
+fn scale(input: &[f32; 256], factor: f32) -> [f32; 256] {
+    std::array::from_fn(|index| input[index] * factor)
 }
 ```
 
-## Arc Placement Discipline
+Do not introduce nightly APIs or unsafe initialization for speculative speed.
+Any unsafe alternative requires a measured reason and explicit initialization,
+ownership, panic and cleanup obligations.
 
-Only clone `Arc` at the call site where the clone will be moved into a new owner.
-Never clone `Arc` "just in case" or to avoid borrow checker friction.
+## Report the decision
 
-```rust
-// ✅ Correct — clone exactly where needed
-let state_for_task = Arc::clone(&state);
-tokio::spawn(async move { task(state_for_task).await });
-
-// ❌ Wrong — cloning before knowing if needed
-let state2 = Arc::clone(&state); // unnecessary if we only use it once
-if condition {
-    use_state(&state);
-} else {
-    drop(state2); // wasted allocation
-}
-```
-
-## parking_lot over std::sync
-
-`parking_lot::Mutex` and `parking_lot::RwLock` are always preferred over `std::sync`
-equivalents. They are faster, smaller, and do not poison on panic.
-
-```rust
-// ❌ Forbidden in Prometheus projects
-use std::sync::Mutex;
-
-// ✅ Required
-use parking_lot::Mutex;
-use parking_lot::RwLock;
-```
-
-In hot paths where the lock is briefly held and contention is low, `parking_lot::Mutex`
-outperforms `tokio::sync::Mutex` because it does not yield to the async executor.
-
-## Slice Patterns Over Index Arithmetic
-
-Prefer slice methods over manual index bounds checks. Use `split_at` and `chunks_exact`
-to eliminate bounds check overhead in SIMD-adjacent code.
-
-```rust
-// Process 8 f32s at a time — compiler can auto-vectorize
-fn apply_fwht(data: &mut [f32]) {
-    assert!(data.len() % 8 == 0, "length must be multiple of 8");
-    for chunk in data.chunks_exact_mut(8) {
-        // chunk.len() == 8 guaranteed — no bounds checks in this loop
-        let (a, b) = chunk.split_at_mut(4);
-        // process a and b...
-    }
-}
-```
-
-## Release Profile
-
-Always include in workspace `Cargo.toml`:
-
-```toml
-[profile.release]
-strip         = true   # Remove debug symbols from binary
-lto           = true   # Link-time optimization across crates
-codegen-units = 1      # Single codegen unit for maximum optimization
-```
-
-For `cargo build --release`, this produces the smallest, fastest binary.
-Do not use `codegen-units = 1` in development — it slows incremental compilation.
-
-## Forbidden Patterns
-
-- `#[allow(unused)]` on performance-critical code — all code paths should be used
-- `Vec::clone()` inside a hot loop — use `drain()`, `take()`, or arena allocation
-- `String::from(format!(...))` — just use `format!`
-- `collect::<Vec<_>>()` on an iterator you immediately consume — iterate directly
-- `std::sync::Mutex` — use `parking_lot::Mutex`
+Record baseline and candidate revision, target, toolchain, feature set,
+workload, repetitions, latency intervals, resource deltas, missing data and
+the effect oracle. Reject a faster path that weakens authorization, drops
+work or changes the expected result. Withhold a claim when the observed
+difference is below measurement resolution or the comparison is unmatched.

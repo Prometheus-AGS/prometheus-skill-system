@@ -45,9 +45,9 @@ fn load_config(path: &Path) -> Result<Config> {
 
 ## Error Path Annotation with `#[cold]`
 
-Mark error paths `#[cold]` and `#[inline(never)]` to push them out of the hot path
-and improve instruction cache behavior. This is especially important in server code
-where errors are rare but the hot path runs millions of times.
+Use `#[cold]` and `#[inline(never)]` only after matched measurements show the
+path is rare and moving it improves the adopted workload. Evaluate frequent
+retry and recovery separately. Keep the default behavior without evidence.
 
 ```rust
 #[cold]

@@ -1,188 +1,107 @@
-// Integration tests for individual phase outputs via the CLI.
-// These tests verify what each phase actually emits rather than testing the
-// phase functions directly (which would require constructing AppContext).
+//! PRS-A01 and PRS-E01. Check the aggregate, explicit workflow action and
+//! failure paths at their process and filesystem boundaries.
+mod common;
 
-use assert_cmd::Command;
+use common::{auditor, fixture};
+use serde_json::{json, Value};
 use std::fs;
+use tempfile::TempDir;
 
-fn auditor() -> Command {
-    Command::cargo_bin("prometheus-rust-auditor").unwrap()
+fn report(root: &TempDir, args: &[&str], code: i32) -> Value {
+    let output = auditor(root).args(["--format", "json"]).args(args).output().unwrap();
+    assert_eq!(output.status.code(), Some(code), "{}", String::from_utf8_lossy(&output.stdout));
+    let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(doc["exit_code"], code);
+    doc
 }
 
-fn json_output(args: &[&str]) -> serde_json::Value {
-    let output = auditor()
-        .args(args)
-        .output()
-        .expect("auditor must run");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    serde_json::from_str(&stdout)
-        .unwrap_or_else(|e| panic!("phase output must be valid JSON. error={e}\nstdout={stdout}"))
-}
-
-// ── enforce phase ────────────────────────────────────────────────────────────
+const WORKFLOW: &str = ".github/workflows/rust-audit.yml";
 
 #[test]
-fn enforce_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "enforce"]);
-    assert_eq!(v["phase"], "enforce");
-}
-
-#[test]
-fn enforce_phase_findings_have_required_fields() {
-    let v = json_output(&["--format", "json", "enforce"]);
-    for finding in v["findings"].as_array().unwrap() {
-        assert!(finding.get("severity").is_some(), "finding must have severity");
-        assert!(finding.get("crate_name").is_some(), "finding must have crate_name");
-        assert!(finding.get("message").is_some(), "finding must have message");
-    }
-}
-
-// ── format phase ─────────────────────────────────────────────────────────────
-
-#[test]
-fn format_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "format"]);
-    assert_eq!(v["phase"], "format");
-}
-
-#[test]
-fn format_phase_high_finding_when_fmt_fails() {
-    let v = json_output(&["--format", "json", "format"]);
-    for finding in v["findings"].as_array().unwrap() {
-        // If there are findings, they must be High severity
-        assert_eq!(finding["severity"], "high", "format findings must be severity 'high'");
-    }
-}
-
-// ── deps phase ────────────────────────────────────────────────────────────────
-
-#[test]
-fn deps_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "deps"]);
-    assert_eq!(v["phase"], "deps");
-}
-
-#[test]
-fn deps_phase_tool_skip_is_info_severity() {
-    let v = json_output(&["--format", "json", "deps"]);
-    for finding in v["findings"].as_array().unwrap() {
-        let sev = finding["severity"].as_str().unwrap();
-        // Skipped-tool findings must be Info, not High/Critical
-        if finding["message"].as_str().unwrap_or("").contains("not installed") {
-            assert_eq!(sev, "info", "tool-skip finding must be 'info' severity");
+fn aggregate_preserves_workspace_and_retains_findings_when_coverage_is_incomplete() {
+    let root = fixture();
+    let path = root.path();
+    fs::write(path.join("src/main.rs"), "fn main(  ) {   }\n").unwrap();
+    let expected = json!(["enforce", "format", "cargo-deny", "cargo-audit", "inventory", "partition"]);
+    for existing in [false, true] {
+        let mut watched = vec!["Cargo.toml", "Cargo.lock", "src/main.rs"];
+        if existing {
+            fs::create_dir_all(path.join(".github/workflows")).unwrap();
+            fs::write(path.join(WORKFLOW), "name: user-owned\n").unwrap();
+            watched.push(WORKFLOW);
         }
+        let read = || watched.iter().map(|p| fs::read(path.join(p)).unwrap()).collect::<Vec<_>>();
+        let before = read();
+        let v = report(&root, &["audit"], 2);
+        assert_eq!(v["phase"], "audit");
+        let coverage = &v["coverage"];
+        assert_eq!(coverage["requested"], expected);
+        assert!(coverage["unavailable"]["partition"].is_string());
+        let done = coverage["completed"].as_array().unwrap();
+        assert!(done.contains(&json!("format")));
+        assert!(done.contains(&json!("inventory")));
+        for check in expected.as_array().unwrap() {
+            assert_ne!(done.contains(check), coverage["unavailable"][check.as_str().unwrap()].is_string());
+        }
+        assert!(v["findings"].as_array().unwrap().iter().any(|f| f["phase"] == "format"));
+        assert_eq!(before, read());
+        assert_eq!(path.join(".github").exists(), existing);
     }
 }
 
-// ── inventory phase ───────────────────────────────────────────────────────────
-
 #[test]
-fn inventory_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "inventory"]);
-    assert_eq!(v["phase"], "inventory");
-}
-
-#[test]
-fn inventory_phase_exits_zero_with_empty_findings() {
-    // Inventory always produces no findings on a valid workspace
-    let output = auditor()
-        .args(["--format", "json", "inventory"])
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "inventory must exit 0 on a valid workspace");
-    let v: serde_json::Value = serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).unwrap();
-    assert_eq!(v["findings"].as_array().unwrap().len(), 0, "inventory must have no findings");
-}
-
-// ── partition phase ───────────────────────────────────────────────────────────
-
-#[test]
-fn partition_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "partition"]);
-    assert_eq!(v["phase"], "partition");
-}
-
-#[test]
-fn partition_phase_emits_one_finding_per_partition() {
-    let v = json_output(&["--format", "json", "partition"]);
-    // Default config has 6 partitions; each gets one Info finding
-    let findings = v["findings"].as_array().unwrap();
-    assert_eq!(findings.len(), 6, "default config has 6 partitions → 6 partition findings");
-}
-
-#[test]
-fn partition_phase_findings_are_info_severity() {
-    let v = json_output(&["--format", "json", "partition"]);
-    for finding in v["findings"].as_array().unwrap() {
-        assert_eq!(finding["severity"], "info", "partition findings must be 'info' severity");
+fn preview_is_read_only_and_explicit_workflow_creation_never_overwrites() {
+    let root = fixture();
+    let dest = root.path().join(WORKFLOW);
+    for args in [&["ci"][..], &["ci", "--preview"][..]] {
+        let preview = report(&root, args, 0);
+        assert_eq!(preview["phase"], "ci");
+        let message = preview["findings"][0]["message"].as_str().unwrap();
+        assert!(message.contains(WORKFLOW));
+        assert!(message.contains("workflow_dispatch"));
+        assert!(!root.path().join(".github").exists());
     }
-}
-
-// ── ci phase ─────────────────────────────────────────────────────────────────
-
-#[test]
-fn ci_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "ci"]);
-    assert_eq!(v["phase"], "ci");
-}
-
-#[test]
-fn ci_phase_generates_workflow_file() {
-    // Run CI phase and verify the file was created
-    auditor()
-        .args(["--format", "json", "ci"])
-        .assert()
-        .success();
-
-    let workflow = std::path::Path::new(".github/workflows/rust-audit.yml");
-    assert!(workflow.exists(), ".github/workflows/rust-audit.yml must be created by ci phase");
-
-    let content = fs::read_to_string(workflow).unwrap();
-    assert!(content.contains("cargo clippy"), "workflow must contain clippy step");
-    assert!(content.contains("cargo fmt"), "workflow must contain fmt step");
-    assert!(content.contains("cargo test"), "workflow must contain test step");
+    report(&root, &["ci", "--write"], 0);
+    let contents = fs::read_to_string(&dest).unwrap();
+    for action in ["cargo clippy", "cargo fmt", "cargo test"] {
+        assert!(contents.contains(action));
+    }
+    fs::write(&dest, "operator bytes").unwrap();
+    let conflict = report(&root, &["ci", "--write"], 2);
+    assert!(conflict["coverage"]["unavailable"]["ci"].is_string());
+    assert_eq!(fs::read_to_string(dest).unwrap(), "operator bytes");
 }
 
 #[test]
-fn ci_phase_finding_message_mentions_workflow_path() {
-    let v = json_output(&["--format", "json", "ci"]);
-    let findings = v["findings"].as_array().unwrap();
-    assert!(!findings.is_empty(), "ci phase must emit at least one finding");
-    let msg = findings[0]["message"].as_str().unwrap();
-    assert!(msg.contains("rust-audit.yml"), "ci finding must mention the workflow filename");
+fn failed_real_children_and_missing_lockfile_are_unavailable() {
+    let root = fixture();
+    fs::remove_file(root.path().join("Cargo.lock")).unwrap();
+    let deps = report(&root, &["deps"], 2);
+    assert_eq!(deps["coverage"]["requested"], json!(["cargo-deny","cargo-audit"]));
+    assert_eq!(deps["coverage"]["unavailable"].as_object().unwrap().len(), 2);
+    fs::write(root.path().join("Cargo.toml"), "[invalid").unwrap();
+    for phase in ["inventory", "enforce", "format"] {
+        let v = report(&root, &[phase], 2);
+        assert!(v["coverage"]["unavailable"][phase].is_string());
+    }
+    assert!(!root.path().join("Cargo.lock").exists());
 }
 
-// ── autonomous phase ──────────────────────────────────────────────────────────
-
+#[cfg(unix)]
 #[test]
-fn autonomous_phase_reports_correct_phase_name() {
-    let v = json_output(&["--format", "json", "autonomous"]);
-    assert_eq!(v["phase"], "autonomous");
-}
-
-#[test]
-fn autonomous_phase_emits_stub_finding() {
-    let v = json_output(&["--format", "json", "autonomous"]);
-    let findings = v["findings"].as_array().unwrap();
-    assert_eq!(findings.len(), 1, "autonomous stub must emit exactly one finding");
-    assert_eq!(findings[0]["severity"], "info");
-    assert!(
-        findings[0]["message"].as_str().unwrap().contains("not yet implemented"),
-        "autonomous finding must indicate stub status"
-    );
-}
-
-// ── audit (full pipeline) ─────────────────────────────────────────────────────
-
-#[test]
-fn audit_runs_without_exit_code_2() {
-    let output = auditor()
-        .args(["--format", "text", "audit"])
-        .output()
-        .unwrap();
-    assert_ne!(
-        output.status.code(),
-        Some(2),
-        "full audit must never exit with code 2 (tool error)"
-    );
+fn zero_exit_with_corrupted_or_incomplete_stream_cannot_override_missing_evidence() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = fixture();
+    // Supplemental fault injection at the Cargo process boundary, after the
+    // independent real-workspace cases. Never modify the host's toolchain.
+    let cargo = root.path().join("cargo");
+    for data in ["malformed", r#"{"reason":"build-finished","success":true}"#] {
+        fs::write(&cargo, format!("#!/bin/sh\nprintf '%s\\n' '{data}'\nexit 0\n")).unwrap();
+        fs::set_permissions(&cargo, fs::Permissions::from_mode(0o700)).unwrap();
+        let out = auditor(&root).env("PATH", root.path()).args(["--format", "json", "enforce"]).output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let why = v["coverage"]["unavailable"]["enforce"].as_str().unwrap();
+        assert!(why.contains("invalid Clippy JSON") || why.contains("incomplete Clippy stream"));
+    }
 }

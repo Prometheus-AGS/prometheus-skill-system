@@ -1,6 +1,6 @@
 # Chapter 2 - Clippy and Linting Discipline
 
-Be sure to have `cargo clippy` installed with your rust compiler, run `cargo clippy -V` in your terminal for a rust project and you should get something like this `clippy 0.1.86 (05f9846f89 2025-03-31)`. If terminal fails to show a clippy version, please run the following code `rustup update && rustup component add clippy`.
+Use the project's pinned toolchain and [Clippy guidance](../SKILL.md). A missing required component blocks that check. Do not update or install tooling implicitly.
 
 Clippy documentation can be found [here](https://doc.rust-lang.org/clippy/usage.html).
 
@@ -13,28 +13,20 @@ Rust compiler is a powerful tool that catches many mistakes. However, some more 
 * Potential bugs.
 * Non-idiomatic Rust.
 
-## 2.2 Always run `cargo clippy`
+## 2.2 Select a lint profile at the phase boundary
 
-Add the following to your daily workflow:
+Read existing diagnostics during B0–B3. For an authorized B4 packet or B5
+repair, adapt this example to the actual crate, target and approved lint policy.
 
 ```shell
-$ cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo clippy --locked -p <package> --lib -- -D warnings
 ```
 
-* `--all-targets`: checks library, tests, benches and examples.
-* `--all-features`: checks code for all features enabled, auto solves conflicting features.
-* `--locked`: Requires `Cargo.lock` to be up-to-date, can be solved with `$ cargo update`.
-* `-D warnings`: treats warnings as errors
-
-Potential additions elements to add:
-
-* `-- -W clippy::pedantic`: lints which are rather strict or have occasional false positives.
-* `-- -W clippy::nursery`: Optionally can be added to check for new lints that are still under development.
-* ❗ Add this to your Makefile, Justfile, xtask or CI Pipeline.
-
-> Example at ApolloGraphQL
->
-> In the `Router` project there is a `xtask` configured for linting that can be executed with `cargo xtask lint`. 
+Use a binary target for a binary-only project. Use `--all-targets` only for
+an adopted broader check. `--all-features` can enable incompatible features.
+Preserve the lockfile and report mismatches. Do not add pre-edit hooks, CI
+checks or automatic dependency upgrades. A clean lint result alone cannot
+establish behavioral correctness.
 
 ## 2.3 Important Clippy Lints to Respect
 

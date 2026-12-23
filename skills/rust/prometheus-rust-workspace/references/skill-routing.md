@@ -1,7 +1,25 @@
 # Rust skill routing
 
-Use `rust-router` first when it is available. Select the minimum relevant set and do
-not repeatedly load overlapping baseline skills.
+Resolve skill names through the installed catalog, including flattened profiles.
+Use `rust-router` when present. The specialist names below are candidates, never
+proof of installation. Select one primary skill per concern. When a specialist
+is missing, use the following local guidance and label the fallback. Do not
+silently substitute static advice for a required analyzer or install a dependency.
+
+| Task | Preferred when present | Local fallback |
+|---|---|---|
+| Small service change | `rust-best-practices` | Read the public entry point, callers, error types and project rules. Preserve expected results and refusals. |
+| Multi-crate scope | `rust-context-builder` | Trace manifests, features, lockfile, symbols and public boundaries. Cite the revision and distinguish inferred from observed facts. |
+| Borrow or lifetime error | `rust-diagnostic-reasoning` | Identify the owner, conflicting uses and release point. Compare a shorter borrow with moving ownership before cloning or locking. |
+| Worker shutdown | `rust-async-patterns` or `async-patterns` for a Fabric subscriber | Trace admission, task owner, cancellation signal, join and cleanup deadline. Record incomplete cleanup. |
+| MCP integration | `rust-mcp-server-generator` | Follow the existing server's pinned SDK, tool schema, permissions, lifecycle and transport. |
+| Performance | `performance` | Pin a workload and baseline. Separate preview, receipt and observed effect. Defer comparative claims without paired evidence. |
+| Port or compatibility change | `rust-behavioral-porting` | Compare intended effects and final state against frozen fixtures. Keep known defects and approved differences separate. |
+| Unsafe or native code | `unsafe-checker` | Identify who establishes each precondition and who cleans up on all exits. Keep unproved obligations visible. |
+
+For a missing optional skill, continue only within this documented scope. For
+a broken required reference, report the missing path and withhold that claim.
+During handoff carry the selected route, assumptions and phase authority forward.
 
 ## Baseline
 
@@ -67,9 +85,8 @@ not repeatedly load overlapping baseline skills.
 Use `unsafe-checker` for unsafe blocks, functions, traits, or impls; raw pointers;
 manual `Send` or `Sync`; FFI; `MaybeUninit`; `ManuallyDrop`; unions; transmutation;
 custom allocation; pinning or self-references; or lock-free structures. Document each
-safety invariant. Collect appropriate Miri, sanitizer, fuzzing, or Loom checks, then
-run them at the next applicable phase or safety boundary. A skill review is not a
-soundness proof.
+safety invariant. Collect relevant Miri, sanitizer, fuzzing or Loom checks as
+optional packet entries. Record what each can establish and any remaining gaps.
 
 ## Domain skills
 
@@ -88,5 +105,6 @@ soundness proof.
   memory-intensive workloads.
 
 When routing to a testing, review, performance, safety, or verification skill,
-collect its recommended checks but defer execution until the next phase boundary
-unless an immediate check is necessary to unblock implementation.
+collect its recommended checks for the [phase packet](phase-gated-verification.md).
+During B0–B3, record unresolved blockers and continue independent work. Execute
+only the adopted packet at B4 and authorized affected entries at B5.

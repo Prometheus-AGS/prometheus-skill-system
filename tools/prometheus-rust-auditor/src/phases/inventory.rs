@@ -1,29 +1,10 @@
 use crate::AppContext;
 use anyhow::Result;
-use prometheus_rust_auditor::reporter::{Finding, Report, Severity};
 use prometheus_rust_auditor::scanner::{assign_partitions, discover_workspace_crates};
 use std::collections::BTreeMap;
 
-pub fn run(ctx: &AppContext) -> Result<i32> {
-    let crates = match discover_workspace_crates(&ctx.config.workspace.path) {
-        Ok(c) => c,
-        Err(e) => {
-            let report = Report {
-                phase: "inventory".into(),
-                findings: vec![Finding {
-                    severity: Severity::High,
-                    phase: "inventory".into(),
-                    crate_name: "workspace".into(),
-                    message: format!("cargo metadata failed: {e}"),
-                    file: None,
-                    line: None,
-                }],
-            };
-            report.print(&ctx.format);
-            return Ok(report.exit_code());
-        }
-    };
-
+pub fn run(ctx: &AppContext) -> Result<()> {
+    let crates = discover_workspace_crates(&ctx.config.workspace.path)?;
     let assigned = assign_partitions(&crates, &ctx.config.workspace.partitions);
 
     if ctx.verbose {
@@ -37,7 +18,5 @@ pub fn run(ctx: &AppContext) -> Result<i32> {
         }
     }
 
-    let report = Report { phase: "inventory".into(), findings: vec![] };
-    report.print(&ctx.format);
-    Ok(report.exit_code())
+    Ok(())
 }

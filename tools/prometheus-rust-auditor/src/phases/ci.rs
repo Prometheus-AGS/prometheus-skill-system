@@ -1,15 +1,13 @@
 use crate::AppContext;
-use anyhow::{Context as _, Result};
-use prometheus_rust_auditor::reporter::{Finding, Report, Severity};
+use anyhow::{ensure, Context as _, Result};
+use prometheus_rust_auditor::reporter::{Finding, Severity};
 use std::fs;
+use std::io::Write as _;
 
 const WORKFLOW_YAML: &str = r#"name: Rust Audit
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 jobs:
   audit:
@@ -32,26 +30,35 @@ jobs:
         run: cargo test --workspace
 "#;
 
-pub fn run(ctx: &AppContext) -> Result<i32> {
-    let workflows_dir = ctx.config.workspace.path.join(".github/workflows");
-    fs::create_dir_all(&workflows_dir)
-        .with_context(|| format!("creating {}", workflows_dir.display()))?;
-
-    let workflow_path = workflows_dir.join("rust-audit.yml");
-    fs::write(&workflow_path, WORKFLOW_YAML)
-        .with_context(|| format!("writing {}", workflow_path.display()))?;
-
-    let report = Report {
-        phase: "ci".into(),
-        findings: vec![Finding {
-            severity: Severity::Info,
-            phase: "ci".into(),
-            crate_name: "workspace".into(),
-            message: "generated .github/workflows/rust-audit.yml".into(),
-            file: Some(workflow_path.to_string_lossy().into_owned()),
-            line: None,
-        }],
+pub fn run(ctx: &AppContext, findings: &mut Vec<Finding>, write: bool) -> Result<()> {
+    const DEST: &str = ".github/workflows/rust-audit.yml";
+    let message = if write {
+        let mut dir = ctx.config.workspace.path.canonicalize()?;
+        ensure!(dir.is_dir(), "workspace is not a directory");
+        for name in [".github", "workflows"] {
+            dir.push(name);
+            match fs::create_dir(&dir) {
+                Ok(()) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                    ensure!(
+                        fs::symlink_metadata(&dir)?.file_type().is_dir(),
+                        "workflow parent must be a real directory"
+                    );
+                }
+                Err(err) => return Err(err.into()),
+            }
+        }
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(dir.join("rust-audit.yml"))
+            .context("cannot create workflow, existing files are preserved")?;
+        file.write_all(WORKFLOW_YAML.as_bytes())?;
+        file.sync_all()?;
+        format!("created {DEST}")
+    } else {
+        format!("preview {DEST}\n{WORKFLOW_YAML}")
     };
-    report.print(&ctx.format);
-    Ok(0)
+    findings.push(Finding::workspace("ci", Severity::Info, message));
+    Ok(())
 }

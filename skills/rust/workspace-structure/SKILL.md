@@ -2,8 +2,8 @@
 license: MIT
 name: workspace-structure
 description: >
-  Canonical Rust workspace layout for Prometheus AGS multi-crate projects. Enforces
-  resolver=2, workspace-level dependency versions, domain-driven crate separation
+  Canonical Rust workspace layout for Prometheus AGS multi-crate projects. Covers
+  resolver selection, workspace-level dependency versions, domain-driven crate separation
   (*-core / *-store / *-librarian / *-mcp / *-cli), feature flag discipline, and
   release profile settings. Use when scaffolding any new Prometheus Rust workspace.
 language: rust
@@ -22,7 +22,7 @@ Crates are separated by concern, not by layer.
 ```
 my-project/
 ├── Cargo.toml              ← workspace manifest
-├── Cargo.lock              ← always committed (application); gitignored (library-only)
+├── Cargo.lock              ← commit for applications, preserve library policy
 ├── CLAUDE.md               ← agent development guide
 ├── README.md
 ├── .env.example
@@ -48,7 +48,7 @@ the dependency graph. All other crates may depend on `*-core`.
 ```toml
 [workspace]
 members  = ["crates/my-core", "crates/my-store", "crates/my-librarian", "crates/my-mcp", "crates/my-cli"]
-resolver = "2"  # Always resolver=2 for feature unification correctness
+resolver = "2"  # Example for this 2021 workspace. Preserve project pins.
 
 [workspace.package]
 version    = "0.1.0"
@@ -76,11 +76,11 @@ my-store     = { path = "crates/my-store" }
 my-librarian = { path = "crates/my-librarian" }
 my-mcp       = { path = "crates/my-mcp" }
 
-[profile.release]
-strip         = true
-lto           = true
-codegen-units = 1
 ```
+
+Keep the current release settings. Evaluate stripping, LTO and codegen
+units against the actual shipping target, diagnostics requirements, binary
+size and matched measurements before selecting overrides.
 
 ## Crate Cargo.toml Pattern
 
@@ -139,12 +139,12 @@ has a layering problem — introduce a trait in `*-core` and implement it in a s
 ## Git and Cargo.lock
 
 - **Application workspaces** (has a binary): commit `Cargo.lock`
-- **Library-only workspaces**: gitignore `Cargo.lock`, but check it in for reproducible CI
+- **Library-only workspaces**: follow the repository’s existing lockfile policy
 
 ## Forbidden Patterns
 
 - Version strings in crate `[dependencies]` when dep is declared at workspace level
-- `resolver = "1"` — always use `resolver = "2"`
+- Overwriting the workspace resolver from a template. Preserve the supported edition and toolchain, including resolver 3 in Rust 2024 projects.
 - Circular workspace crate dependencies
 - `*-core` depending on any other workspace crate
 - Feature flags that are always enabled (just add the dep unconditionally)

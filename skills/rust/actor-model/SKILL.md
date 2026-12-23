@@ -109,43 +109,33 @@ impl LibrarianActor {
 ## Spawning the Actor
 
 ```rust
-// 4. Spawn and return the handle
+// 4. Return both the client and the supervisor-owned worker
 pub fn spawn_librarian(
     store: MarkdownStore,
     model_router: ModelRouter,
     event_tx: tokio::sync::broadcast::Sender<LibrarianEvent>,
     buffer: usize,
-) -> LibrarianHandle {
+) -> (LibrarianHandle, tokio::task::JoinHandle<()>) {
     let (tx, rx) = mpsc::channel(buffer);
     let actor = LibrarianActor { store, model_router, event_tx };
-    tokio::spawn(actor.run(rx));
-    LibrarianHandle { tx }
+    let worker = tokio::spawn(actor.run(rx));
+    (LibrarianHandle { tx }, worker)
 }
 ```
 
 ## Supervision Pattern
 
-For actors that must restart on failure, use a supervision loop:
+Keep the join handle in the application supervisor. The mailbox shutdown
+message requests graceful draining. Bound the enqueue and join waits and
+observe actual task termination. If either wait expires, report incomplete
+cleanup, retain the worker handle and follow the project’s cancellation
+policy. For emergency stop use an independent revocation signal that cannot
+queue behind provider work.
 
-```rust
-pub async fn supervise_librarian(
-    make_actor: impl Fn() -> LibrarianActor + Send + 'static,
-    tx: mpsc::Sender<LibrarianMessage>,
-    mut rx: mpsc::Receiver<LibrarianMessage>,
-) {
-    loop {
-        let actor = make_actor();
-        let result = tokio::spawn(actor.run_until_panic(/* ... */)).await;
-        match result {
-            Ok(()) => break, // clean shutdown
-            Err(e) => {
-                tracing::error!(error = ?e, "actor panicked, restarting in 1s");
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
-        }
-    }
-}
-```
+On a failed join distinguish panic from cancellation. Only restart within
+an approved budget, after revoking the prior generation and reconciling
+uncertain effects. Never replay an acknowledged or potentially posted action
+because a worker disappeared.
 
 ## When to Use Actor vs Arc<RwLock<T>>
 

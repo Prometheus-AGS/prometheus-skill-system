@@ -1,5 +1,9 @@
 # Chapter 5 - Automated Testing
 
+> This chapter describes upstream conventions for reading existing tests. Follow
+> the [parent skill](../SKILL.md) for delivery. Rules for production-first,
+> integration-only BDD and the B4/B5 packet take precedence over the examples.
+
 > Tests are not just for correctness. They are the first place people look to understand how your code works.
 
 * Tests in rust are declared with the attribute macro `#[test]`. Most code editors can compile and run the functions declared under the macro individually or blocks of them.

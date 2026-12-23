@@ -1,0 +1,272 @@
+{
+  "date": "2026-12-23",
+  "profile": {
+    "target": "x86_64-unknown-linux-gnu",
+    "rust": "1.100.1",
+    "node": "24.24.0",
+    "openspec": "2.3.0",
+    "model": null,
+    "policy": "Isolated Linux. No model API, native input, release, or installed profile changes."
+  },
+  "scope": "Branch staging only. Issue-level release acceptance withheld.",
+  "base": "f3bd21cbf777ab793023c47aba8b21c361ebb1a7",
+  "testedSourceTree": "4db353960531869e1dccbdb0d84b2cde7e8f6750",
+  "contractSHA256": "d5c965c4737a8904fff232dbc5580598b2fcb4307034e1d757e9c7f20f4eb375",
+  "openspec": [
+    "Change 'rust-audit-integrity' is valid",
+    "Change 'rust-context-diagnostics' is valid",
+    "Change 'rust-guidance' is valid",
+    "Change 'rust-porting' is valid",
+    "Change 'rust-scope' is valid"
+  ],
+  "projection": {
+    "initial": {
+      "A": "install-plugin-generation: skill inventory root is unavailable: skills/imported/artifact-refiner/skills",
+      "B": "install-plugin-generation: skill inventory root is unavailable: skills/imported/artifact-refiner/skills"
+    },
+    "dependentEffects": "FAILED before comparison because the installed comparator was unavailable. Preserved the original recording and status pair.",
+    "repair": "Populate exact pinned imports for both arms. One projection retry. Never rerun the recorded service scenario for comparator recovery.",
+    "gitlinks": [
+      "7e4f46ad74009054279a637dfba5acbc6b0588a7",
+      "ae094fa8dd67f6d032c3d92d0b2ca5a0b0f74020",
+      "bc348fffb4b622c142c1082b281dd2f44b74d37b"
+    ],
+    "armA": {
+      "generation": "b4ec489aeed9dde9013e7d5fd6a600e6cf4e51dd260fd0d414bf22ff30421d00",
+      "names": [
+        "actor-model",
+        "async-patterns",
+        "axum-patterns",
+        "error-handling",
+        "karpathy-tokenizer",
+        "librefang-wasm-skill",
+        "mcp-server",
+        "performance",
+        "prometheus-rust-auditor",
+        "prometheus-rust-workspace",
+        "rust-async-patterns",
+        "rust-best-practices",
+        "rust-mcp-server-generator",
+        "workspace-structure"
+      ]
+    },
+    "armB": {
+      "generation": "db5393b2743a4345da88a895e30acd962db5e0467091539d3ef2d20e3ba0ab3b",
+      "names": [
+        "actor-model",
+        "async-patterns",
+        "axum-patterns",
+        "error-handling",
+        "karpathy-tokenizer",
+        "librefang-wasm-skill",
+        "mcp-server",
+        "performance",
+        "prometheus-rust-auditor",
+        "prometheus-rust-workspace",
+        "rust-async-patterns",
+        "rust-behavioral-porting",
+        "rust-best-practices",
+        "rust-context-builder",
+        "rust-diagnostic-reasoning",
+        "rust-mcp-server-generator",
+        "workspace-structure"
+      ]
+    },
+    "commands": [
+      {
+        "verdict": "PASS",
+        "exit": 0,
+        "command": "cd \"$I/previous-pack\"; HOME=\"$I/clean-a\" CODEX_HOME=\"$I/clean-a/.codex\" node scripts/install-plugin-generation.js --home \"$I/clean-a\" --source-root \"$I/previous-pack\" --domains rust --targets agents",
+        "stdout": [
+          "b4ec489aeed9dde9013e7d5fd6a600e6cf4e51dd260fd0d414bf22ff30421d00"
+        ]
+      },
+      {
+        "verdict": "PASS",
+        "exit": 0,
+        "command": "cd \"$P\"; CODEX_HOME=\"$H/.codex\" node scripts/install-plugin-generation.js --home \"$H\" --source-root \"$P\" --domains rust --targets agents",
+        "stdout": [
+          "db5393b2743a4345da88a895e30acd962db5e0467091539d3ef2d20e3ba0ab3b"
+        ]
+      }
+    ]
+  },
+  "identity": {
+    "verdict": "PASS",
+    "exit": 0,
+    "command": "node \"$R/identity.mjs\" capture \"$P\" \"$F\" \"$L\" > \"$E/frozen.json\";node \"$R/identity.mjs\" capture \"$P\" \"$F\" \"$L\" > \"$E/observed-scope.json\"; node \"$R/controls.mjs\" identity \"$S\" \"$L\" \"$E\"",
+    "stdout": [
+      "{\"check\":\"PRS-BASE matching and drift\",\"expectedObserved\":true}"
+    ]
+  },
+  "controls": [
+    {
+      "verdict": "PASS",
+      "exit": 0,
+      "command": "node \"$R/controls.mjs\" routes \"$S\" \"$L\" \"$E\"",
+      "stdout": [
+        "{\"check\":\"SK-01 flattened references and missing-link control only\",\"expectedObserved\":true}"
+      ]
+    },
+    {
+      "verdict": "PASS",
+      "exit": 0,
+      "command": "node \"$R/context-bdd.mjs\" \"$S\" \"$F/clients\"",
+      "stdout": [
+        "{\"scenario\":\"SK-02\",\"verdict\":\"PASS\",\"scope\":\"installed CLI behavior\",\"contextDigest\":\"a26b314ed31fd88bb9b8e41cfaece411b1a8c013a105bf00ec7ae19c70641d32\",\"sourceCount\":5,\"stopLine\":183,\"rejected\":[\"feature drift\",\"target drift\",\"signature drift\",\"traversal\",\"external link\",\"compiler request\"]}",
+        "{\"scenario\":\"SK-03\",\"verdict\":\"PASS\",\"scope\":\"installed CLI behavior\",\"diagnostic\":\"illustrative NON_SEND editor input\",\"decisionId\":\"00ff62928f3d6684d6180c05f9cee7b68bf3846da4b4ec62a4e7739988db10f7\",\"rejected\":[\"blanket lock\",\"clone alone\",\"unbound primary span\"]}",
+        "{\"scenario\":\"SK-04\",\"verdict\":\"PASS\",\"scope\":\"installed CLI behavior\",\"decisionId\":\"2392bfae46b24dc774ae623443faa32b327bb0e8c9e07dcb52bccaccadd7c907\",\"rejected\":[\"assumed zero posts\",\"stale context digest\"]}"
+      ]
+    },
+    {
+      "verdict": "PASS",
+      "exit": 0,
+      "command": "node \"$R/controls.mjs\" effects \"$S\" \"$L\" \"$E\"",
+      "stdout": [
+        "{\"check\":\"SK-06 and FR-02 one scroll, duplicate and unchanged target\",\"expectedObserved\":true}"
+      ]
+    },
+    {
+      "verdict": "PASS",
+      "exit": 0,
+      "command": "cd \"$F/clients\";cargo run --locked --offline -p freefall-rs --example freefall_observe < \"$E/inputs.json\" > \"$E/observed.json\";node \"$R/controls.mjs\" rules \"$S\" \"$L\" \"$E\"",
+      "stdout": [
+        "{\"check\":\"FR-01 parser, stream and gate\",\"expectedObserved\":true}"
+      ]
+    }
+  ],
+  "parityCounts": {
+    "lines": 20609,
+    "sessions": 332,
+    "rules": 11987,
+    "pendingRules": 0,
+    "pendingTexts": 0
+  },
+  "weakenedGateRejected": true,
+  "auditor2026-12-21": {
+    "attempts": [
+      {
+        "id": "auditor",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo build --locked --bin prometheus-rust-auditor",
+        "verdict": "FAIL",
+        "exit": 101,
+        "time": "2026-12-21T16:21:52.963312+00:00",
+        "elapsedSeconds": 0.054,
+        "attempt": "B4"
+      },
+      {
+        "id": "audit",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo test --locked --test cli_test --test phases_test -- --test-threads=1",
+        "verdict": "BLOCKED",
+        "exit": null,
+        "time": "2026-12-21T16:22:32.493733+00:00",
+        "elapsedSeconds": null,
+        "attempt": "B4"
+      },
+      {
+        "id": "auditor",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo build --locked --bin prometheus-rust-auditor",
+        "verdict": "FAIL",
+        "exit": 101,
+        "time": "2026-12-21T16:23:23.351062+00:00",
+        "elapsedSeconds": 0.041,
+        "attempt": "B5"
+      },
+      {
+        "id": "audit",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo test --locked --test cli_test --test phases_test -- --test-threads=1",
+        "verdict": "BLOCKED",
+        "exit": null,
+        "time": "2026-12-21T16:23:23.391933+00:00",
+        "elapsedSeconds": null,
+        "attempt": "B5"
+      },
+      {
+        "id": "auditor",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo build --locked --bin prometheus-rust-auditor",
+        "verdict": "PASS",
+        "exit": 0,
+        "time": "2026-12-21T16:32:35.128437+00:00",
+        "elapsedSeconds": 41.09,
+        "attempt": "extra-auditor"
+      },
+      {
+        "id": "audit",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo test --locked --test cli_test --test phases_test -- --test-threads=1",
+        "verdict": "PASS",
+        "exit": 0,
+        "time": "2026-12-21T16:33:16.218699+00:00",
+        "elapsedSeconds": 10.992,
+        "attempt": "extra-auditor"
+      }
+    ],
+    "output": [
+      "running 6 tests",
+      "test completed_clean_and_format_finding_have_distinct_exits ... ok",
+      "test explicit_missing_config_cannot_fall_back_to_an_unintended_workspace ... ok",
+      "test help_version_and_invalid_format ... ok",
+      "test inventory_reports_real_workspace_and_global_flags_precede_subcommand ... ok",
+      "test pending_analysis_is_never_clean_even_without_configured_partitions ... ok",
+      "test sarif_distinguishes_execution_failure_from_a_clean_run ... ok",
+      "",
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s",
+      "",
+      "",
+      "running 4 tests",
+      "test aggregate_preserves_workspace_and_retains_findings_when_coverage_is_incomplete ... ok",
+      "test failed_real_children_and_missing_lockfile_are_unavailable ... ok",
+      "test preview_is_read_only_and_explicit_workflow_creation_never_overwrites ... ok",
+      "test zero_exit_with_corrupted_or_incomplete_stream_cannot_override_missing_evidence ... ok",
+      "",
+      "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s"
+    ],
+    "limitation": "Third build separately approved, empty RUSTC_WRAPPER in one process. Executed only on Dec 21. Same auditor sources on Dec 23."
+  },
+  "subscription2026-12-21": [
+    "window-close window-close joined Cancelled, no remaining subscriber 0",
+    "terminate terminate joined Cancelled, no remaining subscriber 0",
+    "disconnect producer gone, joined Closed 0",
+    "lag resync after two dropped updates 0",
+    "detach DETECTED detached worker consumed update after handle dropped 0"
+  ],
+  "interpretation2026-12-21": [
+    {
+      "scenario": "SK-07",
+      "fixture": true,
+      "delta": {},
+      "result": "supported"
+    },
+    {
+      "scenario": "SK-07",
+      "fixture": true,
+      "delta": {
+        "faster": "effect"
+      },
+      "result": "unsupported speedup"
+    },
+    {
+      "scenario": "SK-07",
+      "fixture": true,
+      "delta": {
+        "cost": "allocator"
+      },
+      "result": "unmeasured allocator"
+    },
+    {
+      "scenario": "SK-07",
+      "fixture": true,
+      "delta": {
+        "scope": "desktop-mac"
+      },
+      "result": "platform extrapolation"
+    },
+    {
+      "scenario": "SK-07",
+      "fixture": true,
+      "delta": {
+        "subtract": "p95(total)-p95(delay)"
+      },
+      "result": "unpaired percentile subtraction"
+    }
+  ]
+}

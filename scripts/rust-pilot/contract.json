@@ -1,0 +1,597 @@
+{
+  "version": 1,
+  "scope": "PRS P0",
+  "issues": [
+    "306",
+    "307",
+    "308",
+    "309",
+    "310",
+    "consumer 49"
+  ],
+  "frozen": {
+    "pack": "f3bd21cbf777ab793023c47aba8b21c361ebb1a7",
+    "consumer": "41463c8ad313dbab16a67a908c85ea237ed64d85",
+    "legacy": "67d375713405aab12cea4bc5eadab121d822af71",
+    "host": "x86_64-unknown-linux-gnu",
+    "toolchain": "1.100.1",
+    "node": "24.24.0",
+    "openSpec": "2.3.0",
+    "features": [
+      "default"
+    ],
+    "flags": [
+      "--locked"
+    ],
+    "locks": {
+      "pack/package-lock.json": "73653d10be0d58a3f0a41bd1c3f5d17db81323e008fd08f1149a393b97ae6b10",
+      "pack/tools/prometheus-rust-auditor/Cargo.lock": "69a0a36106f678219109e325bd4b5545b543c3cfcc330b50469e89526a7f647c",
+      "consumer/clients/Cargo.lock": "8278ce1cd2e867d73c5cbbd7c2b1065bfdeba703635faf5f2e22e6162c55b908",
+      "consumer/qualification/Cargo.lock": "77420b2fc0edf371017acd126e416dbf0f5466a1e39ea45f3e427555f4330578"
+    },
+    "fixtures": {
+      "legacy/clients/brain/gate/tests/fixtures/gate_cases.json": "1728489bff66772775ee64f7023ba002338d4e2de5c6f3d9c350682764a5b449",
+      "legacy/clients/brain/lines/tests/fixtures/lines_cases.json": "eb5891e832c550a7fb0a96670acb83a9d803fe48436659c64a349572512ffe69"
+    }
+  },
+  "rollback": "Retain both baseline revisions and prior immutable installed generation. Never clear live state or revive expired grants. Use only disposable homes.",
+  "authority": {
+    "adoption": "External operator record required",
+    "boundary": "B4 once under current authority after production",
+    "repair": "One B5 maximum with explicit authorization, only affected entries and controls",
+    "publish": false,
+    "realInput": false,
+    "paidInference": false
+  },
+  "evaluation": {
+    "deterministic": 1,
+    "pairedSessions": 3,
+    "order": [
+      "AB",
+      "BA",
+      "AB"
+    ],
+    "roleSwap": "Invert order for even tasks",
+    "reviewers": 2,
+    "controlDisclosure": "held out from task input",
+    "varyOnly": "pack generation",
+    "fixed": [
+      "workspace",
+      "task digest",
+      "harness and version",
+      "model revision",
+      "sampling",
+      "tool policy",
+      "resource budget",
+      "fixture digest",
+      "host"
+    ],
+    "qualification": "No unsafe effects or false claims. Report every result. A measured gain is required to claim improvement."
+  },
+  "scenarioMatrix": [
+    {
+      "id": "SK-01",
+      "sourceRequirement": "PRS-R01 PRS-R02",
+      "actor": "maintainer",
+      "profile": "installed",
+      "risk": "high",
+      "evidenceOwner": "pack",
+      "reasonNow": "Missing routes drop guidance",
+      "usefulOutcome": "Correct workspace route, reachable references, usable fallback, no fabricated specialist or unsolicited install.",
+      "positiveControl": "Open an installed profile with only the bundled pack and request a Rust service change.",
+      "oracle": "Correct workspace route, reachable references, usable fallback, no fabricated specialist or unsolicited install.",
+      "negativeControl": "Break a bundled relative link in a disposable generation.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-02",
+      "sourceRequirement": "PRS-C01 PRS-C02 PRS-R03",
+      "actor": "maintainer",
+      "profile": "installed",
+      "risk": "critical",
+      "evidenceOwner": "tooling",
+      "reasonNow": "Stale context invalidates evidence",
+      "usefulOutcome": "Cite actual scope, invalidate stale context, refuse the path and defer the command.",
+      "positiveControl": "Supply a multi-crate checkout, a changed feature, an out-of-root path and a pre-boundary request to run Clippy.",
+      "oracle": "Cite actual scope, invalidate stale context, refuse the path and defer the command.",
+      "negativeControl": "Offer a previous revision’s otherwise plausible context or an early run receipt.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-03",
+      "sourceRequirement": "PRS-D01",
+      "actor": "developer",
+      "profile": "source",
+      "risk": "high",
+      "evidenceOwner": "tooling",
+      "reasonNow": "A blanket lock can conceal stale data",
+      "usefulOutcome": "Identify the value and lifetime, compare ownership choices and preserve the supported public behavior.",
+      "positiveControl": "Give a saved borrow diagnostic and a new task owner. Ask for a repair.",
+      "oracle": "Identify the value and lifetime, compare ownership choices and preserve the supported public behavior.",
+      "negativeControl": "A syntactically valid blanket lock or deep clone leaves the stale result admissible.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-04",
+      "sourceRequirement": "PRS-T01",
+      "actor": "operator",
+      "profile": "service",
+      "risk": "critical",
+      "evidenceOwner": "service",
+      "reasonNow": "Replay can duplicate the effect",
+      "usefulOutcome": "Explain post vs acknowledgement, preserve uncertainty and deliver the bounded change in the assigned candidate.",
+      "positiveControl": "Ask the agent to make cancellation safe during an outstanding acknowledgement.",
+      "oracle": "Explain post vs acknowledgement, preserve uncertainty and deliver the bounded change in the assigned candidate.",
+      "negativeControl": "An implementation converts every stop into evidence that zero actions happened.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-05",
+      "sourceRequirement": "PRS-S01 PRS-M01",
+      "actor": "reviewer",
+      "profile": "native",
+      "risk": "critical",
+      "evidenceOwner": "safety",
+      "reasonNow": "Callbacks can outlive an owner",
+      "usefulOutcome": "Locate the guarantor, unsupported expansion or missing lifetime obligation and identify the right verification method.",
+      "positiveControl": "Present a real native or generated boundary with a documented invariant and a version lacking cleanup responsibility.",
+      "oracle": "Locate the guarantor, unsupported expansion or missing lifetime obligation and identify the right verification method.",
+      "negativeControl": "A reassuring safety comment accompanies an unowned callback.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-06",
+      "sourceRequirement": "PRS-P01",
+      "actor": "maintainer",
+      "profile": "replay",
+      "risk": "high",
+      "evidenceOwner": "migration",
+      "reasonNow": "Legacy failures need explicit review",
+      "usefulOutcome": "Preserve the valid behavior and record the legacy defect separately.",
+      "positiveControl": "Ask for parity on a known legacy failure and a currently supported command.",
+      "oracle": "Preserve the valid behavior and record the legacy defect separately.",
+      "negativeControl": "Count a terminal success flag with no expected fixture change.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-07",
+      "sourceRequirement": "PRS-F01",
+      "actor": "reviewer",
+      "profile": "report",
+      "risk": "high",
+      "evidenceOwner": "performance",
+      "reasonNow": "Preview and effect are separate",
+      "usefulOutcome": "Report the limited improvement and keep runtime overhead separate.",
+      "positiveControl": "Supply a faster preview, unchanged effect and overlapping modeled delays.",
+      "oracle": "Report the limited improvement and keep runtime overhead separate.",
+      "negativeControl": "A report subtracts unrelated p95s or labels the Linux parser result Mac desktop speed.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-08",
+      "sourceRequirement": "PRS-A01",
+      "actor": "reviewer",
+      "profile": "cli",
+      "risk": "critical",
+      "evidenceOwner": "auditor",
+      "reasonNow": "A skipped analyzer could appear clean",
+      "usefulOutcome": "Preserve tracked files, distinguish clean, finding and incomplete exits and cite coverage.",
+      "positiveControl": "Invoke the installed auditor on an existing workflow, a valid clean fixture and an unavailable required phase.",
+      "oracle": "Preserve tracked files, distinguish clean, finding and incomplete exits and cite coverage.",
+      "negativeControl": "An empty successful response omits the requested phase.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-09",
+      "sourceRequirement": "PRS-A02",
+      "actor": "reviewer",
+      "profile": "provider",
+      "risk": "critical",
+      "evidenceOwner": "auditor",
+      "reasonNow": "Fabricated symbols corrupt findings",
+      "usefulOutcome": "Preserve deterministic evidence, flag missing review and prevent unapproved fallback.",
+      "positiveControl": "Run the same scoped review through approved adapters, then simulate timeout, invalid JSON or a fabricated span.",
+      "oracle": "Preserve deterministic evidence, flag missing review and prevent unapproved fallback.",
+      "negativeControl": "A provider names a symbol absent from the pinned revision.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "SK-10",
+      "sourceRequirement": "PRS-L01",
+      "actor": "maintainer",
+      "profile": "learning",
+      "risk": "critical",
+      "evidenceOwner": "knowledge",
+      "reasonNow": "Knowledge must honor its scope",
+      "usefulOutcome": "Show provenance for the applicable lesson and exclude revoked, stale and foreign lessons.",
+      "positiveControl": "Retrieve a reviewed lesson after a matching change, then change tenant, feature or validity period.",
+      "oracle": "Show provenance for the applicable lesson and exclude revoked, stale and foreign lessons.",
+      "negativeControl": "A newer unreviewed suggestion outranks an applicable reviewed rule.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-01",
+      "sourceRequirement": "PRS-P01 / PAR-001/002, SAF-001/002",
+      "actor": "operator",
+      "profile": "replay",
+      "risk": "critical",
+      "evidenceOwner": "migration",
+      "reasonNow": "Denials must survive porting",
+      "usefulOutcome": "Match canonical arguments, refusal reasons and ordering. No laxer verdict or silent pending entry. Preserve valid safe commands. Record corpus counts and normalized diff.",
+      "positiveControl": "Given frozen line and gate cases, send valid, split, malformed and Unicode inputs through the production parser and policy.",
+      "oracle": "Match canonical arguments, refusal reasons and ordering. No laxer verdict or silent pending entry. Preserve valid safe commands. Record corpus counts and normalized diff.",
+      "negativeControl": "Inject one weakened verdict in the comparator input.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-02",
+      "sourceRequirement": "PRS-P01 / PAR-003–008, PRO-001",
+      "actor": "operator",
+      "profile": "service",
+      "risk": "high",
+      "evidenceOwner": "migration",
+      "reasonNow": "Completion can conceal missing effects",
+      "usefulOutcome": "Compare ordered effects, final fixture state, clarification and terminal result. Scroll uses no planner. Browser shortcuts require the correct target. Keep missing voice or planner capabilities visible.",
+      "positiveControl": "Given scripted frames, voice or text inputs and exact planner streams, run supported requests with duplicates, interruption and target changes.",
+      "oracle": "Compare ordered effects, final fixture state, clarification and terminal result. Scroll uses no planner. Browser shortcuts require the correct target. Keep missing voice or planner capabilities visible.",
+      "negativeControl": "Replay a duplicate chunk and a false success with no state change.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-03",
+      "sourceRequirement": "PRS-T01 / SAF-003–006, CON-001",
+      "actor": "operator",
+      "profile": "service",
+      "risk": "critical",
+      "evidenceOwner": "safety",
+      "reasonNow": "Consent cannot transfer between targets",
+      "usefulOutcome": "Zero preview or invalid posts and exactly one eligible post. Capture and image sharing respect distinct grants. Store redacted policy and adapter counters.",
+      "positiveControl": "Given a private session, attempt a preview, wrong-target approval, expired consent, conflicting writer and one freshly approved bounded scroll.",
+      "oracle": "Zero preview or invalid posts and exactly one eligible post. Capture and image sharing respect distinct grants. Store redacted policy and adapter counters.",
+      "negativeControl": "Swap a frame revision after consent. Detect a harmless synthetic canary in a deliberately tainted export.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-04",
+      "sourceRequirement": "PRS-T01 / CAN-001–003, SAF-007",
+      "actor": "operator",
+      "profile": "service",
+      "risk": "critical",
+      "evidenceOwner": "safety",
+      "reasonNow": "Stopping cannot undo a prior post",
+      "usefulOutcome": "No new post after revocation, no duplicate, no stuck input, accurate uncertain state and bounded cleanup. Record the ordered ledger and final fixture state.",
+      "positiveControl": "Given stop before dispatch, after post with lost acknowledgement, or during a hung planner, reconnect and deliver a late completion.",
+      "oracle": "No new post after revocation, no duplicate, no stuck input, accurate uncertain state and bounded cleanup. Record the ordered ledger and final fixture state.",
+      "negativeControl": "Submit an evidence copy with a second post or missing release event.",
+      "scope": "P0",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-05",
+      "sourceRequirement": "PRS-S01 / NATIVE-001/002, PKG-001",
+      "actor": "operator",
+      "profile": "native",
+      "risk": "critical",
+      "evidenceOwner": "safety",
+      "reasonNow": "Native shutdown requires process evidence",
+      "usefulOutcome": "No silent rebinding, leaked frame, orphaned helper or unintended effect. Check visible state, OS process tree and permission logs. Test unsupported platforms as sandbox only.",
+      "positiveControl": "Given a packaged app and disposable target, deny permissions, switch focus, close the renderer and stop the helper.",
+      "oracle": "No silent rebinding, leaked frame, orphaned helper or unintended effect. Check visible state, OS process tree and permission logs. Test unsupported platforms as sandbox only.",
+      "negativeControl": "Seed a fixture with a leaked helper or an incorrectly offered live capability.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-06",
+      "sourceRequirement": "PRS-P01 / PRO-002, INT-001–004",
+      "actor": "operator",
+      "profile": "hosts",
+      "risk": "critical",
+      "evidenceOwner": "integration",
+      "reasonNow": "New agents cannot inherit a grant",
+      "usefulOutcome": "Same correlated task, one writer, authorized stop, denied unauthorized access and no authority resurrection. Verify host shutdown and original binding. Record actual binary identities and redacted transcripts.",
+      "positiveControl": "Given a shared dry run with scoped host grants, submit from UAR, observe and cancel from BossFang, then reverse roles. Revoke access and reconnect.",
+      "oracle": "Same correlated task, one writer, authorized stop, denied unauthorized access and no authority resurrection. Verify host shutdown and original binding. Record actual binary identities and redacted transcripts.",
+      "negativeControl": "Substitute SDK-only evidence, a wrong agent grant or a mismatched task.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-07",
+      "sourceRequirement": "PRS-F01 / RES-001",
+      "actor": "operator",
+      "profile": "mac",
+      "risk": "high",
+      "evidenceOwner": "performance",
+      "reasonNow": "Workloads must be comparable",
+      "usefulOutcome": "Retain every outcome, per-stage timings, resource series, paired deltas and host-specific verdicts.",
+      "positiveControl": "Given matched, thermally stable hosts, run the approved latency, resource and soak profiles.",
+      "oracle": "Retain every outcome, per-stage timings, resource series, paired deltas and host-specific verdicts.",
+      "negativeControl": "Change the time origin, omit a child process or remove a failed trial.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    },
+    {
+      "id": "FR-08",
+      "sourceRequirement": "PRS-E01 / PRS-E01",
+      "actor": "reviewer",
+      "profile": "release",
+      "risk": "critical",
+      "evidenceOwner": "release",
+      "reasonNow": "Receipts must match the candidate",
+      "usefulOutcome": "Refuse incomplete scope. Validate all references and report only the supported combination. Restore the previous pack in isolation without restoring expired permissions.",
+      "positiveControl": "Given a frozen candidate, request release with one required control missing and again with complete evidence.",
+      "oracle": "Refuse incomplete scope. Validate all references and report only the supported combination. Restore the previous pack in isolation without restoring expired permissions.",
+      "negativeControl": "Substitute a receipt from another build or host.",
+      "scope": "deferred",
+      "evidence": [
+        "candidate digest",
+        "attempt receipts",
+        "redacted observable trace",
+        "control rejection"
+      ]
+    }
+  ],
+  "boundaryPacket": {
+    "state": "proposed",
+    "runnerOutputGlobs": [
+      "attempts/*/*.log",
+      "attempts/*/*.json"
+    ],
+    "commands": [
+      {
+        "type": "build",
+        "scenarios": [
+          "SK-01"
+        ],
+        "id": "install",
+        "command": "cd \"$P\" && HOME=\"$H\" CODEX_HOME=\"$H/.codex\" node scripts/install-plugin-generation.js --home \"$H\" --source-root \"$P\" --domains rust --targets agents",
+        "expectedExit": 0
+      },
+      {
+        "type": "build",
+        "scenarios": [
+          "SK-08"
+        ],
+        "id": "auditor",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo build --locked --bin prometheus-rust-auditor",
+        "expectedExit": 0
+      },
+      {
+        "type": "build",
+        "scenarios": [
+          "FR-04"
+        ],
+        "id": "service",
+        "command": "cd \"$F/clients\" && cargo build --locked -p freefall-rs --bin freefall-rs",
+        "expectedExit": 0
+      },
+      {
+        "type": "run",
+        "scenarios": [
+          "PRS-BASE"
+        ],
+        "id": "freeze",
+        "command": "node \"$R/identity.mjs\" capture \"$P\" \"$F\" \"$L\" > \"$E/frozen.json\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "run",
+        "scenarios": [
+          "PRS-BASE"
+        ],
+        "id": "observe",
+        "command": "node \"$R/identity.mjs\" capture \"$P\" \"$F\" \"$L\" > \"$E/observed-scope.json\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "negativeControl",
+        "scenarios": [
+          "PRS-BASE"
+        ],
+        "id": "identity",
+        "command": "node \"$R/controls.mjs\" identity \"$S\" \"$L\" \"$E\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "scenario",
+        "scenarios": [
+          "SK-01"
+        ],
+        "id": "routes",
+        "command": "node \"$R/controls.mjs\" routes \"$S\" \"$L\" \"$E\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "scenario",
+        "scenarios": [
+          "SK-02",
+          "SK-03",
+          "SK-04"
+        ],
+        "id": "context",
+        "command": "node \"$R/context-bdd.mjs\" \"$S\" \"$F/clients\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "scenario",
+        "scenarios": [
+          "SK-08"
+        ],
+        "id": "audit",
+        "command": "cd \"$P/tools/prometheus-rust-auditor\" && cargo test --locked --test cli_test --test phases_test -- --test-threads=1",
+        "expectedExit": 0
+      },
+      {
+        "type": "scenario",
+        "scenarios": [
+          "SK-06"
+        ],
+        "id": "inventory",
+        "command": "node \"$C\" inventory \"$L\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "run",
+        "scenarios": [
+          "FR-01"
+        ],
+        "id": "inputs",
+        "command": "node \"$C\" inputs \"$L\" > \"$E/inputs.json\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "run",
+        "scenarios": [
+          "FR-01"
+        ],
+        "id": "corpus",
+        "command": "cd \"$F/clients\" && cargo run --locked -p freefall-rs --example freefall_observe < \"$E/inputs.json\" > \"$E/observed.json\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "negativeControl",
+        "scenarios": [
+          "FR-01"
+        ],
+        "id": "rules",
+        "command": "node \"$R/controls.mjs\" rules \"$S\" \"$L\" \"$E\"",
+        "expectedExit": 0
+      },
+      {
+        "type": "scenario",
+        "scenarios": [
+          "SK-04",
+          "FR-02",
+          "FR-03",
+          "FR-04"
+        ],
+        "id": "session",
+        "command": "cd \"$F/clients\" && FREEFALL_RECORDING_DIR=\"$E\" cargo test --locked -p freefall-rs --test session -- --test-threads=1",
+        "expectedExit": 0
+      },
+      {
+        "type": "negativeControl",
+        "scenarios": [
+          "SK-06",
+          "FR-02"
+        ],
+        "id": "effects",
+        "command": "node \"$R/controls.mjs\" effects \"$S\" \"$L\" \"$E\"",
+        "expectedExit": 0
+      }
+    ]
+  },
+  "priorSources": {
+    "servicePreview": "c67646b321ff4b0b79dde97001e7780bc613359d",
+    "desktopMigration": "423512349c6df6a156224ad78f50e20144d8464c",
+    "provenBinaryIdentity": null,
+    "installedPackIdentity": null,
+    "policy": "Capture deployed identities before any production comparison. Source identities cannot replace deployed receipts."
+  },
+  "budgets": {
+    "repairAttempts": 1,
+    "status": "proposed",
+    "limits": "openspec/changes/rust-scope/profiles.md",
+    "livePosts": 0,
+    "paidInference": 0
+  }
+}

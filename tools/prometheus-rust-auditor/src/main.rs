@@ -16,7 +16,7 @@ static ALLOC: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 #[derive(Debug, Parser)]
 #[command(
     name = "prometheus-rust-auditor",
-    about = "Staged autonomous Rust code quality remediation pipeline",
+    about = "Inspect Rust workspaces and report missing audit coverage",
     version
 )]
 struct Cli {
@@ -38,7 +38,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// Run all phases sequentially
+    /// Inspect phases 1–5 without generating CI or running a model
     Audit,
     /// Phase 1: enforce Clippy lints
     Enforce,
@@ -50,9 +50,16 @@ enum Commands {
     Inventory,
     /// Phase 5: per-partition architectural invariants
     Partition,
-    /// Phase 10: CI workflow generation
-    Ci,
-    /// Phases 6–9: autonomous AI audit loop (requires claude CLI)
+    /// Phase 10: preview a workflow or explicitly create a new one
+    Ci {
+        /// Print the proposed workflow without changing files (default)
+        #[arg(long, conflicts_with = "write")]
+        preview: bool,
+        /// Create the workflow only if it does not already exist
+        #[arg(long)]
+        write: bool,
+    },
+    /// Phases 6–9: autonomous review (currently unavailable)
     Autonomous,
 }
 
@@ -72,21 +79,14 @@ fn main() {
 fn run() -> Result<()> {
     let cli = Cli::parse();
 
+    if let Some(path) = cli.config.as_deref() {
+        anyhow::ensure!(path.is_file(), "explicit auditor configuration is missing");
+    }
     let config = load(cli.config.as_deref())?;
     let format: OutputFormat = cli.format.parse()?;
 
     let ctx = AppContext { config, format, verbose: cli.verbose };
 
-    let exit_code = match cli.command {
-        Commands::Audit => phases::run_audit(&ctx)?,
-        Commands::Enforce => phases::run_enforce(&ctx)?,
-        Commands::Format => phases::run_format(&ctx)?,
-        Commands::Deps => phases::run_deps(&ctx)?,
-        Commands::Inventory => phases::run_inventory(&ctx)?,
-        Commands::Partition => phases::run_partition(&ctx)?,
-        Commands::Ci => phases::run_ci(&ctx)?,
-        Commands::Autonomous => phases::run_autonomous(&ctx)?,
-    };
-
+    let exit_code = phases::run(cli.command, &ctx)?;
     std::process::exit(exit_code);
 }
