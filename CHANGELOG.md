@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+- The KBD runtime and `prometheus` CLI work on Windows: state writes no longer fsync directories through read-only handles, file locks are probed for real, and signed contract amendments find the operator's allowed signers when `HOME` is unset. Verified locally on Windows 11.
 - KBD goal sessions can end with a recorded failure, blocker, budget limit or owner decision. The pack runner records early execution refusals. Campaign delivery checks the approved message and recipients before writing to Maildir. [Boundary authorization](site/docs/kbd/boundary-authorization.md) · [Campaign delivery](docs/guide/campaign-delivery.md)
 - Adopted oracle changes require signed approval at local Git certification. The harness/model matrix reports local evidence for each exact pair. [Issue 301 acceptance record](openspec/changes/archive/2026-12-07-harness-model-capability-matrix/acceptance.md)
 

@@ -266,12 +266,16 @@ fn validate_common_fields(manifest: &ScopeAuthorityManifest) -> Result<()> {
 
 /// The operator-owned trust root. There is deliberately no flag or
 /// environment override beyond the standard XDG/HOME locations.
+/// Windows normally leaves `HOME` unset, so there the profile directory reported
+/// by the operating system (not an environment variable) is the last resort.
 pub fn allowed_signers_path() -> Result<PathBuf> {
     let base = match std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
         None => std::env::var_os("HOME")
             .filter(|v| !v.is_empty())
-            .map(|home| PathBuf::from(home).join(".config"))
+            .map(PathBuf::from)
+            .or_else(|| cfg!(windows).then(dirs_next::home_dir).flatten())
+            .map(|home| home.join(".config"))
             .ok_or_else(|| authority_error("HOME is unset; cannot locate allowed signers"))?,
     };
     Ok(base.join(ALLOWED_SIGNERS_FILE))
